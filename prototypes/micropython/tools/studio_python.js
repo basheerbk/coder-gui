@@ -25,7 +25,8 @@ require.extensions['.js'] = (module, filename) => {
 };
 
 const {TEMPLATES} = require(path.join(SRC, 'beginner-studio', 'domain', 'templates.js'));
-const {generatePython, micropythonGaps} = require(path.join(SRC, 'beginner-studio', 'domain', 'pycodegen.js'));
+const {generatePython, generatePythonRecorder, micropythonGaps} =
+    require(path.join(SRC, 'beginner-studio', 'domain', 'pycodegen.js'));
 const {createBlock} = require(path.join(SRC, 'beginner-studio', 'domain', 'tree.js'));
 
 const hc05 = {id: 'conn-hc05', moduleId: 'hc05', portId: 'UART', pin: '3'};
@@ -51,8 +52,20 @@ const out = {};
 TEMPLATES.concat(EXTRA).forEach(t => {
     out[t.id] = {
         name: t.name,
-        code: generatePython(t.connections, t.program),
+        // Edge AI templates come with their things named and no examples yet.
+        code: generatePython(t.connections, t.program, {ai: t.ai}),
         gaps: micropythonGaps(t.connections, t.program)
     };
+});
+// The Edge AI recorders Studio puts on the board while a student teaches the AI.
+['ai-wand', 'ai-room'].forEach(id => {
+    const t = TEMPLATES.find(x => x.id === id);
+    if (t && t.ai) {
+        out[`extra-recorder-${t.ai.kind}`] = {
+            name: `${t.name} recorder`,
+            code: generatePythonRecorder(t.ai.kind, t.connections),
+            gaps: []
+        };
+    }
 });
 process.stdout.write(JSON.stringify(out));

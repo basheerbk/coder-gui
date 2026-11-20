@@ -45,6 +45,8 @@ class FakeBoard {
         this.fw = fw;
         this.api = api;
         this.files = Object.assign({}, files);
+        // The exact bytes of each file written over the REPL (files holds them as text).
+        this.raw = {};
         this.mode = 'running';
         this.code = '';
         this.line = '';
@@ -197,7 +199,10 @@ class FakeBoard {
         const removeList = /^for p in (\[.*\]):/m.exec(code);
         if (removeList) {
             const removed = JSON.parse(removeList[1]).filter(p => p in this.files);
-            removed.forEach(p => delete this.files[p]);
+            removed.forEach(p => {
+                delete this.files[p];
+                delete this.raw[p];
+            });
             return {out: removed.map(p => `TB_RM ${p}\r\n`).join(''), err: ''};
         }
         (code.match(/^_tb_rm\('([^']+)'\)$/gm) || []).forEach(call => {
@@ -211,17 +216,23 @@ class FakeBoard {
             if (m) {
                 open = m[1];
                 this.files[open] = '';
+                this.raw[open] = Buffer.alloc(0);
             }
             m = /^_tb_f\.write\(_tb_d\('([^']*)'\)\)/.exec(line);
             if (m) {
                 const last = Object.keys(this.files).filter(k => k.endsWith('.tmp'))
                     .pop();
-                this.files[open || last] += Buffer.from(m[1], 'base64').toString('utf8');
+                const target = open || last;
+                const chunk = Buffer.from(m[1], 'base64');
+                this.files[target] += chunk.toString('utf8');
+                this.raw[target] = Buffer.concat([this.raw[target] || Buffer.alloc(0), chunk]);
             }
             m = /^os\.rename\("([^"]+)","([^"]+)"\)/.exec(line);
             if (m) {
                 this.files[m[2]] = this.files[m[1]];
+                this.raw[m[2]] = this.raw[m[1]];
                 delete this.files[m[1]];
+                delete this.raw[m[1]];
             }
         });
         return {out: '', err: ''};
@@ -394,6 +405,20 @@ describe('TinkerBit firmware and Cloud settings', () => {
         const second = await upload(board, {source: 'print(2)\n'});
         expect(second.libraryInstalled).toBe(false);
         expect(board.files['/main.py']).toBe('print(2)\n');
+    });
+
+    test('a program that asks the AI gets /ai_model.bin byte for byte; others lose it', async () => {
+        const model = Uint8Array.from([84, 66, 65, 73, 1, 3, 0, 0, 255, 128, 7, 0, 0, 0, 200, 66, 0, 10]);
+        const board = new FakeBoard({fw: 'tinkerbit', files: {[STAMP_PATH]: 'fw-test1'}});
+        const logs = [];
+        await upload(board, {aiModel: model, onLog: text => logs.push(text)});
+        expect(Array.from(board.raw['/ai_model.bin'])).toEqual(Array.from(model));
+        expect(logs.join('')).toMatch(/Wrote what the AI learned to \/ai_model\.bin \(18 bytes\)/);
+
+        const later = [];
+        await upload(board, {onLog: text => later.push(text)});
+        expect(board.files['/ai_model.bin']).toBeUndefined();
+        expect(later.join('')).toMatch(/Removed the Edge AI examples of an earlier project/);
     });
 
     test('a Cloud upload writes /config.json and never logs the secrets', async () => {

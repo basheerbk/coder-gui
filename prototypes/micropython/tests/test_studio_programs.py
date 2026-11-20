@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from conftest import PROTO, gpio, library_files, read
+from conftest import PROTO, always_model, gpio, library_files, read
 
 # Test values only, like test_cloud.py: never a real network or device key.
 CLOUD_CONFIG = {
@@ -44,6 +44,18 @@ RUNNABLE = sorted(k for k, v in PROGRAMS.items() if not v["gaps"] and not k.star
 needs_node = pytest.mark.skipif(not NODE, reason="node is not installed")
 
 ERROR_LINE = re.compile(r"\b\w+(Error|Exception)\b")
+SENSORS_AI = re.compile(r"tbai\.Sensors\(_ai_read, (\d+)\)")
+STILL = (0, 0, 16384)
+# 1 g on X and Z: hard enough to start a move.
+MOVING = (16384, 0, 16384)
+
+
+def ai_files(code):
+    """Edge AI programs need tbai.py and examples: a model that always answers thing 1."""
+    if "import tbai" not in code:
+        return {}
+    sensors = SENSORS_AI.search(code)
+    return {"/lib/tbai.py": read("tbai.py"), "/ai_model.bin": always_model(int(sensors.group(1)) if sensors else 24)}
 
 
 @needs_node
@@ -70,22 +82,34 @@ def test_template_runs_on_the_board(make_board, tid):
         files = {"/boot.py": read("boot.py"), "/config.json": json.dumps(CLOUD_CONFIG)}
     else:
         files = library_files(with_main=False)
+    files.update(ai_files(code))
     files["/main.py"] = code
     h.install_files(files)
+    mpu = b.i2c_devices.get(0x68)
+    if mpu:
+        mpu.accel = STILL
     b.time_scale = 0.02
     h.soft_reset_run_main()
     time.sleep(0.5)
-    # Triggered: buttons pressed, active-high sensors on, analog sensors high.
+    # Triggered: buttons pressed, active-high sensors on, analog sensors high, the board moving.
     for jack in ("D13", "A1", "A2", "A3", "A4"):
         b.inputs[gpio(jack)] = 0 if "btn" in PROGRAMS[tid]["code"] else 1
         b.analog[gpio(jack)] = 3500
+    if mpu:
+        mpu.accel = MOVING
+    early = ""
+    if "import tbai" in code:
+        # A move takes a few real seconds in the simulator: wait for the AI's first answer.
+        early = h.read_until("Edge AI: ", timeout=30).decode("utf-8", "replace")
     time.sleep(0.5)
     for jack in ("D13", "A1", "A2", "A3", "A4"):
         b.inputs[gpio(jack)] = 1 - b.inputs[gpio(jack)]
         b.analog[gpio(jack)] = 300
+    if mpu:
+        mpu.accel = STILL
     time.sleep(0.5)
     h.write(b"\x03")
-    out = h.read_until(">>> ", timeout=5).decode("utf-8", "replace")
+    out = early + h.read_until(">>> ", timeout=5).decode("utf-8", "replace")
     assert "TinkerBit Beginner ready" in out
     errors = [l for l in out.splitlines() if ERROR_LINE.search(l)]
     assert not errors, out[-1500:]
@@ -125,3 +149,34 @@ def test_hc05_project_talks_at_9600_and_safe_mode_gets_the_board_back(make_board
     assert h.recover()
     h.read_until(">>> ")
     assert b.uart_baud == 115200
+
+
+@needs_node
+@pytest.mark.parametrize("kind,sig,n", [
+    ("motion", "motion:mpu6050+py", 24),
+    ("sensors", "sensors:distance+motionSeen+soundLevel+py", 3),
+])
+def test_studio_edge_ai_recorder_streams_examples(make_board, kind, sig, n):
+    """The recorder Studio puts on the board while a student teaches the AI (Magic Wand and
+    Room Mood parts): it says hello with the signature the Edge AI page expects, then examples."""
+    code = PROGRAMS["extra-recorder-%s" % kind]["code"]
+    assert "while True" not in code and "cloud" not in code
+    b, h = make_board()
+    h.read_until(">>> ")
+    h.enter_raw()
+    files = library_files(with_main=False)
+    files["/main.py"] = code
+    h.install_files(files)
+    b.time_scale = 0.02
+    mpu = b.i2c_devices[0x68]
+    mpu.accel = MOVING
+    h.soft_reset_run_main()
+    out = h.read_until("TBAI1,F,", timeout=30).decode("utf-8", "replace")
+    out += h.read_until("\r\n", timeout=5).decode("utf-8", "replace")
+    h.write(b"\x03")
+    out += h.read_until(">>> ", timeout=5).decode("utf-8", "replace")
+    assert "TBAI1,H,%s,%s,%d" % (kind, sig, n) in out
+    example = [l for l in out.splitlines() if l.startswith("TBAI1,F,")][0]
+    assert len(example.split(",")) == 2 + n
+    errors = [l for l in out.splitlines() if ERROR_LINE.search(l) and "KeyboardInterrupt" not in l]
+    assert not errors, out[-1500:]

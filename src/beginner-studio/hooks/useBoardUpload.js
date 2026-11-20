@@ -135,7 +135,8 @@ const useBoardUpload = () => {
     // Put a MicroPython program on the board: no compile, only files over the REPL. The board
     // info comes first; a board without MicroPython stops with a pointer to Update board.
     // config is the Cloud settings file (WiFi, device key) for a Cloud project, else null.
-    const uploadPython = useCallback(async (source, config) => {
+    // aiModel is /ai_model.bin (Uint8Array) for a program that asks the Edge AI, else null.
+    const uploadPython = useCallback(async (source, config, aiModel) => {
         if (!source || !String(source).trim()) {
             setPhase('error');
             setMessage('No code to upload yet.');
@@ -185,6 +186,7 @@ const useBoardUpload = () => {
                 source,
                 library,
                 config: config || null,
+                aiModel: aiModel || null,
                 onProgress,
                 onLog,
                 isAborted: uploadState.isAbortRequested

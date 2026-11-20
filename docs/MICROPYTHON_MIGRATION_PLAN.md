@@ -10,7 +10,7 @@ Status: plan, started 2026-11-20. Advanced mode is locked (done, see Phase 0). T
 |---|---|
 | Parts and control blocks | MicroPython, all ported (library 0.2.0, firmware API 2) |
 | Cloud (IoT) | MicroPython (`cloud.py` + `tbcloud` C module, settings in `/config.json`). Not yet proven on hardware: memory and 24 h stability (check 1), the real broker, the WSS fallback |
-| Edge AI | **Arduino only**: the recorder and the AI program are C++ sketches, so in MicroPython mode the page says "Coming soon" and AI templates are greyed out |
+| Edge AI | **MicroPython, done in code** (Phase 1): `tbai.py` on the board, recorder and model file over USB, all three AI templates run in the simulator. Not yet tried on a real board |
 | `?board=arduino` | Hidden teacher switch; keeps the whole C++ path alive (codegen, Cloud firmware, AI firmware, compile + flash) |
 | Advanced IDE | **Locked** (Phase 0) |
 | Compile server | Still running, still open (no sign-in, no rate limit, raw compiler logs). Used only by Edge AI and `?board=arduino` now that Advanced is locked |
@@ -32,7 +32,20 @@ Status: plan, started 2026-11-20. Advanced mode is locked (done, see Phase 0). T
 - `/ide`, `/ide.html`, `blocks-only.html`, `compatibility-testing.html`, `player.html` → 302 to `/beginner`, before the sign-in check. The IDE page also sends itself to Beginner (covers local dev).
 - The Choose page shows Advanced as "Paused for now"; the Beginner menu hides "Switch mode". Tests: `advanced-mode.test.js`, `choose.test.jsx`, `account-menu.test.jsx`.
 
-### Phase 1: Edge AI on MicroPython (the main code work)
+### Phase 1: Edge AI on MicroPython (done in code, 2026-11-20)
+
+What landed, and where it differs from the plan below:
+- The board module is [tbai.py](../prototypes/micropython/tbai.py), at the top of `prototypes/micropython/` next to `boot.py`, because it is a file Studio writes (the simulator treats everything under `lib/` as frozen).
+- The model is a single `/ai_model.bin`. The thing names live in `main.py` (`tbai.Ai(capture, ["Nothing", "Wave", …])`), so no `/ai_model.json` is needed.
+- The Studio side is [aiPython.js](../src/beginner-studio/domain/ai/aiPython.js). [pycodegen.js](../src/beginner-studio/domain/pycodegen.js) gained `generatePythonRecorder()`, and upload writes or removes `/ai_model.bin`.
+- Tests:
+  - [test_tbai.py](../prototypes/micropython/tests/test_tbai.py) runs 10 board tests in the simulator.
+  - The three AI templates and both recorders run in `test_studio_programs.py`.
+  - [ai-python.test.js](../test/unit/beginner-studio/ai-python.test.js) covers the Studio side.
+  - The shared fixture [knn_cases.json](../prototypes/micropython/tests/fixtures/knn_cases.json) is made by `tools/knn_fixture.js` and checked by both jest and pytest.
+- Not done yet: any run on a real board (Phase 2). `tbai` is not frozen into the firmware (Phase 4).
+
+The original plan:
 **Board side, new library module `tbai`** (`prototypes/micropython/lib/tinkerbit/tbai.py` or a top-level `tbai.py`):
 - **Motion capture:** a direct port of `aiCaptureMotion` in [aiFirmware.js](../src/beginner-studio/domain/ai/aiFirmware.js). It reads `Motion._sample()` (already g and °/s, the same units as the Arduino driver) every 10 ms, keeps a 20-reading ring, starts a move when the jolt (`|g - 1| + spin/300`) passes 0.35, keeps 100 readings (200 ms before the start), and computes the 24 features (average, spread, lowest, highest of 6 axes). Buffers are `array('f')`, not lists, to avoid filling the heap with float objects.
 - **Sensors capture:** 5 readings over about 1 s from the wired parts' existing read methods, averaged, in the fixed sorted order `aiKinds.js` uses.

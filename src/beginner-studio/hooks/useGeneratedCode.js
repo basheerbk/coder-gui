@@ -9,7 +9,7 @@ import {generatePython} from '../domain/pycodegen';
 // `target` is what the board will run (boardTarget in pycodegen.js): main.py or an Arduino sketch.
 const useGeneratedCode = (connections, program, cloud, ai, target) => useMemo(
     () => (target === MICROPYTHON ?
-        generatePython(connections, program) :
+        generatePython(connections, program, {ai}) :
         generateArduino(connections, program, {cloud, ai})),
     [connections, program, cloud, ai, target]
 );

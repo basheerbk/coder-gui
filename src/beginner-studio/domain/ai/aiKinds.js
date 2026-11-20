@@ -1,3 +1,4 @@
+import {MICROPYTHON} from '../boardLanguage';
 import {moduleById} from '../modules';
 import {hasMotionSensor} from '../motionSensor';
 import {copyTag, partValues} from '../partCopies';
@@ -69,18 +70,26 @@ const sensorInputs = connections => {
 
 const featureCount = (kind, connections) => (kind === 'motion' ? MOTION_FEATURES : sensorInputs(connections).length);
 
+// Examples recorded by the MicroPython recorder are marked, so examples from the Arduino
+// recorder (another capture loop) are recorded again instead of being mixed in.
+const PLATFORM_MARK = {[MICROPYTHON]: '+py'};
+
 /**
- * Names the parts an AI was taught with. Examples recorded with other parts (or another kind)
- * cannot be mixed in, so a changed signature means "record again".
+ * Names the parts an AI was taught with. Examples recorded with other parts (or another kind,
+ * or on another platform) cannot be mixed in, so a changed signature means "record again".
+ * @param {string} kind motion | sensors
+ * @param {Array} connections wired parts
+ * @param {string} [platform] MICROPYTHON for the MicroPython recorder; Arduino otherwise
+ * @returns {string} signature, '' for an unknown kind
  */
-const aiSignature = (kind, connections) => {
+const aiSignature = (kind, connections, platform) => {
+    let base = '';
     if (kind === 'motion') {
-        return 'motion:mpu6050';
+        base = 'motion:mpu6050';
+    } else if (kind === 'sensors') {
+        base = `sensors:${sensorInputs(connections).map(i => i.name).join('+')}`;
     }
-    if (kind === 'sensors') {
-        return `sensors:${sensorInputs(connections).map(i => i.name).join('+')}`;
-    }
-    return '';
+    return base ? `${base}${PLATFORM_MARK[platform] || ''}` : '';
 };
 
 /** Why this kind of AI cannot be taught with the parts on the board, or null. */
@@ -154,8 +163,12 @@ const countsFor = ai => {
 /**
  * What still stands between this AI and a program that uses it, as one sentence, or null when
  * it is ready to upload.
+ * @param {object} ai project AI
+ * @param {Array} connections wired parts
+ * @param {string} [platform] the board's language (see aiSignature)
+ * @returns {string|null} the next step
  */
-const aiProblem = (ai, connections) => {
+const aiProblem = (ai, connections, platform) => {
     if (!ai || !ai.kind) {
         return 'Open Edge AI and pick what the AI should learn.';
     }
@@ -167,7 +180,7 @@ const aiProblem = (ai, connections) => {
     if (things.length < AI_LIMITS.minThings) {
         return `Teach the AI at least ${AI_LIMITS.minThings} things in Edge AI.`;
     }
-    if ((ai.samples || []).length && ai.sig !== aiSignature(ai.kind, connections)) {
+    if ((ai.samples || []).length && ai.sig !== aiSignature(ai.kind, connections, platform)) {
         return 'Your parts changed since you recorded. Record the examples again in Edge AI.';
     }
     const counts = countsFor(ai);

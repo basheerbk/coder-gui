@@ -8,6 +8,7 @@ import tinkerbitRc522 from '!!raw-loader!../../../prototypes/micropython/lib/tin
 import tinkerbitMax30102 from '!!raw-loader!../../../prototypes/micropython/lib/tinkerbit/max30102.py';
 import tinkerbitBle from '!!raw-loader!../../../prototypes/micropython/lib/tinkerbit/ble.py';
 import ssd1306 from '!!raw-loader!../../../prototypes/micropython/lib/ssd1306.py';
+import tbaiPy from '!!raw-loader!../../../prototypes/micropython/tbai.py';
 import bootPy from '!!raw-loader!../../../prototypes/micropython/boot.py';
 /* eslint-enable import/no-unresolved */
 
@@ -19,6 +20,8 @@ const files = [
     {path: '/lib/tinkerbit/max30102.py', text: tinkerbitMax30102},
     {path: '/lib/tinkerbit/ble.py', text: tinkerbitBle},
     {path: '/lib/ssd1306.py', text: ssd1306},
+    // Edge AI (tbai) is not frozen into the firmware yet, so it is a file on every board.
+    {path: '/lib/tbai.py', text: tbaiPy},
     {path: '/boot.py', text: bootPy}
 ];
 
@@ -34,8 +37,9 @@ const fnv1a = texts => {
     return hash.toString(16).padStart(8, '0');
 };
 
-// The TinkerBit firmware has the library frozen in; only boot.py (relays off at power-up) is a file.
-const firmwareFiles = files.filter(file => file.path === '/boot.py');
+// The TinkerBit firmware has the library frozen in; only boot.py (relays off at power-up) and
+// Edge AI (tbai.py, not frozen yet) are files.
+const firmwareFiles = files.filter(file => file.path === '/boot.py' || file.path === '/lib/tbai.py');
 
 const stampOf = (prefix, list) => `${prefix}-${fnv1a(list.map(file => `${file.path}\n${file.text}`))}`;
 

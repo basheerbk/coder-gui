@@ -33,11 +33,11 @@ const cloudLook = (K, cloud, live) => {
 };
 
 /** Status dot on the Edge AI button: none until it is used, orange while it still needs teaching, green when ready. */
-const aiLook = (K, ai, connections) => {
+const aiLook = (K, ai, connections, platform) => {
     if (!ai || !ai.kind) {
         return {dot: null, title: 'Teach your board to recognise moves and moments'};
     }
-    const problem = aiProblem(ai, connections);
+    const problem = aiProblem(ai, connections, platform);
     return problem ? {dot: K.orange, title: problem} : {dot: K.green, title: 'The AI is ready to use in your program'};
 };
 
@@ -54,12 +54,13 @@ const TopBar = () => {
         K,
         cloud,
         ai,
+        boardTarget,
         setShowCloudSetup
     } = useStudio();
     const cloudPart = hasCloud(connections);
     const {cloudLive} = useUpload();
     const look = cloudLook(K, cloud, cloudLive);
-    const smart = aiLook(K, ai, connections);
+    const smart = aiLook(K, ai, connections, boardTarget);
 
     const selectedDef = selectedModule ? moduleById(selectedModule) : null;
     // The IoT page may hold an unsaved dashboard edit.

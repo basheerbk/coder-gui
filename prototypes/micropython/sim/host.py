@@ -160,9 +160,9 @@ class Host:
         return False
 
     def install_files(self, files):
-        """files: {board path: text}. Writes through the raw REPL the way the page does."""
+        """files: {board path: text or bytes}. Writes through the raw REPL the way the page does."""
         for path, text in files.items():
-            raw = text.encode()
+            raw = bytes(text) if isinstance(text, (bytes, bytearray)) else text.encode()
             parts = path.strip("/").split("/")
             code = "import os\n"
             for k in range(1, len(parts)):

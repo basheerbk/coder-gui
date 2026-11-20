@@ -41,11 +41,29 @@ def library_files(with_main=True):
     files = {"/lib/tinkerbit/%s.py" % m: read("lib/tinkerbit/%s.py" % m) for m in LIBRARY_MODULES}
     files.update({
         "/lib/ssd1306.py": read("lib/ssd1306.py"),
+        # Edge AI is not frozen into the firmware yet: Studio writes it as a file.
+        "/lib/tbai.py": read("tbai.py"),
         "/boot.py": read("boot.py"),
     })
     if with_main:
         files["/main.py"] = read("main.py")
     return files
+
+
+def model_bytes(k, mean, scale, rows, y, limit, things):
+    """An /ai_model.bin the way Studio writes it (aiModelBytes in aiPython.js, tbai.HEAD)."""
+    import struct
+    nf = len(mean)
+    out = struct.pack("<4sBBHHBBf", b"TBAI", 1, k, nf, len(rows), things, 0, limit)
+    out += struct.pack("<%df" % nf, *mean) + struct.pack("<%df" % nf, *scale)
+    for row in rows:
+        out += struct.pack("<%df" % nf, *row)
+    return out + bytes(y)
+
+
+def always_model(nf, answer=1, things=2):
+    """A model whose every answer is `answer`: one example, a limit nothing can pass."""
+    return model_bytes(1, [0.0] * nf, [1.0] * nf, [[0.0] * nf], [answer], 1e30, things)
 
 
 @pytest.fixture

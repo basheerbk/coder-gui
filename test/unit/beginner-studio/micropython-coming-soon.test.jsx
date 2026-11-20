@@ -26,8 +26,8 @@ describe('parts and templates MicroPython does not have yet', () => {
             ReactDOM.render(<Harness />, root);
         });
     };
-    const gapTemplate = TEMPLATES.find(t => micropythonGaps(t.connections, t.program).length > 0);
-    const freeTemplate = TEMPLATES.find(t => micropythonGaps(t.connections, t.program).length === 0);
+    const aiTemplate = TEMPLATES.find(t => t.id === 'ai-wand');
+    const freeTemplate = TEMPLATES.find(t => !t.ai);
 
     beforeEach(() => {
         jest.useFakeTimers();
@@ -62,19 +62,21 @@ describe('parts and templates MicroPython does not have yet', () => {
         expect(api.state.connections.map(c => c.moduleId)).toEqual(['cloud', 'led']);
     });
 
-    test('in MicroPython an Edge AI template does not load; others do', () => {
-        expect(micropythonGaps(gapTemplate.connections, gapTemplate.program)).toEqual(['Edge AI']);
+    test('in MicroPython every template loads, the Edge AI ones too', () => {
+        TEMPLATES.forEach(t => {
+            expect(micropythonGaps(t.connections, t.program)).toEqual([]);
+        });
         mount(MICROPYTHON);
-        act(() => api.actions.loadTemplate(gapTemplate.id));
-        expect(api.state.activeTemplateId).toBeUndefined();
+        act(() => api.actions.loadTemplate(aiTemplate.id));
+        expect(api.state.activeTemplateId).toBe(aiTemplate.id);
         act(() => api.actions.loadTemplate(freeTemplate.id));
         expect(api.state.activeTemplateId).toBe(freeTemplate.id);
     });
 
     test('the Arduino setting keeps every part and template', () => {
         mount(ARDUINO);
-        act(() => api.actions.loadTemplate(gapTemplate.id));
-        expect(api.state.activeTemplateId).toBe(gapTemplate.id);
+        act(() => api.actions.loadTemplate(aiTemplate.id));
+        expect(api.state.activeTemplateId).toBe(aiTemplate.id);
         act(() => api.actions.selectModule('rfid'));
         expect(api.state.selectedModule).toBe('rfid');
     });

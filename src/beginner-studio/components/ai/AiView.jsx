@@ -21,7 +21,9 @@ import {hasCloud} from '../../domain/cloud';
 import {friendlyUpload} from '../../domain/friendlyUpload';
 import {moduleById} from '../../domain/modules';
 import {pickPortForModule} from '../../domain/ports';
+import {micropythonBaud} from '../../domain/pycodegen';
 import useAiRecorder from '../../hooks/useAiRecorder';
+import {BEGINNER_BAUD} from '../../hooks/useSerialMonitor';
 import {useWidth} from '../../../iot/hooks';
 import {Button, Note, ui} from '../cloud/wizardUi.jsx';
 
@@ -152,10 +154,11 @@ const RenameForm = ({K, thing, things, onSave, onCancel}) => {
  */
 const AiPage = () => {
     const {
-        K, setView, ai, connections, program, undo, addBlock,
+        K, setView, ai, connections, program, undo, addBlock, boardTarget,
         setAiKind, addAiThing, renameAiThing, removeAiThing, clearAiThing, clearAiExamples, addAiTake, setAiBusy,
         selectModule, connectToPort
     } = useStudio();
+    const python = boardTarget === MICROPYTHON;
     const upload = useUpload();
     const s = ui(K);
     const wrapRef = useRef(null);
@@ -165,7 +168,8 @@ const AiPage = () => {
     const kind = ai && ai.kind;
     const things = (ai && ai.things) || [];
     const counts = countsFor(ai);
-    const sig = kind ? aiSignature(kind, connections) : '';
+    // MicroPython recordings carry their own mark, so Arduino recordings are recorded again.
+    const sig = kind ? aiSignature(kind, connections, boardTarget) : '';
     const count = kind ? featureCount(kind, connections) : 0;
     const partsProblem = kind ? kindProblem(kind, connections) : null;
     const stale = Boolean(ai && ai.samples.length && ai.sig !== sig);
@@ -183,7 +187,9 @@ const AiPage = () => {
         sig,
         count,
         onTake: (thingId, examples) => addAiTake(thingId, examples, sig),
-        setBusy: setAiBusy
+        setBusy: setAiBusy,
+        // The MicroPython recorder talks at the REPL's 115200 (9600 with an HC-05).
+        baud: python ? micropythonBaud(connections) : BEGINNER_BAUD
     });
 
     // A thing just added is the one to teach next; otherwise keep a thing selected, the first
@@ -224,7 +230,7 @@ const AiPage = () => {
 
     const usable = !stale && ai ? ai : null;
     const model = useMemo(() => (usable ? trainModel(usable) : null), [usable]);
-    const ready = !aiProblem(ai, connections);
+    const ready = !aiProblem(ai, connections, boardTarget);
     const check = useMemo(() => (ready && !stale ? checkModel(ai) : null), [ai, ready, stale]);
 
     const thing = things.find(t => t.id === selected) || null;
@@ -660,36 +666,13 @@ const AiPage = () => {
     );
 };
 
-/** The recorder and the AI program are Arduino: putting them on would wipe the board's MicroPython. */
-const AiComingSoon = () => {
-    const {K, setView} = useStudio();
-    return (
-        <main aria-label="Edge AI" style={{flex: 1, minHeight: 0, overflow: 'auto', background: K.canvas}}>
-            <div style={{maxWidth: 640, margin: '0 auto', padding: '40px 16px'}}>
-                <h2 style={{fontSize: 18, fontWeight: 800, color: K.text, margin: 0}}>Edge AI</h2>
-                <div style={{fontSize: 13, color: K.sub, marginTop: 2, marginBottom: 16}}>
-                    Teach your board to recognise things by showing it examples.
-                </div>
-                <Note
-                    K={K}
-                    tone="blue"
-                    title="Coming soon in MicroPython"
-                    actions={<Button K={K} onClick={() => setView('build')}>Back to Build</Button>}
-                >
-                    Edge AI is not ready for MicroPython boards yet. Your sensors, outputs and Cloud work already.
-                </Note>
-            </div>
-        </main>
-    );
-};
-
 /** Mounts the page only while it is open, so it measures its width and listens to the board then. */
 const AiView = () => {
-    const {view, boardLanguage} = useStudio();
+    const {view} = useStudio();
     if (view !== 'ai') {
         return null;
     }
-    return boardLanguage === MICROPYTHON ? <AiComingSoon /> : <AiPage />;
+    return <AiPage />;
 };
 
 export default AiView;

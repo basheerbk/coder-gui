@@ -27,6 +27,8 @@ const REMOVE_LIBRARY_COPY = 'import os\n' +
     "_tb_rm('/lib/tinkerbit')\n_tb_rm('/lib/ssd1306.py')\ndel _tb_rm\n";
 
 const CONFIG_PATH = '/config.json';
+// What the Edge AI learned (tbai.MODEL); aiPython.js writes the bytes.
+const AI_MODEL_PATH = '/ai_model.bin';
 
 const removeFiles = paths => 'import os\n' +
     `for p in ${JSON.stringify(paths)}:\n` +
@@ -124,6 +126,8 @@ const notReadyFor = (info, config) => {
  * @param {object} args.library tinkerbit library (libraryFiles.js)
  * @param {object} [args.config] Cloud settings for /config.json (WiFi, device key); without it
  *   an earlier project's /config.json is removed. Never logged.
+ * @param {Uint8Array} [args.aiModel] /ai_model.bin for a program that asks the Edge AI; without
+ *   it an earlier project's model is removed.
  * @param {Function} [args.onProgress] (text, percent)
  * @param {Function} [args.onLog] (text)
  * @param {Function} [args.isAborted] () => boolean
@@ -131,7 +135,7 @@ const notReadyFor = (info, config) => {
  *   info is the board info read first; programError is the error line when the program stopped
  *   right after starting; output is what it printed in that time
  */
-const uploadMicroPython = ({port, source, library, config, onProgress, onLog, isAborted}) => {
+const uploadMicroPython = ({port, source, library, config, aiModel, onProgress, onLog, isAborted}) => {
     const progress = onProgress || quiet;
     const log = onLog || quiet;
     progress('Checking your board…', 5);
@@ -151,6 +155,16 @@ const uploadMicroPython = ({port, source, library, config, onProgress, onLog, is
             const out = await link.run(removeFiles([CONFIG_PATH]));
             if (out.indexOf(`TB_RM ${CONFIG_PATH}`) !== -1) {
                 log('Removed the Cloud settings of an earlier project\r\n');
+            }
+        }
+        if (aiModel && aiModel.length) {
+            progress('Sending what the AI learned…', 82);
+            await link.writeFile(AI_MODEL_PATH, aiModel);
+            log(`Wrote what the AI learned to ${AI_MODEL_PATH} (${aiModel.length} bytes)\r\n`);
+        } else {
+            const out = await link.run(removeFiles([AI_MODEL_PATH]));
+            if (out.indexOf(`TB_RM ${AI_MODEL_PATH}`) !== -1) {
+                log('Removed the Edge AI examples of an earlier project\r\n');
             }
         }
 

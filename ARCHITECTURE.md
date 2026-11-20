@@ -75,7 +75,6 @@ There is no student project database in this repository. Work lives in the brows
 - It does not store class rosters or cloud projects in this repo.  
 - It does not run on Safari, Firefox, or a phone for upload.  
 - It does not ship Arduino sensor libraries to the browser. For Arduino sketches, the Servo, OLED, RFID, and pulse libraries must already be on the compile server. MicroPython drivers are part of the TinkerBit firmware.  
-- It does not run Edge AI in MicroPython yet. Edge AI needs Arduino mode (`?board=arduino`).
 
 ---
 
@@ -360,7 +359,7 @@ Kit blocks force `Serial.begin(9600)`. Blynk blocks force `Serial.begin(115200)`
 
 ### 4.5 Compile and flash
 
-Used by the Advanced IDE, by Beginner with `?board=arduino`, and by the Edge AI recorder (Arduino only). Beginner's default MicroPython upload skips this path entirely (section 4.8).
+Used by the Advanced IDE (locked) and by Beginner with `?board=arduino`. Beginner's default MicroPython upload, the Edge AI recorder included, skips this path entirely (section 4.8).
 
 ```mermaid
 flowchart LR
@@ -441,7 +440,11 @@ Local development: `cd services/iot-api && npm run dev` (see its readme), then `
 
 Students teach the board to tell 2–4 things apart by recording examples, then use "If the AI thinks it is …" blocks. The model runs on the ESP32 itself; no server and no internet are involved. Two kinds: **Motion** (moves made with the MPU6050) and **Sensors** (moments the wired sensors notice together, such as an empty room or someone at the door).
 
-**Arduino mode only for now.** The recorder and the AI program are Arduino sketches, and flashing them would replace the TinkerBit firmware. In MicroPython mode (the default) the Edge AI page says "Coming soon in MicroPython", AI templates are greyed out, and Upload refuses a project with AI blocks ("Edge AI is coming soon in MicroPython. Remove it from your project to upload."). Use `?board=arduino` for Edge AI lessons.
+**It runs on MicroPython (the default) and on Arduino (`?board=arduino`).** On MicroPython:
+
+- [tbai.py](prototypes/micropython/tbai.py) on the board does the capture and the answering. Upload writes it to `/lib/tbai.py`, because it is not frozen into the firmware yet.
+- [aiPython.js](src/beginner-studio/domain/ai/aiPython.js) writes the AI lines into `main.py` and the recorder, and makes `/ai_model.bin`.
+- The browser, the board and the Arduino code use the same steps. A shared fixture ([knn_cases.json](prototypes/micropython/tests/fixtures/knn_cases.json)) is checked by jest and by pytest on the simulated board, so the browser's "Try it" and the board give the same answers.
 
 | Piece | Where | Notes |
 |-------|-------|-------|
@@ -449,14 +452,14 @@ Students teach the board to tell 2–4 things apart by recording examples, then 
 | Rules and limits | [aiKinds.js](src/beginner-studio/domain/ai/aiKinds.js) | Kinds, which readings Sensors uses (in a fixed sorted order), name checks, `aiProblem()` (the one next step, shown in the top bar and on Upload), Cloud keys `ai_<name>` |
 | Saved state | [aiState.js](src/beginner-studio/domain/ai/aiState.js), [autosave.js](src/beginner-studio/domain/autosave.js), [useAiActions.js](src/beginner-studio/hooks/useAiActions.js) | `ai: {kind, things, samples, sig}` is saved with the project (autosave v1 with an optional field, so older tabs ignore it). One recording is one undo step; undo is paused while recording |
 | Model | [knn.js](src/beginner-studio/domain/ai/knn.js) | 3 nearest neighbours on standardised features; a tie goes to the nearest. "Not sure" past 3× the usual same-thing gap. The check leaves out each example's whole recording, so near-copies do not count |
-| Recorder | [useAiRecorder.js](src/beginner-studio/hooks/useAiRecorder.js), [aiLine.js](src/beginner-studio/domain/ai/aiLine.js) | "Put the recorder on the board" uploads a sketch that prints `TBAI1,…` lines at 9600 baud: a hello every 2 s with the kind, parts signature and feature count; one `F` line per example; a movement level; `E,no_sensor`. Record collects 10 examples and stops by itself; leaving the page or losing the board keeps what it got |
-| Firmware | [aiFirmware.js](src/beginner-studio/domain/ai/aiFirmware.js), [motionSensor.js](src/beginner-studio/domain/motionSensor.js) | Motion: 100 readings a second, a move starts when it jolts past a line and is kept for 1 s (200 ms from just before); 24 features (average, spread, lowest, highest of 6 axes). Sensors: 5 readings over about 1 s, averaged. `aiClassify()` repeats the browser's steps in C++ |
-| Blocks | [condition.js](src/beginner-studio/domain/condition.js), [codegen.js](src/beginner-studio/domain/codegen.js) | "If the AI thinks it is" offers the things, Nothing (Motion only) and Not sure. The loop asks once per pass: Motion waits up to 2 s for a move, Sensors reads for about 1 s. An If about a removed thing becomes `if (false)` and blocks Upload |
+| Recorder | [useAiRecorder.js](src/beginner-studio/hooks/useAiRecorder.js), [aiLine.js](src/beginner-studio/domain/ai/aiLine.js) | "Put the recorder on the board" uploads a program that prints `TBAI1,…` lines: a hello every 2 s with the kind, parts signature and feature count; one `F` line per example; a movement level; `E,no_sensor`. MicroPython: `tbai.record()` as `main.py`, no compile, at 115200 (9600 with an HC-05). Arduino: a sketch at 9600. Record collects 10 examples and stops by itself; leaving the page or losing the board keeps what it got |
+| Board code | [tbai.py](prototypes/micropython/tbai.py) (MicroPython), [aiFirmware.js](src/beginner-studio/domain/ai/aiFirmware.js) and [motionSensor.js](src/beginner-studio/domain/motionSensor.js) (Arduino) | Motion: 100 readings a second, a move starts when it jolts past a line and is kept for 1 s (200 ms from just before); 24 features (average, spread, lowest, highest of 6 axes). Sensors: 5 readings over about 1 s, averaged; Studio writes the read function for the parts on the board. `tbai.Model.classify()` and `aiClassify()` repeat the browser's steps |
+| Blocks | [condition.js](src/beginner-studio/domain/condition.js), [pycodegen.js](src/beginner-studio/domain/pycodegen.js), [codegen.js](src/beginner-studio/domain/codegen.js) | "If the AI thinks it is" offers the things, Nothing (Motion only) and Not sure. The loop asks once per pass (`aiAnswer = ai.ask()`): Motion waits up to 2 s for a move, Sensors reads for about 1 s. An If about a removed thing becomes `if False:` and blocks Upload |
 
 Rules the software enforces:
 
-- **The learned examples go into the sketch only on Upload and Copy.** The code panel shows a short stand-in that answers Not sure, because the full table is long.
-- **Examples recorded with other parts cannot be mixed in.** Each recording carries the parts signature; when the parts change, the page asks to clear the old examples and Upload refuses until they are recorded again.
+- **The learned examples never sit in the program on MicroPython.** Upload writes them to `/ai_model.bin`: a 16-byte header, then float32 means, scales and standardised examples, then one label byte per example (about 15 KB for 4 things × 40 examples). A project without AI blocks removes an earlier one. The board loads the file into `array("f")`, not lists, to save RAM. (Arduino puts them into the sketch on Upload and Copy; its code panel shows a stand-in.)
+- **Examples recorded with other parts cannot be mixed in.** Each recording carries the parts signature; when the parts change, the page asks to clear the old examples and Upload refuses until they are recorded again. MicroPython signatures end in `+py`, so examples from the Arduino recorder are recorded again rather than mixed in.
 - **Upload checks the AI first** (2 things, 10 examples each, matching parts) and offers "Open Edge AI" instead of uploading a program that cannot answer.
 - **Cloud** gets one 0/1 reading per thing (`ai_wave` …), titled "AI: Wave" on the dashboard.
 
@@ -480,7 +483,7 @@ flowchart LR
 
 | Piece | Where | Notes |
 |-------|-------|-------|
-| Code generator | [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | One object per wired part by jack name, values, setup lines, then `while True:` with the program tree. Each action prints a line (`LED: ON`). `micropythonGaps()` lists what is not ported; today that is only the Edge AI block |
+| Code generator | [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | One object per wired part by jack name, values, setup lines, then `while True:` with the program tree. Each action prints a line (`LED: ON`). Programs that ask the Edge AI import `tbai` (section 4.7). `micropythonGaps()` lists what is not ported; today nothing is |
 | Kit library | [prototypes/micropython/lib/tinkerbit/](prototypes/micropython/lib/tinkerbit/) | `VERSION` 0.2.0, `API` 2. `board.py` is the only file with GPIO numbers. One cached object per jack, jack-ownership checks with friendly errors, friendly units, `stop_all()`. RFID (`rc522.py`), heartbeat (`max30102.py`), BLE (`ble.py`) and Cloud (`cloud.py`) included |
 | Firmware build | [prototypes/micropython/firmware/](prototypes/micropython/firmware/) | `build.sh` builds MicroPython 1.24.1 `ESP32_GENERIC` in Docker. `manifest.py` freezes the library in; `frozen/_boot.py` holds serial safe mode; C modules `tbsys` and `tbcloud`. The image is 1,781,600 bytes, with 15 % of the app partition free |
 | Bundled firmware | [static/firmware/](static/firmware/) | `tinkerbit-esp32-v1.24.1.bin`, served with the site |
@@ -494,8 +497,8 @@ flowchart LR
 1. Enter the raw REPL (2.5 s). If the board does not answer, restart it in safe mode and try again. A board running Arduino gets "This board does not have MicroPython. Choose Update board…".
 2. Read `TB_INFO`. Cloud projects need the TinkerBit firmware. A firmware whose library API differs from the page's (`FIRMWARE_API = 2`) asks for Update board (older) or a page reload (newer).
 3. Remove leftover `.tmp` files (a cut cable can leave one), then call `tinkerbit.stop_all()`. Ctrl-C stops the Python code but not PWM, so without this a motor, servo or tone from the last program would keep going.
-4. Write the library if its stamp changed. On the TinkerBit firmware only `/boot.py` is written, because the library is frozen in, and an old `/lib/tinkerbit` copy is removed. On stock MicroPython the whole library goes into `/lib`.
-5. Cloud projects write `/config.json`; other projects remove an earlier one.
+4. Write the library if its stamp changed. On the TinkerBit firmware only `/boot.py` and `/lib/tbai.py` (Edge AI, not frozen yet) are written, because the rest of the library is frozen in, and an old `/lib/tinkerbit` copy is removed. On stock MicroPython the whole library goes into `/lib`.
+5. Cloud projects write `/config.json`; other projects remove an earlier one. Programs that ask the Edge AI write `/ai_model.bin`; other projects remove an earlier one.
 6. Write `/main.py`, soft-reset into it, and watch 1.5 s for an error line, which Upload shows.
 
 **On the board:**
@@ -569,7 +572,7 @@ Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (ch
 - Cloud: 2.4 GHz WPA2-Personal or open WiFi only (no captive portals or Enterprise); readings every 5 s at most; 6 controls per board (`switch1..4`, `slider1..2`).  
 - Upload needs a secure context (HTTPS or localhost) and a Chromium browser.  
 - HC-05 and the USB serial monitor cannot be used as two independent ports; they are the same UART.
-- Edge AI: Arduino mode only. 2–4 things, 10–40 examples each, names up to 16 letters. The recorder replaces the student's program until the next Upload. Sound is not a kind yet.
+- Edge AI: 2–4 things, 10–40 examples each, names up to 16 letters. The recorder replaces the student's program until the next Upload. Sound is not a kind yet.
 
 ### 5.3 Repository map
 

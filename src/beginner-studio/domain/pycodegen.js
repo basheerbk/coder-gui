@@ -1,4 +1,5 @@
 import {AI_VAR} from './ai/aiKinds';
+import {aiPythonCondition, aiPythonRecorder, aiPythonSetup, usesAiPython} from './ai/aiPython';
 import {ARDUINO, MICROPYTHON} from './boardLanguage';
 import {CLOUD_DEFAULTS, CLOUD_SLIDERS, CLOUD_SWITCHES, clampInterval, hasCloud} from './cloud';
 import {telemetryReadings} from './cloudFirmware';
@@ -50,9 +51,8 @@ const DETECTORS = {ir: true, pir: true, reed: true, ldr: true, flame: true};
 /** Parts the MicroPython library cannot run yet, by the name a student sees. */
 const NOT_YET_PARTS = {};
 
-const NOT_YET_BLOCKS = {
-    ai_ask: 'Edge AI'
-};
+/** Blocks the MicroPython library cannot run yet, by the name a student sees (none today). */
+const NOT_YET_BLOCKS = {};
 
 // Same limit as ble_send in codegen.js (one BLE value).
 const BLE_TEXT_MAX = 20;
@@ -109,7 +109,7 @@ const partOf = conn => {
 
 const partVar = conn => copyVar(moduleById(conn.moduleId).id, conn);
 
-const makeContext = connections => {
+const makeContext = (connections, ai) => {
     const connById = {};
     const pyValues = {};
     (connections || []).forEach(c => {
@@ -132,7 +132,7 @@ const makeContext = connections => {
             exprs[name] = CLOUD_CONTROL_EXPR[name];
         });
     }
-    return {connections: connections || [], connById, pyValues, known, exprs, cloud, notYet: {}};
+    return {connections: connections || [], connById, pyValues, known, exprs, cloud, ai: ai || null, notYet: {}};
 };
 
 // How the program reads a value: its variable, or a call for a dashboard control.
@@ -157,6 +157,10 @@ const emitLeaf = (block, ctx, level) => {
     const add = (text, extra = 0) => lines.push(indent(level + extra, text));
     if (NOT_YET_BLOCKS[block.type]) {
         return [noteNotYet(ctx, NOT_YET_BLOCKS[block.type], level)];
+    }
+    if (block.type === 'ai_ask') {
+        // Added before an If that asks the AI: one example per pass of the loop.
+        return [indent(level, `${AI_VAR} = ai.ask()`)];
     }
     if (block.type === 'cloud_alert' || block.type === 'cloud_send_now') {
         if (!ctx.cloud) {
@@ -495,8 +499,8 @@ const pyCondition = (params, ctx) => {
         return {cond: 'True'};
     }
     if (sensor === AI_VAR) {
-        ctx.notYet['Edge AI'] = true;
-        return {cond: 'False', note: '# Not in MicroPython yet: Edge AI'};
+        const cond = aiPythonCondition(params, ctx.ai);
+        return cond ? {cond} : {cond: 'False', note: '# This If asks the AI about something it does not know any more'};
     }
     if (!IDENT_RE.test(sensor) || !ctx.known[sensor]) {
         return {cond: 'False', note: '# This If uses a sensor that is not on the board any more'};
@@ -605,15 +609,42 @@ const setupLines = (conn, program) => {
 
 // Readings for the dashboard, set after every pass of the loop (Arduino sends its globals once
 // the loop ran). A reading that is not valid right now (no echo) is left out with None.
-const telemetryLines = (connections, program, ctx) => telemetryReadings(connections, program, null)
-    .filter(r => ctx.pyValues[r.key] && r.key.length <= READING_KEY_MAX)
+// The Arduino reading for "the AI says thing n" is (aiAnswer == n ? 1 : 0).
+const AI_READING = new RegExp(`^\\(${AI_VAR} == (\\d+) \\? 1 : 0\\)$`);
+
+const telemetryLines = (connections, program, ctx) => telemetryReadings(connections, program, ctx.ai)
+    .filter(r => r.key.length <= READING_KEY_MAX)
     .map(r => {
+        const ai = AI_READING.exec(r.expr);
+        if (ai) {
+            // One 0/1 reading per thing the AI knows (ai_wave ...), titled "AI: Wave" on the dashboard.
+            return indent(1, `cloud.set("${r.key}", 1 if ${AI_VAR} == ${ai[1]} else 0)`);
+        }
+        if (!ctx.pyValues[r.key]) {
+            return null;
+        }
         const valid = /^[A-Za-z_][A-Za-z0-9_]* >= 0$/.test(r.valid) ? r.valid : null;
         return indent(1, `cloud.set("${r.key}", ${valid ? `${r.key} if ${valid} else None` : r.key})`);
-    });
+    })
+    .filter(Boolean);
 
-const build = (connections, program) => {
-    const ctx = makeContext(connections);
+/**
+ * @param {Array} connections wired parts
+ * @param {Array} program block tree
+ * @param {object} [options] {ai: project AI, aiRecorder: 'motion' | 'sensors'}. aiRecorder makes
+ *   the Edge AI recorder (it streams examples to Studio) instead of the student's program.
+ * @returns {{code: string, notYet: Array<string>}} main.py and what it leaves out
+ */
+const build = (connections, program, options = {}) => {
+    const recorder = options.aiRecorder || null;
+    const withAi = !recorder && usesAiPython(program);
+    const ai = withAi ? options.ai || null : null;
+    const ctx = makeContext(connections, ai);
+    // The recorder never joins Cloud: it only talks to Studio over USB.
+    const cloudOn = ctx.cloud && !recorder;
+    if (withAi) {
+        ctx.pyValues[AI_VAR] = 'int';
+    }
     const early = [];
     const parts = [];
     const values = [];
@@ -636,13 +667,25 @@ const build = (connections, program) => {
         });
         setupLines(c, program).forEach(l => setup.push(l));
     });
-    const loop = fillBody(body(emitBlocks(program, ctx, 1, sensorReaders(connections))), 1);
-    if (!(program || []).length) {
+    if (withAi) {
+        values.push(`${AI_VAR} = 0`);
+        if (setup.length) {
+            setup.push('');
+        }
+        aiPythonSetup(ai, connections).forEach(l => setup.push(l));
+    }
+    const readers = sensorReaders(connections);
+    if (withAi) {
+        // Ask the AI once per pass, before the first If that needs its answer.
+        readers[AI_VAR] = {cid: null, type: 'ai_ask', vars: [AI_VAR]};
+    }
+    const loop = recorder ? [] : fillBody(body(emitBlocks(program, ctx, 1, readers)), 1);
+    if (!recorder && !(program || []).length) {
         loop.length = 0;
         loop.push(indent(1, '# Add blocks in the Code tab'));
         loop.push(indent(1, 'time.sleep_ms(100)'));
     }
-    if (ctx.cloud) {
+    if (cloudOn) {
         // WiFi and the device key come from /config.json, which Studio writes at Upload.
         setup.push('cloud.begin()');
         telemetryLines(connections, program, ctx).forEach(l => loop.push(l));
@@ -658,7 +701,10 @@ const build = (connections, program) => {
     out.push('');
     out.push('import time');
     out.push('import tinkerbit');
-    if (ctx.cloud) {
+    if (withAi || recorder) {
+        out.push('import tbai');
+    }
+    if (cloudOn) {
         out.push('from tinkerbit import cloud');
     }
     out.push('');
@@ -677,6 +723,11 @@ const build = (connections, program) => {
         setup.forEach(l => out.push(l));
         out.push('');
     }
+    if (recorder) {
+        aiPythonRecorder(recorder, connections).forEach(l => out.push(l));
+        out.push('');
+        return {code: out.join('\n'), notYet};
+    }
     out.push('while True:');
     loop.forEach(l => out.push(l));
     out.push('');
@@ -686,15 +737,25 @@ const build = (connections, program) => {
 /**
  * @param {Array} connections wired parts
  * @param {Array} program block tree
+ * @param {object} [options] {ai: project AI} for programs whose If blocks ask the AI
  * @returns {string} main.py for the board
  */
-const generatePython = (connections, program) => build(connections, program).code;
+const generatePython = (connections, program, options) => build(connections, program, options).code;
 
 /**
- * Parts and blocks of this project the MicroPython preview leaves out.
+ * The Edge AI recorder for these parts, as main.py: it prints TBAI1 lines for the Edge AI page
+ * instead of running the student's program (the next Upload brings the program back).
+ * @param {string} kind motion | sensors
+ * @param {Array} connections wired parts
+ * @returns {string} main.py
+ */
+const generatePythonRecorder = (kind, connections) => build(connections, [], {aiRecorder: kind}).code;
+
+/**
+ * Parts and blocks of this project the MicroPython library leaves out.
  * @param {Array} connections wired parts
  * @param {Array} program block tree
- * @returns {Array<string>} names a student knows ("Edge AI"), empty when it runs all of it
+ * @returns {Array<string>} names a student knows, empty when it runs all of it
  */
 const micropythonGaps = (connections, program) => build(connections, program).notYet;
 
@@ -765,6 +826,7 @@ export {
     comingSoonNote,
     comingSoonPart,
     generatePython,
+    generatePythonRecorder,
     micropythonBaud,
     micropythonCloudConfig,
     micropythonGaps

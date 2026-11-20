@@ -68,7 +68,8 @@ describe('board language setting', () => {
 describe('upload target', () => {
     test('MicroPython never falls back to Arduino; what it lacks is coming soon instead', () => {
         expect(boardTarget(MICROPYTHON)).toBe(MICROPYTHON);
-        expect(micropythonGaps([], [{uid: 'q', type: 'ai_ask', params: {}}])).toEqual(['Edge AI']);
+        // Edge AI runs in MicroPython now: nothing is missing.
+        expect(micropythonGaps([], [{uid: 'q', type: 'ai_ask', params: {}}])).toEqual([]);
         expect(comingSoonNote(['Edge AI'])).toBe('Edge AI is coming soon in MicroPython. ' +
             'Remove it from your project to upload.');
         expect(comingSoonNote(['Edge AI', 'Something'])).toMatch(/^Edge AI, Something are coming soon.*Remove them/);
@@ -216,17 +217,18 @@ describe('MicroPython blocks', () => {
         expect(bad).not.toContain('__import__');
     });
 
-    test('Edge AI is left out and reported', () => {
+    test('an If about a thing the AI does not know any more is never true', () => {
         const wired = [conn('r', 'rfid', '3D'), conn('c2', 'led', 'A1')];
         const program = [
             ifBlock({sensor: 'rfidUid', op: 'is', value: 0}, [ledOn]),
-            ifBlock({sensor: 'aiAnswer', op: 'is', value: 0}, [ledOn]),
-            {uid: 'q', type: 'ai_ask', params: {}}
+            ifBlock({sensor: 'aiAnswer', op: 'is', value: 'gone'}, [ledOn])
         ];
-        const code = generatePython(wired, program);
-        expect(micropythonGaps(wired, program)).toEqual(['Edge AI']);
-        expect(code).toContain('# Not in MicroPython yet: Edge AI');
+        const code = generatePython(wired, program, {ai: {kind: 'sensors', things: [], samples: [], sig: null}});
+        expect(micropythonGaps(wired, program)).toEqual([]);
+        expect(code).toContain('# This If asks the AI about something it does not know any more');
+        expect(code).toContain('    if False:');
         expect(code).toContain('if len(rfidUid) > 0:');
+        expect(code).not.toContain('Not in MicroPython yet');
     });
 });
 
