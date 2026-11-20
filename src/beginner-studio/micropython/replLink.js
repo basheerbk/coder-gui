@@ -1,6 +1,6 @@
 /**
  * MicroPython raw REPL over a Web Serial port the Studio already opened (115200 baud).
- * Ported from the prototype test page (prototypes/micropython/index.html), where each step was
+ * Ported from the prototype test page (firmware/micropython/index.html), where each step was
  * checked on a CH340 board: plain raw REPL with no pause between chunks is the fastest way to
  * send code, and Ctrl-D in the raw REPL skips main.py, so programs start from the friendly REPL.
  */

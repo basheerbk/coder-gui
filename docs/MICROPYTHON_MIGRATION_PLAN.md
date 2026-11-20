@@ -35,18 +35,18 @@ Status: plan, started 2026-11-20. Advanced mode is locked (done, see Phase 0). T
 ### Phase 1: Edge AI on MicroPython (done in code, 2026-11-20)
 
 What landed, and where it differs from the plan below:
-- The board module is [tbai.py](../prototypes/micropython/tbai.py), at the top of `prototypes/micropython/` next to `boot.py`, because it is a file Studio writes (the simulator treats everything under `lib/` as frozen).
+- The board module is [tbai.py](../firmware/micropython/tbai.py), at the top of `firmware/micropython/` next to `boot.py`, because it is a file Studio writes (the simulator treats everything under `lib/` as frozen).
 - The model is a single `/ai_model.bin`. The thing names live in `main.py` (`tbai.Ai(capture, ["Nothing", "Wave", …])`), so no `/ai_model.json` is needed.
 - The Studio side is [aiPython.js](../src/beginner-studio/domain/ai/aiPython.js). [pycodegen.js](../src/beginner-studio/domain/pycodegen.js) gained `generatePythonRecorder()`, and upload writes or removes `/ai_model.bin`.
 - Tests:
-  - [test_tbai.py](../prototypes/micropython/tests/test_tbai.py) runs 10 board tests in the simulator.
+  - [test_tbai.py](../firmware/micropython/tests/test_tbai.py) runs 10 board tests in the simulator.
   - The three AI templates and both recorders run in `test_studio_programs.py`.
   - [ai-python.test.js](../test/unit/beginner-studio/ai-python.test.js) covers the Studio side.
-  - The shared fixture [knn_cases.json](../prototypes/micropython/tests/fixtures/knn_cases.json) is made by `tools/knn_fixture.js` and checked by both jest and pytest.
+  - The shared fixture [knn_cases.json](../firmware/micropython/tests/fixtures/knn_cases.json) is made by `tools/knn_fixture.js` and checked by both jest and pytest.
 - Not done yet: any run on a real board (Phase 2). `tbai` is not frozen into the firmware (Phase 4).
 
 The original plan:
-**Board side, new library module `tbai`** (`prototypes/micropython/lib/tinkerbit/tbai.py` or a top-level `tbai.py`):
+**Board side, new library module `tbai`** (`firmware/micropython/lib/tinkerbit/tbai.py` or a top-level `tbai.py`):
 - **Motion capture:** a direct port of `aiCaptureMotion` in [aiFirmware.js](../src/beginner-studio/domain/ai/aiFirmware.js). It reads `Motion._sample()` (already g and °/s, the same units as the Arduino driver) every 10 ms, keeps a 20-reading ring, starts a move when the jolt (`|g - 1| + spin/300`) passes 0.35, keeps 100 readings (200 ms before the start), and computes the 24 features (average, spread, lowest, highest of 6 axes). Buffers are `array('f')`, not lists, to avoid filling the heap with float objects.
 - **Sensors capture:** 5 readings over about 1 s from the wired parts' existing read methods, averaged, in the fixed sorted order `aiKinds.js` uses.
 - **Recorder:** prints the same `TBAI1` lines as the Arduino sketch (`H` hello every 2 s, `F` per example, `L` level, `E,no_sensor`). [aiLine.js](../src/beginner-studio/domain/ai/aiLine.js), [knn.js](../src/beginner-studio/domain/ai/knn.js) and the Edge AI page keep working unchanged.
@@ -67,7 +67,7 @@ The original plan:
 
 ### Phase 2: Prove it on hardware (needs you, with real boards)
 I prepare the scripts and checklists; the runs need boards.
-- [RESULTS.md](../prototypes/micropython/RESULTS.md) checks 1–5 through the Chrome page, on a CH340 board **and** a CP210x board.
+- [RESULTS.md](../firmware/micropython/RESULTS.md) checks 1–5 through the Chrome page, on a CH340 board **and** a CP210x board.
 - Check 1 against the real broker (`api.tinkerbit.io`) with a test device: memory after connecting, 24 h, the WSS fallback. Repeat with Phone AI Alert (Cloud + Edge AI together, the tightest memory case).
 - Every template on a real board. Edge AI Motion and Sensors end to end: record, train, upload, recognise.
 - The new parts (RFID, HC-05, BLE, heartbeat) on hardware.
@@ -83,15 +83,21 @@ I prepare the scripts and checklists; the runs need boards.
 - A board that still runs an Arduino program keeps getting "Choose Update board" (that path already exists).
 - Update ARCHITECTURE.md: Beginner becomes MicroPython-only; section 4.5 then only describes the locked IDE.
 
-### Phase 4: Make it a product, not a prototype
-- Move the library and firmware sources out of `prototypes/micropython/` (for example to `firmware/micropython/`), updating the imports in `libraryFiles.js`, `build.sh` and the tests.
-- Freeze `tbai` into the firmware, bump to API 3, rebuild, and bundle the new `.bin` with its SHA-256.
-- CI: build the firmware in Docker, run pytest and the Playwright page tests, and publish the `.bin` and its hash as a build artifact.
-- Small fixes:
-  - drop "(MicroPython preview)" from the generated header;
-  - handle HC-05 modules set to 38400;
-  - fix the phone layout or show a "use a computer" screen.
+### Phase 4: Make it a product, not a prototype (partly done, 2026-11-20)
+Done:
+- The library, firmware sources, simulator and tests moved from `prototypes/micropython/` to [firmware/micropython/](../firmware/micropython/). The imports in `libraryFiles.js`, the tools, tests and docs follow; `build.sh` uses relative paths and needed no change.
+- The generated header no longer says "(MicroPython preview)".
+- CI: [.github/workflows/beginner-micropython.yml](../.github/workflows/beginner-micropython.yml) runs on every push to `main` and on pull requests:
+  - `npm run test:beginner` (jest);
+  - the board simulator tests (pytest).
+  - A manual run with "Build firmware" ticked builds the firmware in Docker and keeps the `.bin`, its sizes and its SHA-256 as an artifact. That job has not been run yet.
+
+Still to do:
+- **Freeze `tbai` into the firmware** (manifest), rebuild, bump to API 3, and bundle the new `.bin` with its SHA-256. This waits for the board test session: a new firmware should be tried on a real board before students get it. Until then Upload writes `/lib/tbai.py`.
+- **Handle HC-05 modules set to 38400.** This needs a library change (`HC05.BAUD` is fixed in the frozen library) and a way for the student to pick the speed, so it goes with the next firmware build.
+- **Fix the phone layout**, or show a "use a computer" screen.
 - Optional: cache the Beginner page, library and firmware with a service worker, so a classroom can reload without internet. Sign-in still needs the internet once.
+- The Playwright page tests (`tests/e2e`) are not in CI yet; they need the browser bridge.
 
 ### Phase 5: Switch off the compile server (needs your go-ahead)
 With Advanced locked and no C++ left in Beginner, nothing calls `/api/compile`:

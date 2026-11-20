@@ -1,0 +1,64 @@
+name: Beginner Studio and MicroPython
+
+# Runs on every push to main (the Studio is deployed from main) and on pull requests.
+# The firmware build is manual: Actions > this workflow > Run workflow > tick "Build firmware".
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_firmware:
+        description: Also build the TinkerBit firmware in Docker (takes a while)
+        type: boolean
+        default: false
+
+jobs:
+  studio:
+    name: Beginner Studio unit tests (jest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:beginner
+
+  board:
+    name: MicroPython library and Studio programs on the simulated board (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The tests run Studio's code generator with node (tools/studio_python.js).
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - name: pytest
+        working-directory: firmware/micropython
+        run: python -m pytest tests -q -p no:cacheprovider --ignore=tests/e2e
+
+  firmware:
+    name: Build the TinkerBit firmware
+    if: github.event_name == 'workflow_dispatch' && inputs.build_firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash firmware/micropython/firmware/build.sh
+      - name: SHA-256 for installFirmware.js
+        run: sha256sum firmware/micropython/firmware/build/tinkerbit-stage-b-esp32.bin | tee firmware/micropython/firmware/build/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tinkerbit-firmware
+          path: |
+            firmware/micropython/firmware/build/tinkerbit-stage-b-esp32.bin
+            firmware/micropython/firmware/build/size.txt
+            firmware/micropython/firmware/build/SHA256SUMS

@@ -2,7 +2,7 @@
 
   ws://127.0.0.1:<ws-port>    one connection per FakePort.open(): binary frames are serial
                               bytes, text frames are JSON {t: baud|signals}
-  http://127.0.0.1:<http-port>  serves prototypes/micropython/ (index.html and the library)
+  http://127.0.0.1:<http-port>  serves firmware/micropython/ (index.html and the library)
                               plus a control API for tests:
       POST /__sim/reset  {"firmware": "stage_a", "boot_ms": 300, "install_library": true,
                           "files": {"/main.py": "..."}}

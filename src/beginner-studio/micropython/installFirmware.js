@@ -1,7 +1,7 @@
 import {flashEspImagesOnPort} from '../../lib/web-serial/esptool-flash';
 
 // TinkerBit firmware (Stage B): MicroPython v1.24.1 for ESP32_GENERIC with the tinkerbit library,
-// TB_SAFE in _boot.py and the tbcloud module built in (prototypes/micropython/firmware).
+// TB_SAFE in _boot.py and the tbcloud module built in (firmware/micropython/firmware).
 const FIRMWARE_URL = '/static/firmware/tinkerbit-esp32-v1.24.1.bin';
 const FIRMWARE_NAME = 'TinkerBit firmware (MicroPython 1.24.1)';
 const FIRMWARE_SHA256 = '23236190daa1651be541aed2769e77ddbdd25fa95a97493e8611d6de0ea9a822';

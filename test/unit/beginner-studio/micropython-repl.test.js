@@ -480,7 +480,7 @@ describe('TinkerBit firmware and Cloud settings', () => {
     });
 
     test('the Studio expects the API of the library it bundles', () => {
-        const initPath = path.join(__dirname, '../../../prototypes/micropython/lib/tinkerbit/__init__.py');
+        const initPath = path.join(__dirname, '../../../firmware/micropython/lib/tinkerbit/__init__.py');
         expect(Number(/^API = (\d+)$/m.exec(fs.readFileSync(initPath, 'utf8'))[1])).toBe(FIRMWARE_API);
     });
 

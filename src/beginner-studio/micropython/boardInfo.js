@@ -4,7 +4,7 @@ const UNKNOWN = 'unknown';
 const TINKERBIT_FW = 'tinkerbit';
 const STOCK_FW = 'stock';
 
-// tinkerbit.API in prototypes/micropython/lib/tinkerbit/__init__.py: the library calls the
+// tinkerbit.API in firmware/micropython/lib/tinkerbit/__init__.py: the library calls the
 // generated main.py makes. A TinkerBit firmware with another API needs Update board.
 const FIRMWARE_API = 2;
 

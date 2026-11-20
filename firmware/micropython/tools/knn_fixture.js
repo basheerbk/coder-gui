@@ -2,7 +2,7 @@
 // Writes tests/fixtures/knn_cases.json: an Edge AI with examples, the /ai_model.bin Studio makes
 // for it, questions, and the answers the browser gives (knn.js). jest checks that Studio still
 // makes the same file and answers; pytest checks that tbai.py on the board gives the same answers.
-// Usage (repo root): node prototypes/micropython/tools/knn_fixture.js
+// Usage (repo root): node firmware/micropython/tools/knn_fixture.js
 const fs = require('fs');
 const path = require('path');
 const babel = require('@babel/core');
@@ -71,7 +71,7 @@ const expected = queries.map(q => {
 });
 
 const out = {
-    note: 'Made by prototypes/micropython/tools/knn_fixture.js. Do not edit by hand.',
+    note: 'Made by firmware/micropython/tools/knn_fixture.js. Do not edit by hand.',
     features: F,
     ai,
     model_hex: Buffer.from(aiModelBytes(ai)).toString('hex'),

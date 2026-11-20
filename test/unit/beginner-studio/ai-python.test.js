@@ -13,9 +13,9 @@ import {classify, trainModel} from '../../../src/beginner-studio/domain/ai/knn';
 import {generatePython, generatePythonRecorder} from '../../../src/beginner-studio/domain/pycodegen';
 import {TEMPLATES} from '../../../src/beginner-studio/domain/templates';
 
-// The same fixture prototypes/micropython/tests/test_tbai.py checks on the simulated board.
+// The same fixture firmware/micropython/tests/test_tbai.py checks on the simulated board.
 const FIXTURE = JSON.parse(fs.readFileSync(
-    path.join(__dirname, '..', '..', '..', 'prototypes', 'micropython', 'tests', 'fixtures', 'knn_cases.json'),
+    path.join(__dirname, '..', '..', '..', 'firmware', 'micropython', 'tests', 'fixtures', 'knn_cases.json'),
     'utf8'
 ));
 

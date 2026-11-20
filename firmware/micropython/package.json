@@ -1,7 +1,7 @@
 {
-  "name": "tinkerbit-micropython-prototype",
+  "name": "tinkerbit-micropython",
   "private": true,
-  "description": "Browser tests for the MicroPython prototype (kept apart from the root package.json).",
+  "description": "Board simulator and browser tests for the TinkerBit MicroPython library and firmware (kept apart from the root package.json).",
   "scripts": {
     "test:sim": "python -m pytest tests -q",
     "test:e2e": "playwright test",

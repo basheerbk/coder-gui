@@ -1,5 +1,5 @@
 {
- "note": "Made by prototypes/micropython/tools/knn_fixture.js. Do not edit by hand.",
+ "note": "Made by firmware/micropython/tools/knn_fixture.js. Do not edit by hand.",
  "features": 6,
  "ai": {
   "kind": "motion",

@@ -2,7 +2,7 @@
 // Prints the MicroPython that Beginner Studio writes for every built-in template, plus
 // "extra-" projects for parts no template uses yet, as JSON:
 //   {"<template id>": {"name": ..., "code": ..., "gaps": [...]}}
-// Usage (repo root): node prototypes/micropython/tools/studio_python.js
+// Usage (repo root): node firmware/micropython/tools/studio_python.js
 const fs = require('fs');
 const path = require('path');
 const babel = require('@babel/core');

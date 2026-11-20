@@ -11,7 +11,7 @@ import {sensorReaders, varsReadBy, varsUsedBy, walkBlocks} from './sensorReads';
 
 /**
  * MicroPython for the same blocks as codegen.js, written against the tinkerbit library
- * (prototypes/micropython/lib). The library owns the pin numbers; the program only names jacks.
+ * (firmware/micropython/lib). The library owns the pin numbers; the program only names jacks.
  */
 
 /** Library class for each part. */
@@ -693,7 +693,7 @@ const build = (connections, program, options = {}) => {
     const notYet = Object.keys(ctx.notYet);
 
     const out = [];
-    out.push('# Made with TinkerBit Beginner Studio for the Maker ESP32 RJ11 kit (MicroPython preview).');
+    out.push('# Made with TinkerBit Beginner Studio for the Maker ESP32 RJ11 kit.');
     out.push('# Runs on TinkerBit MicroPython with the tinkerbit library.');
     if (notYet.length) {
         out.push(`# Not in MicroPython yet: ${notYet.join(', ')}. Those blocks are left out.`);

@@ -52,7 +52,7 @@ folder depends on it. Results go in [RESULTS.md](RESULTS.md).
 Needs Docker (on Windows: Docker Desktop, then run the script from WSL or Git Bash).
 
 ```
-cd prototypes/micropython/firmware
+cd firmware/micropython/firmware
 ./build.sh
 ```
 
@@ -73,7 +73,7 @@ Web Serial needs desktop Chrome or Edge and a secure origin; `localhost` counts.
 loads the library files with `fetch`, so serve the folder instead of opening the file:
 
 ```
-cd prototypes/micropython
+cd firmware/micropython
 python -m http.server 8000
 ```
 
@@ -170,7 +170,7 @@ Do not commit your filled-in `config.json`.
 Simulation only; no board needed.
 
 ```
-cd prototypes/micropython
+cd firmware/micropython
 python -m pip install pytest
 python -m pytest tests -q
 

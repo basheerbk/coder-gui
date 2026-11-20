@@ -1,7 +1,7 @@
 /**
  * Edge AI for MicroPython boards: the Python lines Beginner Studio writes into main.py and the
  * recorder, and the model file Upload puts on the board. The board side is tbai.py
- * (prototypes/micropython/tbai.py), which captures examples the same way the Arduino code did
+ * (firmware/micropython/tbai.py), which captures examples the same way the Arduino code did
  * and names them with the same k-nearest-neighbours steps as knn.js.
  */
 import {MICROPYTHON} from '../boardLanguage';

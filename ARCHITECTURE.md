@@ -417,7 +417,7 @@ flowchart LR
 | Broker | [services/iot-api/deploy/mosquitto.conf](services/iot-api/deploy/mosquitto.conf) | One login and ACL `tb/<id>/#` per board; anonymous off; 4 KB packets |
 | Service | [services/iot-api/](services/iot-api/) | HTTP API, live WebSocket, ingest, alert rules, rollups, backups. Runbook in its [readme](services/iot-api/readme.md) |
 | Firmware (Arduino) | [cloudFirmware.js](src/beginner-studio/domain/cloudFirmware.js) | `esp-mqtt` on its own FreeRTOS task; ISRG roots; falls back to WSS on 443 behind strict firewalls; failsafe values when offline |
-| Firmware (MicroPython) | [cloud.py](prototypes/micropython/lib/tinkerbit/cloud.py), [tbcloud.c](prototypes/micropython/firmware/cmodules/tbcloud/tbcloud.c), `micropythonCloudConfig` in [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | WiFi from Python; MQTT over TLS in the `tbcloud` C module (esp-mqtt on its own task, ISRG roots, WSS fallback remembered on the board). Same topics, telemetry, controls, alerts and checklist lines as the Arduino firmware. Settings come from `/config.json`. Needs the TinkerBit firmware |
+| Firmware (MicroPython) | [cloud.py](firmware/micropython/lib/tinkerbit/cloud.py), [tbcloud.c](firmware/micropython/firmware/cmodules/tbcloud/tbcloud.c), `micropythonCloudConfig` in [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | WiFi from Python; MQTT over TLS in the `tbcloud` C module (esp-mqtt on its own task, ISRG roots, WSS fallback remembered on the board). Same topics, telemetry, controls, alerts and checklist lines as the Arduino firmware. Settings come from `/config.json`. Needs the TinkerBit firmware |
 | Studio IoT Dashboard | [CloudView.jsx](src/beginner-studio/components/cloud/CloudView.jsx), [useCloudSetup.js](src/beginner-studio/hooks/useCloudSetup.js), [cloudSecrets.js](src/beginner-studio/domain/cloudSecrets.js) | Opened by the top-bar "IoT Dashboard" button (asks to add the Cloud part first). Split 30/70: board list on the left, and on the right the project's board, WiFi and upload steps, its going-live checklist, or a board's full dashboard |
 | Board list | [DeviceManager.jsx](src/beginner-studio/components/cloud/DeviceManager.jsx) | The project's board pinned at the top ("This project"), other boards below, add a board, QR code to the phone dashboard. Narrows to 230 px for one board, to a rail of dots while a dashboard is edited, and to a dropdown under 900 px |
 | Board dashboard | [DeviceDashboard.jsx](src/beginner-studio/components/cloud/DeviceDashboard.jsx) (lazy chunk `studio-iot`), [cloudPanel.js](src/beginner-studio/domain/cloudPanel.js) | Reuses the `/iot` store and Dashboard, Alerts and Settings tabs (risky settings folded under Advanced). Clicking a board only shows it; a strip says which board the project uploads to, and "Use for this project" switches after a confirm. Auto-named widgets on the project's board show part names |
@@ -442,9 +442,9 @@ Students teach the board to tell 2–4 things apart by recording examples, then 
 
 **It runs on MicroPython (the default) and on Arduino (`?board=arduino`).** On MicroPython:
 
-- [tbai.py](prototypes/micropython/tbai.py) on the board does the capture and the answering. Upload writes it to `/lib/tbai.py`, because it is not frozen into the firmware yet.
+- [tbai.py](firmware/micropython/tbai.py) on the board does the capture and the answering. Upload writes it to `/lib/tbai.py`, because it is not frozen into the firmware yet.
 - [aiPython.js](src/beginner-studio/domain/ai/aiPython.js) writes the AI lines into `main.py` and the recorder, and makes `/ai_model.bin`.
-- The browser, the board and the Arduino code use the same steps. A shared fixture ([knn_cases.json](prototypes/micropython/tests/fixtures/knn_cases.json)) is checked by jest and by pytest on the simulated board, so the browser's "Try it" and the board give the same answers.
+- The browser, the board and the Arduino code use the same steps. A shared fixture ([knn_cases.json](firmware/micropython/tests/fixtures/knn_cases.json)) is checked by jest and by pytest on the simulated board, so the browser's "Try it" and the board give the same answers.
 
 | Piece | Where | Notes |
 |-------|-------|-------|
@@ -453,7 +453,7 @@ Students teach the board to tell 2–4 things apart by recording examples, then 
 | Saved state | [aiState.js](src/beginner-studio/domain/ai/aiState.js), [autosave.js](src/beginner-studio/domain/autosave.js), [useAiActions.js](src/beginner-studio/hooks/useAiActions.js) | `ai: {kind, things, samples, sig}` is saved with the project (autosave v1 with an optional field, so older tabs ignore it). One recording is one undo step; undo is paused while recording |
 | Model | [knn.js](src/beginner-studio/domain/ai/knn.js) | 3 nearest neighbours on standardised features; a tie goes to the nearest. "Not sure" past 3× the usual same-thing gap. The check leaves out each example's whole recording, so near-copies do not count |
 | Recorder | [useAiRecorder.js](src/beginner-studio/hooks/useAiRecorder.js), [aiLine.js](src/beginner-studio/domain/ai/aiLine.js) | "Put the recorder on the board" uploads a program that prints `TBAI1,…` lines: a hello every 2 s with the kind, parts signature and feature count; one `F` line per example; a movement level; `E,no_sensor`. MicroPython: `tbai.record()` as `main.py`, no compile, at 115200 (9600 with an HC-05). Arduino: a sketch at 9600. Record collects 10 examples and stops by itself; leaving the page or losing the board keeps what it got |
-| Board code | [tbai.py](prototypes/micropython/tbai.py) (MicroPython), [aiFirmware.js](src/beginner-studio/domain/ai/aiFirmware.js) and [motionSensor.js](src/beginner-studio/domain/motionSensor.js) (Arduino) | Motion: 100 readings a second, a move starts when it jolts past a line and is kept for 1 s (200 ms from just before); 24 features (average, spread, lowest, highest of 6 axes). Sensors: 5 readings over about 1 s, averaged; Studio writes the read function for the parts on the board. `tbai.Model.classify()` and `aiClassify()` repeat the browser's steps |
+| Board code | [tbai.py](firmware/micropython/tbai.py) (MicroPython), [aiFirmware.js](src/beginner-studio/domain/ai/aiFirmware.js) and [motionSensor.js](src/beginner-studio/domain/motionSensor.js) (Arduino) | Motion: 100 readings a second, a move starts when it jolts past a line and is kept for 1 s (200 ms from just before); 24 features (average, spread, lowest, highest of 6 axes). Sensors: 5 readings over about 1 s, averaged; Studio writes the read function for the parts on the board. `tbai.Model.classify()` and `aiClassify()` repeat the browser's steps |
 | Blocks | [condition.js](src/beginner-studio/domain/condition.js), [pycodegen.js](src/beginner-studio/domain/pycodegen.js), [codegen.js](src/beginner-studio/domain/codegen.js) | "If the AI thinks it is" offers the things, Nothing (Motion only) and Not sure. The loop asks once per pass (`aiAnswer = ai.ask()`): Motion waits up to 2 s for a move, Sensors reads for about 1 s. An If about a removed thing becomes `if False:` and blocks Upload |
 
 Rules the software enforces:
@@ -484,8 +484,8 @@ flowchart LR
 | Piece | Where | Notes |
 |-------|-------|-------|
 | Code generator | [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | One object per wired part by jack name, values, setup lines, then `while True:` with the program tree. Each action prints a line (`LED: ON`). Programs that ask the Edge AI import `tbai` (section 4.7). `micropythonGaps()` lists what is not ported; today nothing is |
-| Kit library | [prototypes/micropython/lib/tinkerbit/](prototypes/micropython/lib/tinkerbit/) | `VERSION` 0.2.0, `API` 2. `board.py` is the only file with GPIO numbers. One cached object per jack, jack-ownership checks with friendly errors, friendly units, `stop_all()`. RFID (`rc522.py`), heartbeat (`max30102.py`), BLE (`ble.py`) and Cloud (`cloud.py`) included |
-| Firmware build | [prototypes/micropython/firmware/](prototypes/micropython/firmware/) | `build.sh` builds MicroPython 1.24.1 `ESP32_GENERIC` in Docker. `manifest.py` freezes the library in; `frozen/_boot.py` holds serial safe mode; C modules `tbsys` and `tbcloud`. The image is 1,781,600 bytes, with 15 % of the app partition free |
+| Kit library | [firmware/micropython/lib/tinkerbit/](firmware/micropython/lib/tinkerbit/) | `VERSION` 0.2.0, `API` 2. `board.py` is the only file with GPIO numbers. One cached object per jack, jack-ownership checks with friendly errors, friendly units, `stop_all()`. RFID (`rc522.py`), heartbeat (`max30102.py`), BLE (`ble.py`) and Cloud (`cloud.py`) included |
+| Firmware build | [firmware/micropython/firmware/](firmware/micropython/firmware/) | `build.sh` builds MicroPython 1.24.1 `ESP32_GENERIC` in Docker. `manifest.py` freezes the library in; `frozen/_boot.py` holds serial safe mode; C modules `tbsys` and `tbcloud`. The image is 1,781,600 bytes, with 15 % of the app partition free |
 | Bundled firmware | [static/firmware/](static/firmware/) | `tinkerbit-esp32-v1.24.1.bin`, served with the site |
 | Board check | [boardInfo.js](src/beginner-studio/micropython/boardInfo.js) | A `TB_INFO` line: language, MicroPython version, chip, firmware (`tinkerbit` or `stock`), library API and version. Refuses chips other than the classic ESP32. A board that only prints the ESP32 boot text is reported as Arduino |
 | Raw REPL link | [replLink.js](src/beginner-studio/micropython/replLink.js) | Ctrl-C, then the raw REPL; file writes as base64 in commands of about 2 KB, to `<name>.tmp` then renamed; hard reset; safe-mode recovery; soft reset into `main.py` |
@@ -514,14 +514,14 @@ flowchart LR
 - There is no Stop button: Upload stops the last program first, and the monitor's Start restarts the board.
 - Cloud settings go to the board over USB, not to the compile server.
 
-**Status.** Measured so far on one CH340 board, driven from a Python host rather than Chrome ([RESULTS.md](prototypes/micropython/RESULTS.md)):
+**Status.** Measured so far on one CH340 board, driven from a Python host rather than Chrome ([RESULTS.md](firmware/micropython/RESULTS.md)):
 
 - Opening the port with DTR/RTS low does not reset the board.
 - Safe mode recovered 10 of 10 times.
 - A 3 KB upload takes 0.5–1.2 s, and 25 KB takes 3.7–3.8 s.
 - About 154 KB of Python heap is free after loading the library (measured with library 0.1.0).
 
-Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (check 2), HC-05 upload-only mode (check 4), any CP210x board, and runs through the Chrome page. The migration notes are in [MIGRATION_EDGE_CASES.md](prototypes/micropython/MIGRATION_EDGE_CASES.md).
+Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (check 2), HC-05 upload-only mode (check 4), any CP210x board, and runs through the Chrome page. The migration notes are in [MIGRATION_EDGE_CASES.md](firmware/micropython/MIGRATION_EDGE_CASES.md).
 
 **Tests.**
 
@@ -531,7 +531,12 @@ Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (ch
   - `micropython-coming-soon.test.jsx`
   - `update-board.test.jsx`
   - `serial-monitor-restart.test.jsx`
-- The prototype has pytest suites in [prototypes/micropython/tests/](prototypes/micropython/tests/) against a simulated board ([board_sim.py](prototypes/micropython/sim/board_sim.py)), plus Playwright tests of the test page (`tests/e2e/page.spec.js`).
+  - `ai-python.test.js`
+- The library has pytest suites in [firmware/micropython/tests/](firmware/micropython/tests/) against a simulated board ([board_sim.py](firmware/micropython/sim/board_sim.py)). They include every template's `main.py`, the Edge AI recorders and `tbai.py`. There are also Playwright tests of the test page (`tests/e2e/page.spec.js`).
+- How to run them:
+  - Studio: `npm run test:beginner`. It runs the files one at a time; on Windows, parallel jest workers fail to start.
+  - Board: `python -m pytest tests -q` in `firmware/micropython/`. It needs `node` for the template programs.
+  - [beginner-micropython.yml](.github/workflows/beginner-micropython.yml) runs both on every push to `main`. A manual run can also build the firmware.
 
 ---
 
@@ -588,12 +593,13 @@ Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (ch
 | Browser flash | [src/lib/web-serial/](src/lib/web-serial/) |
 | MicroPython upload, board check, Update board | [src/beginner-studio/micropython/](src/beginner-studio/micropython/) |
 | MicroPython code generator | [src/beginner-studio/domain/pycodegen.js](src/beginner-studio/domain/pycodegen.js) |
-| TinkerBit library, firmware build, simulator, hardware results | [prototypes/micropython/](prototypes/micropython/) |
+| TinkerBit library, firmware build, simulator, hardware results | [firmware/micropython/](firmware/micropython/) |
+| CI for Beginner and the board code | [.github/workflows/beginner-micropython.yml](.github/workflows/beginner-micropython.yml) |
 | Bundled firmware | [static/firmware/](static/firmware/) |
 | Sketch compile | [services/compile-api/server.js](services/compile-api/server.js) |
 | Cloud service, broker, deploy | [services/iot-api/](services/iot-api/) |
 | IoT Dashboard (full page) | [src/iot/](src/iot/) |
-| Cloud firmware | [cloudFirmware.js](src/beginner-studio/domain/cloudFirmware.js) (Arduino), [cloud.py](prototypes/micropython/lib/tinkerbit/cloud.py) + [tbcloud](prototypes/micropython/firmware/cmodules/tbcloud/) (MicroPython) |
+| Cloud firmware | [cloudFirmware.js](src/beginner-studio/domain/cloudFirmware.js) (Arduino), [cloud.py](firmware/micropython/lib/tinkerbit/cloud.py) + [tbcloud](firmware/micropython/firmware/cmodules/tbcloud/) (MicroPython) |
 | Edge AI (model, recorder, firmware) | [src/beginner-studio/domain/ai/](src/beginner-studio/domain/ai/), [src/beginner-studio/components/ai/](src/beginner-studio/components/ai/) |
 
 This file is the product document for TinkerBit: what it offers, how a person uses it, how the kit is wired, how programs reach the board (MicroPython upload, or compile and flash), and what we already do when hardware or USB does not behave.

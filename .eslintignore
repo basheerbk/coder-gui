@@ -2,5 +2,5 @@ node_modules/*
 build/*
 dist/*
 module-test/*
-prototypes/micropython/*
+firmware/micropython/*
 src/beginner-studio/components/module-icons/module-icons.js

@@ -1,15 +1,15 @@
 /* eslint-disable import/no-unresolved */
-// The TinkerBit library lives in prototypes/micropython, where its pytest suite runs.
+// The TinkerBit library lives in firmware/micropython, where its pytest suite runs.
 // Loaded with a dynamic import() so jest and the Arduino path never pull it in.
-import tinkerbitInit from '!!raw-loader!../../../prototypes/micropython/lib/tinkerbit/__init__.py';
-import tinkerbitBoard from '!!raw-loader!../../../prototypes/micropython/lib/tinkerbit/board.py';
-import tinkerbitCloud from '!!raw-loader!../../../prototypes/micropython/lib/tinkerbit/cloud.py';
-import tinkerbitRc522 from '!!raw-loader!../../../prototypes/micropython/lib/tinkerbit/rc522.py';
-import tinkerbitMax30102 from '!!raw-loader!../../../prototypes/micropython/lib/tinkerbit/max30102.py';
-import tinkerbitBle from '!!raw-loader!../../../prototypes/micropython/lib/tinkerbit/ble.py';
-import ssd1306 from '!!raw-loader!../../../prototypes/micropython/lib/ssd1306.py';
-import tbaiPy from '!!raw-loader!../../../prototypes/micropython/tbai.py';
-import bootPy from '!!raw-loader!../../../prototypes/micropython/boot.py';
+import tinkerbitInit from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/__init__.py';
+import tinkerbitBoard from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/board.py';
+import tinkerbitCloud from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/cloud.py';
+import tinkerbitRc522 from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/rc522.py';
+import tinkerbitMax30102 from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/max30102.py';
+import tinkerbitBle from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/ble.py';
+import ssd1306 from '!!raw-loader!../../../firmware/micropython/lib/ssd1306.py';
+import tbaiPy from '!!raw-loader!../../../firmware/micropython/tbai.py';
+import bootPy from '!!raw-loader!../../../firmware/micropython/boot.py';
 /* eslint-enable import/no-unresolved */
 
 const files = [
