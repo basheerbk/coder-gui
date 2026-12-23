@@ -395,7 +395,9 @@ already allowed, so the port picker was not part of these runs.
 | `build.sh s3` | builds, size recorded | 1,741,952 bytes; app 1.60 MB, 17 % of the app partition free | starts; 14.0 MB storage, 8.3 MB heap free |
 | Flash from Chrome at 0x0, connect | header says `TinkerBit ESP32-S3` | connect only | PASS, 13.5 s from click to Ready, started from download mode |
 | Check 3: safe mode | 10/10 | 3/3 (pytest) | 10/10, about 1.2 s each; opening the port reset the board 0 of 5 times |
-| RST, then unplug and replug | Connect works again | not modelled | |
+| RST, then unplug and replug | Connect works again | not modelled | PASS, by hand: USB back 0.5 s after RST, the program starts by itself after both, Chrome connects again. If the board restarts while connected, the page reconnects by itself within 4 s |
+| Lights and BOOT button | USR blinks, NET is on while BOOT is held | not modelled | PASS, by eye |
+| WiFi on and scan, 6 times; Bluetooth on | no restart | not modelled | PASS. No long or heavy WiFi use yet |
 | Check 6: 100 uploads in a row | 100/100, 10/10 hard resets | 12/12, 1/1 | 100/100, 10/10; median 665 ms, slowest 838 ms |
 
 USB Serial/JTAG is reliable, so TinyUSB is not needed. The real board showed two faults in the test

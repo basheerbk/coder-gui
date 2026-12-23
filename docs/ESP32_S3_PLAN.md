@@ -1,6 +1,6 @@
 # TinkerBit ESP32-S3 board in Beginner Studio: plan
 
-Status: written 2026-12-23. Phase 1 works on a real board; Phases 2 to 6 are not started.
+Status: written 2026-12-23. Phase 1 is done, checked on a real board; Phases 2 to 6 are not started.
 
 Goal: a student with the new ESP32-S3 board picks it in Studio, wires parts, presses Upload and it works, including Cloud and Edge AI. Projects made for the Maker ESP32 keep working exactly as they do today.
 
@@ -79,7 +79,7 @@ There is no button, knob or LED module, so Studio offers the board's own **USR L
 ## Phases
 
 ### Phase 1: Firmware that boots and talks
-**Status, 2026-12-23:** the code is written on branch `esp32-s3` and its simulator tests pass for both boards. GitHub builds the firmware for both. On a real board, from Chrome on Windows: install, safe mode 10/10 and 100/100 uploads pass ([results](../firmware/micropython/RESULTS.md)). Still open: pressing RST and replugging the cable by hand. The steps are in [firmware/micropython/README.md](../firmware/micropython/README.md).
+**Status, 2026-12-23:** the code is written on branch `esp32-s3` and its simulator tests pass for both boards. GitHub builds the firmware for both. On a real board, from Chrome on Windows: install, safe mode 10/10, 100/100 uploads, RST and replugging the cable all pass ([results](../firmware/micropython/RESULTS.md)). USB Serial/JTAG stays, so Phase 3 needs no "pick your board again" step. The steps are in [firmware/micropython/README.md](../firmware/micropython/README.md).
 
 - Board definition `TINKERBIT_S3`: target `esp32s3`, 16 MB flash and partitions, octal PSRAM, `MICROPY_HW_ENABLE_USBDEV` off so the USB Serial/JTAG console is used.
 - `build.sh` builds either board. The S3 image is written at `0x0`, not `0x1000`.
@@ -139,7 +139,7 @@ Drawings for most of these modules already exist in `module-test/components/`.
 
 ## Hardware points to check on the bench
 
-1. **3.3 V supply.** The schematic shows only 100nF on the AMS1117 input and output (C3, C1). Your module report says this regulator needs at least 10 uF on the output. Watch 3.3 V while WiFi starts; if the board resets, add 10-22 uF across 3.3 V and GND.
+1. **3.3 V supply.** The schematic shows only 100nF on the AMS1117 input and output (C3, C1). Your module report says this regulator needs at least 10 uF on the output. Watch 3.3 V while WiFi starts; if the board resets, add 10-22 uF across 3.3 V and GND. On 2026-12-23 one board started WiFi and scanned six times without a restart; a longer Cloud run is still needed.
 2. **I2C level.** With a corrected OLED or LCD plugged in, SDA and SCL should idle near 3.2 V. With nothing plugged in they sit well above 3.3 V, limited only by the TVS parts.
 3. **Power budget.** Motors, servo, LED strip and speaker all share USB power through one 1N5819 (a 1 A diode).
 
