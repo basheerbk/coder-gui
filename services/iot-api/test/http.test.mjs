@@ -142,11 +142,29 @@ test('dashboard: suggestion uses titles given for its own keys only', async () =
     const byId = Object.fromEntries(sug.body.dashboard.layout.map(w => [w.id, w.title]));
     assert.equal(byId.v_0, 'HC-SR04 Ultrasonic');
     assert.equal(byId.chart_0, 'HC-SR04 Ultrasonic');
-    assert.equal(byId.v_1, 'magnetNear', 'a non-text title falls back to the key');
+    assert.equal(byId.v_1, 'Magnet near', 'a non-text title falls back to the key, made readable');
     assert.equal(byId.c_switch1, 'Dashboard switch 1');
     const odd = await alice.post(`/devices/${deviceId}/dashboard/suggest`, {keys: ['distance'], controls: [], titles: ['x']});
     assert.equal(odd.status, 200);
-    assert.equal(odd.body.dashboard.layout.find(w => w.id === 'v_0').title, 'distance', 'a list is not a titles map');
+    assert.equal(odd.body.dashboard.layout.find(w => w.id === 'v_0').title, 'Distance', 'a list is not a titles map');
+});
+
+test('labels: Studio names readings and controls; blanks drop, bad input is 400', async () => {
+    const res = await alice.patch(`/devices/${deviceId}`, {labels: {switch1: '  Pump ', distance: 'Water level', slider1: '   '}});
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.device.labels, {switch1: 'Pump', distance: 'Water level'});
+    const listed = await alice.get('/devices');
+    assert.deepEqual(listed.body.devices.find(d => d.id === deviceId).labels, {switch1: 'Pump', distance: 'Water level'});
+    const replaced = await alice.patch(`/devices/${deviceId}`, {labels: {switch1: 'Fan'}});
+    assert.deepEqual(replaced.body.device.labels, {switch1: 'Fan'}, 'the whole set is replaced');
+    assert.equal((await alice.patch(`/devices/${deviceId}`, {labels: ['Pump']})).status, 400);
+    assert.equal((await alice.patch(`/devices/${deviceId}`, {labels: {'bad key!': 'x'}})).status, 400);
+    const many = {};
+    for (let i = 0; i < 33; i++) {
+        many[`k${i}`] = 'x';
+    }
+    assert.equal((await alice.patch(`/devices/${deviceId}`, {labels: many})).status, 400);
+    assert.equal((await bob.patch(`/devices/${deviceId}`, {labels: {switch1: 'Mine'}})).status, 404);
 });
 
 test('dashboard: suggestion only replaces the default; edits are versioned', async () => {
