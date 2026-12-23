@@ -50,8 +50,8 @@ folder depends on it. Results go in [RESULTS.md](RESULTS.md).
 
 ### Get the firmware from GitHub (no Docker)
 
-Every push to `esp32-s3` builds both boards. On any other branch: Actions > "Beginner Studio and
-MicroPython" > Run workflow > tick "Build firmware". Open the run while signed in to GitHub, download
+Every push to `esp32-s3` builds both boards. Once this workflow is on `main`, any branch can be built:
+Actions > "Beginner Studio and MicroPython" > Run workflow > tick "Build firmware". Open the run while signed in to GitHub, download
 `tinkerbit-firmware-s3` (or `-esp32`) under Artifacts, and unzip it. The `.bin` files are the same
 ones the scripts below make.
 
