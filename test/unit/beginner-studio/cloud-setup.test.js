@@ -35,8 +35,8 @@ const memoryStorage = () => {
 
 const installStorage = () => {
     const win = typeof window === 'undefined' ? (global.window = {}) : window;
-    Object.defineProperty(win, 'localStorage', {value: memoryStorage(), configurable: true});
-    Object.defineProperty(win, 'sessionStorage', {value: memoryStorage(), configurable: true});
+    Object.defineProperty(win, 'localStorage', {value: memoryStorage(), configurable: true, writable: true});
+    Object.defineProperty(win, 'sessionStorage', {value: memoryStorage(), configurable: true, writable: true});
 };
 
 describe('cloud templates', () => {

@@ -259,6 +259,7 @@ describe('the saved AI', () => {
         const data = {};
         Object.defineProperty(window, 'localStorage', {
             configurable: true,
+            writable: true,
             value: {
                 getItem: k => (k in data ? data[k] : null),
                 setItem: (k, v) => {

@@ -41,7 +41,7 @@ const click = el => act(() => {
 
 beforeEach(() => {
     ['localStorage', 'sessionStorage'].forEach(name => {
-        Object.defineProperty(window, name, {value: memoryStorage(), configurable: true});
+        Object.defineProperty(window, name, {value: memoryStorage(), configurable: true, writable: true});
     });
     window.localStorage.setItem(PROJECT_KEY, JSON.stringify({v: 1, projectName: 'Garden', connections: [], program: []}));
     window.localStorage.setItem(`tb_cloud:${EMAIL}:token:d1`, 'secret-token');

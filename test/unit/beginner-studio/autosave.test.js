@@ -17,7 +17,7 @@ const memoryStorage = () => {
 let store;
 beforeEach(() => {
     store = memoryStorage();
-    Object.defineProperty(window, 'localStorage', {value: store, configurable: true});
+    Object.defineProperty(window, 'localStorage', {value: store, configurable: true, writable: true});
 });
 
 const project = {
@@ -94,6 +94,7 @@ describe('beginner autosave', () => {
     test('a browser that refuses storage does not break saving', () => {
         Object.defineProperty(window, 'localStorage', {
             configurable: true,
+            writable: true,
             value: {
                 getItem: () => null,
                 setItem: () => {

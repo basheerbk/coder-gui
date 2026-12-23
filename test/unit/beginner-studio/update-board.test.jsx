@@ -55,7 +55,7 @@ const status = () => document.querySelector('[role="status"]').textContent;
 
 beforeEach(() => {
     ['localStorage', 'sessionStorage'].forEach(name => {
-        Object.defineProperty(window, name, {value: memoryStorage(), configurable: true});
+        Object.defineProperty(window, name, {value: memoryStorage(), configurable: true, writable: true});
     });
     onClose.mockClear();
     root = document.createElement('div');

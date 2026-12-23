@@ -132,6 +132,7 @@ describe('two of the same part in a program', () => {
         const data = {};
         Object.defineProperty(window, 'localStorage', {
             configurable: true,
+            writable: true,
             value: {
                 getItem: k => (k in data ? data[k] : null),
                 setItem: (k, v) => {

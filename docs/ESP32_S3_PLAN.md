@@ -79,18 +79,18 @@ There is no button, knob or LED module, so Studio offers the board's own **USR L
 ## Phases
 
 ### Phase 1: Firmware that boots and talks
-**Status, 2026-12-23:** the code is written on branch `esp32-s3` and its simulator tests pass for both boards. Still open: building the firmware, and every "Needs a board" item. The steps are in [firmware/micropython/README.md](../firmware/micropython/README.md).
+**Status, 2026-12-23:** the code is written on branch `esp32-s3` and its simulator tests pass for both boards. GitHub builds the firmware for both. Still open: every "Needs a board" item. The steps are in [firmware/micropython/README.md](../firmware/micropython/README.md).
 
 - Board definition `TINKERBIT_S3`: target `esp32s3`, 16 MB flash and partitions, octal PSRAM, `MICROPY_HW_ENABLE_USBDEV` off so the USB Serial/JTAG console is used.
 - `build.sh` builds either board. The S3 image is written at `0x0`, not `0x1000`.
-- The build needs Docker, which is not installed on this computer. Either install Docker Desktop, or use the "Build firmware" job already written in the `micropython-phase4` branch (never run yet, and it needs the branch on GitHub).
+- GitHub Actions builds both firmwares on every push to `esp32-s3`, so nobody needs Docker.
 - `board.py` becomes one file per board, chosen at build time, so `tinkerbit.info()` reports the right name.
 - The library stops assuming the old jacks:
   - `_check` treats `adc2` as "is analog"; split that into `analog` and `adc2`.
   - `DEFAULT`, `WHERE` and the "Move it to D13" messages come from the board file.
   - I2C gets one object per bus instead of one shared `i2c()`.
   - `SAFE_HIGH` is empty on the S3: the motor pins rest LOW, because there is no active-low 4-channel relay.
-- `tbsys` and `tbcloud` are compiled for the S3. No GPIO numbers in either; the build itself is still to be tried.
+- `tbsys` and `tbcloud` are compiled for the S3. No GPIO numbers in either.
 - **Tests:** simulator tests run once per board.
 - **Needs a board:** flash, raw REPL, safe mode, RST, unplug and replug, 100 uploads in a row, all from Chrome on Windows.
 
@@ -173,7 +173,6 @@ Each needs Update PCB from Schematic (F8), routing and DRC. If boards were alrea
 ## What I need from you
 
 1. An S3 board on your computer for the Phase 1 test.
-2. Docker Desktop installed, or your OK to push the `esp32-s3` branch so GitHub builds the firmware.
-3. The main board's PCB file or a straight-down photo, to draw it correctly.
-4. Is a button, knob or LED module coming? If yes, it needs a design that works with the 10k pull-downs.
-5. Which module boards were actually made, and from which files.
+2. The main board's PCB file or a straight-down photo, to draw it correctly.
+3. Is a button, knob or LED module coming? If yes, it needs a design that works with the 10k pull-downs.
+4. Which module boards were actually made, and from which files.

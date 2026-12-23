@@ -48,6 +48,13 @@ folder depends on it. Results go in [RESULTS.md](RESULTS.md).
 
    Replace `COM5` with your port. Stay at 115200: CP210x corrupts data above it.
 
+### Get the firmware from GitHub (no Docker)
+
+Every push to `esp32-s3` builds both boards. On any other branch: Actions > "Beginner Studio and
+MicroPython" > Run workflow > tick "Build firmware". Open the run while signed in to GitHub, download
+`tinkerbit-firmware-s3` (or `-esp32`) under Artifacts, and unzip it. The `.bin` files are the same
+ones the scripts below make.
+
 ### Build and flash Stage B (Maker ESP32)
 
 Needs Docker (on Windows: Docker Desktop, then run the script from WSL or Git Bash).

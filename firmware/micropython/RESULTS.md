@@ -384,12 +384,12 @@ Unless a bullet says otherwise, nothing below was observed on a real ESP32.
 
 ## TinkerBit ESP32-S3 (Phase 1 of docs/ESP32_S3_PLAN.md)
 
-Simulator only so far (2026-12-23). The firmware has **not been built** and nothing has run on a
-real S3 board.
+The firmware builds on GitHub (2026-12-23, [first good run](https://github.com/basheerbk/coder-gui/actions/runs/51256572252)). Nothing has run on a real S3
+board yet. Every build has its own SHA-256; the run page shows it under Annotations.
 
 | Test | Pass means | Simulator | Real board |
 |---|---|---|---|
-| `build.sh s3` | builds, `size-esp32s3.txt` recorded | not possible | |
+| `build.sh s3` | builds, size recorded | 1,741,952 bytes; app 1.60 MB, 17 % of the app partition free | |
 | Flash from Chrome at 0x0, connect | header says `TinkerBit ESP32-S3` | connect only | |
 | Check 3: safe mode | 10/10 | 3/3 (pytest) | |
 | RST, then unplug and replug | Connect works again | not modelled | |
