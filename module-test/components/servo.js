@@ -74,7 +74,7 @@ export default {
     id: 'servo',
     name: 'SG90 Servo',
     category: 'output',
-    defaultPort: 'D13',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

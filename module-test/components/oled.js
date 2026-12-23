@@ -68,7 +68,7 @@ export default {
     id: 'oled',
     name: 'OLED Screen',
     category: 'output',
-    defaultPort: 'I2C',
+    defaultPort: 'I2C1',
     spec: {
         w: W,
         h: H,

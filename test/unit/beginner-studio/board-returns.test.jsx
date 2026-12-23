@@ -9,7 +9,7 @@ const mockUploadMicroPython = jest.fn();
 jest.mock('../../../src/beginner-studio/micropython/upload', () => ({
     uploadMicroPython: options => mockUploadMicroPython(options)
 }));
-jest.mock('../../../src/beginner-studio/micropython/libraryFiles', () => ({default: () => [], __esModule: true}));
+jest.mock('../../../src/beginner-studio/micropython/libraryFiles', () => ({default: {}, __esModule: true}));
 
 if (typeof global.TextDecoder === 'undefined') {
     global.TextDecoder = NodeTextDecoder;
@@ -33,8 +33,7 @@ global.EventTarget = class {
 };
 
 const {default: useBoardUpload} = require('../../../src/beginner-studio/hooks/useBoardUpload');
-const {WrongChipError} = require('../../../src/beginner-studio/micropython/boardInfo');
-const {boardById} = require('../../../src/beginner-studio/domain/boards');
+const {WRONG_BOARD} = require('../../../src/beginner-studio/micropython/boardInfo');
 const {
     getPort,
     isConnected,
@@ -54,6 +53,7 @@ const {
 } = require('../../../src/lib/web-serial/serial-monitor');
 
 const S3 = {usbVendorId: 0x303A, usbProductId: 0x1001};
+// Another board: most of them have a USB-serial chip.
 const CH340 = {usbVendorId: 0x1A86, usbProductId: 0x7523};
 
 /** A Web Serial port as Chrome has it: a board that left never opens on this object again. */
@@ -265,7 +265,7 @@ describe('the serial monitor', () => {
         await flush();
     };
 
-    test('goes on reading after RST on a board with its own USB', async () => {
+    test('goes on reading after RESET on a board with its own USB', async () => {
         const port = await connect(S3);
         await start(115200);
         port.says('one ');
@@ -356,7 +356,7 @@ describe('the Upload button', () => {
         await tick(ms);
     });
 
-    test('RST does not disturb it; a board that is unplugged is gone, and connects itself when plugged in', async () => {
+    test('RESET does not disturb it; an unplugged board is gone, and connects itself when plugged in', async () => {
         const port = await connectInStudio(S3);
         const seen = [];
         act(() => leave(port));
@@ -381,35 +381,61 @@ describe('the Upload button', () => {
         expect(serial.requestPort).toHaveBeenCalledTimes(1);
     });
 
-    test('it knows which board is plugged in: from its USB at first, then from what the board says', async () => {
-        const send = async () => {
-            await act(async () => {
-                upload.uploadPython('import tinkerbit');
-                await tick(600);
-            });
-        };
-        await connectInStudio(CH340);
-        expect(upload.pluggedIn).toBe(boardById('maker-esp32'));
+    const pick = async ids => {
+        const port = new FakePort(ids);
+        serial.requestPort.mockImplementationOnce(() => Promise.resolve(port));
+        await act(async () => {
+            upload.connectBoard();
+            await tick(400);
+        });
+        return port;
+    };
+
+    test('another board is refused as soon as it is picked, and its port is free again', async () => {
+        const port = await pick(CH340);
+        expect(upload.connected).toBe(false);
+        expect([upload.phase, upload.message]).toEqual(['error', WRONG_BOARD]);
+        expect(port.opens).toHaveLength(1);
+        expect(port.readable).toBeNull();
+        // It is not taken back by itself either.
+        act(() => leave(port));
+        act(() => {
+            comeBack(CH340);
+        });
+        await pass(1600);
+        expect(upload.connected).toBe(false);
+
         await connectInStudio(S3);
-        expect(upload.pluggedIn).toBe(boardById('tinkerbit-s3'));
+        expect(upload.phase).toBe('idle');
+    });
 
-        // An ESP32-S3 behind a USB-serial chip looks like the other board until it answers.
-        await connectInStudio(CH340);
-        mockUploadMicroPython.mockImplementationOnce(() => Promise.reject(
-            new WrongChipError('This project is for the Maker ESP32, but ...', boardById('tinkerbit-s3'))));
-        await send();
-        expect(upload.phase).toBe('error');
-        expect(upload.pluggedIn).toBe(boardById('tinkerbit-s3'));
-        mockUploadMicroPython.mockImplementationOnce(() => Promise.resolve({
-            info: {lang: 'micropython', machine: 'Generic ESP32 module with ESP32'}, output: ''}));
-        await send();
+    test('a port that does not say what it is is asked at the upload', async () => {
+        const port = await pick({});
+        expect(upload.connected).toBe(true);
+        mockUploadMicroPython.mockImplementationOnce(() => Promise.reject(new Error(WRONG_BOARD)));
+        await act(async () => {
+            upload.uploadPython('import tinkerbit');
+            await tick(600);
+        });
+        expect(mockUploadMicroPython.mock.calls[0][0]).toMatchObject({port, source: 'import tinkerbit'});
+        expect([upload.phase, upload.message]).toEqual(['error', WRONG_BOARD]);
+    });
+
+    test('Upload goes to the board that came back after RESET', async () => {
+        const port = await connectInStudio(S3);
+        act(() => leave(port));
+        mockUploadMicroPython.mockClear();
+        mockUploadMicroPython.mockImplementationOnce(() => Promise.resolve({info: {}, output: ''}));
+        let back;
+        await act(async () => {
+            upload.uploadPython('import tinkerbit');
+            await tick(400);
+            back = comeBack(S3);
+            await tick(1000);
+        });
+        expect(mockUploadMicroPython.mock.calls[0][0].port).toBe(back);
         expect(upload.phase).toBe('success');
-        expect(upload.pluggedIn).toBe(boardById('maker-esp32'));
-
-        // A chip that no TinkerBit board has: there is nothing to switch to.
-        mockUploadMicroPython.mockImplementationOnce(() => Promise.reject(
-            new WrongChipError('This board is not a TinkerBit board (...)', null)));
-        await send();
-        expect(upload.pluggedIn).toBeNull();
+        // The student was not asked to pick a board again.
+        expect(serial.requestPort).toHaveBeenCalledTimes(1);
     });
 });

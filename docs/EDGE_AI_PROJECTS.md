@@ -1,5 +1,10 @@
 # Edge AI projects with the TinkerBit kit
 
+> **Written for the older board.** The jacks, pins and several parts here (microphone, potentiometer,
+> heartbeat, RFID, stepper, button and LED modules) belong to the Maker ESP32 kit. Beginner Studio
+> works only with the TinkerBit ESP32-S3 since 2026-12-23. The ideas and lesson plans still hold, but
+> check every kit list against [KIT_DEVICE_SPECS.md](KIT_DEVICE_SPECS.md) before using one in class.
+
 Edge AI means the decision is made **on the board itself**: the ESP32 reads its sensors, runs a
 small model, and acts, with no internet or cloud in the loop. This guide is a set of
 project-based learning units built on the TinkerBit kit (Maker ESP32 on the RJ11 Hub plus its

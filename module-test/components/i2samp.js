@@ -33,7 +33,7 @@ export default {
     id: 'i2samp',
     name: 'I²S Amp MAX98357A + Speaker',
     category: 'output',
-    defaultPort: 'UART1',
+    defaultPort: 'AMP',
     spec: {
         w: W,
         h: H,

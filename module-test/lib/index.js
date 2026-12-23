@@ -17,7 +17,7 @@ import TextureBank from './textures.js';
 import objectToTopSVG from './top-svg.js';
 import {Viewer, createViewer} from './viewer.js';
 
-import board, {PORTS, TRACE_POINTS, buildBoardScene} from '../components/esp32-board.js';
+import board, {PORTS, TRACE_POINTS, buildBoardScene} from '../components/s3-board.js';
 import {CARD_T, makeCard} from '../components/card.js';
 import MODELS from '../components/models.js';
 
@@ -119,7 +119,7 @@ const cardCablePoint = (cardX, cardY, side) => {
 };
 
 /**
- * The ESP32 board with one component plugged into a jack (its default jack unless portId is
+ * The board with one component plugged into a jack (its default jack unless portId is
  * given), cable and lit copper trace included. Board space, studio world coordinates.
  */
 const buildPluggedScene = (kit, id, {theme = 'dark', portId, ...options} = {}) => {

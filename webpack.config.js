@@ -470,7 +470,7 @@ module.exports = [
                 template: 'src/site/site.ejs',
                 filename: 'beginner.html',
                 title: 'TinkerBit Beginner Studio',
-                description: 'Wire RJ11 modules and program them with blocks — live Arduino C++ for beginners.',
+                description: 'Wire RJ11 modules and program them with blocks — live MicroPython for beginners.',
                 robots: 'noindex',
                 canonical: `${SITE_ORIGIN}/beginner`,
                 extraHead: [

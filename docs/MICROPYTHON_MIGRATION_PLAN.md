@@ -4,6 +4,8 @@ Status: plan, started 2026-11-20. Advanced mode is locked (done, see Phase 0). T
 
 "All platforms" here means every Beginner feature, on desktop Chrome or Edge on Windows, macOS, ChromeOS and Linux, with both kit USB chips (CH340 and CP210x). Phones stay out: Web Serial does not exist there.
 
+**Update 2026-12-23:** Phase 3 is done, earlier than planned. Studio now works only with the TinkerBit ESP32-S3 ([ESP32_S3_PLAN.md](ESP32_S3_PLAN.md)), which never had an Arduino path, so the C++ generators, `?board=arduino` and the compile branch were removed. The hardware checks of Phase 2 move to the S3 (that plan's Phases 5 and 6). What this page says about CH340, CP210x, HC-05, RFID and heartbeat is about the older Maker ESP32.
+
 ## Where we are
 
 | Area | State today |
@@ -47,7 +49,7 @@ What landed, and where it differs from the plan below:
 
 The original plan:
 **Board side, new library module `tbai`** (`firmware/micropython/lib/tinkerbit/tbai.py` or a top-level `tbai.py`):
-- **Motion capture:** a direct port of `aiCaptureMotion` in [aiFirmware.js](../src/beginner-studio/domain/ai/aiFirmware.js). It reads `Motion._sample()` (already g and °/s, the same units as the Arduino driver) every 10 ms, keeps a 20-reading ring, starts a move when the jolt (`|g - 1| + spin/300`) passes 0.35, keeps 100 readings (200 ms before the start), and computes the 24 features (average, spread, lowest, highest of 6 axes). Buffers are `array('f')`, not lists, to avoid filling the heap with float objects.
+- **Motion capture:** a direct port of `aiCaptureMotion` in `aiFirmware.js` (removed). It reads `Motion._sample()` (already g and °/s, the same units as the Arduino driver) every 10 ms, keeps a 20-reading ring, starts a move when the jolt (`|g - 1| + spin/300`) passes 0.35, keeps 100 readings (200 ms before the start), and computes the 24 features (average, spread, lowest, highest of 6 axes). Buffers are `array('f')`, not lists, to avoid filling the heap with float objects.
 - **Sensors capture:** 5 readings over about 1 s from the wired parts' existing read methods, averaged, in the fixed sorted order `aiKinds.js` uses.
 - **Recorder:** prints the same `TBAI1` lines as the Arduino sketch (`H` hello every 2 s, `F` per example, `L` level, `E,no_sensor`). [aiLine.js](../src/beginner-studio/domain/ai/aiLine.js), [knn.js](../src/beginner-studio/domain/ai/knn.js) and the Edge AI page keep working unchanged.
 - **Classifier:** the same steps as `aiClassify()`: standardise with the saved mean and scale, 3 nearest neighbours, most votes, ties to the nearest, Not sure (9) past the distance limit, Nothing (0) when no move came. The model is read once from `/ai_model.bin` (float32 means, scales and examples, loaded with `readinto` into `array('f')`, about 15 KB at most) plus a small `/ai_model.json` (names, k, limit, counts).
@@ -74,8 +76,8 @@ I prepare the scripts and checklists; the runs need boards.
 - OS matrix: Windows, macOS, ChromeOS, Linux (driver install, Connect, Upload, Update board).
 - Automated in the meantime: every template's `main.py` runs in the board simulator without errors and prints its ready lines (a CI test, no board needed).
 
-### Phase 3: Remove Arduino from Beginner (after Phase 2 signs off)
-- Delete the `?board=arduino` switch ([boardLanguage.js](../src/beginner-studio/domain/boardLanguage.js)) and the C++ path:
+### Phase 3: Remove Arduino from Beginner (done, 2026-12-23)
+- Delete the `?board=arduino` switch (`boardLanguage.js` (removed)) and the C++ path:
   - C++ generators: `codegen.js`, `cloudFirmware.js`, `cloudCerts.js`, the C++ half of `aiFirmware.js`, `motionSensor.js` and `cText.js` (where nothing else needs them);
   - the compile-and-flash branch of `useBoardUpload.js` and `UploadContext.jsx`;
   - the C++ colouring in `LiveCodePanel.jsx`.

@@ -1,12 +1,11 @@
 import React, {useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
-import {micropythonBaud} from '../../domain/pycodegen';
 import useSerialMonitor from '../../hooks/useSerialMonitor.js';
 
 const SerialMonitorPanel = ({connected, busy, fill}) => {
-    const {K, connections} = useStudio();
-    const serial = useSerialMonitor({connected, baudRate: micropythonBaud(connections)});
+    const {K} = useStudio();
+    const serial = useSerialMonitor({connected});
     const [draft, setDraft] = useState('');
 
     const btn = (active, danger) => ({
@@ -42,7 +41,7 @@ const SerialMonitorPanel = ({connected, busy, fill}) => {
                 }}
             >
                 <div
-                    title={`Serial monitor at ${serial.baudRate} baud`}
+                    title="Serial monitor"
                     style={{fontSize: 11, fontWeight: 800, flex: 1, minWidth: 90}}
                 >
                     Board messages

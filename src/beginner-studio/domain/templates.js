@@ -1,5 +1,4 @@
 import {AI_VAR} from './ai/aiKinds';
-import {DEFAULT_BOARD, oncePerBoard} from './boards';
 import {isOnOffSensor} from './condition';
 import {uid} from './ids';
 import {moduleById} from './modules';
@@ -7,8 +6,8 @@ import {boardHasPart, pickPortForModule, portById} from './ports';
 import {stripSilentReads} from './sensorReads';
 import {createBlock} from './tree';
 
-const wire = (moduleId, portId, board) => {
-    const port = portById(portId, board);
+const wire = (moduleId, portId) => {
+    const port = portById(portId);
     return {
         id: uid('conn'),
         moduleId,
@@ -26,19 +25,18 @@ const actionBlock = (conn, actionType, params) => {
     });
 };
 
-const assignWiring = (moduleIds, board) => {
+const assignWiring = moduleIds => {
     const used = {};
-    const cloudActive = moduleIds.indexOf('cloud') !== -1;
     return moduleIds.map(moduleId => {
         const mod = moduleById(moduleId);
         if (!mod) {
             throw new Error(`Unknown module: ${moduleId}`);
         }
-        const portId = pickPortForModule(mod, used, cloudActive, board);
+        const portId = pickPortForModule(mod, used);
         if (!portId) {
             throw new Error(`No free jack for ${moduleId} in ${moduleIds.join(',')}`);
         }
-        // I2C is a shared bus — do not block a second I2C device.
+        // I2C is a bus: more than one part can share a jack.
         if (!(mod.i2c || mod.id === 'oled' || mod.id === 'pulse')) {
             used[portId] = true;
         } else {
@@ -48,8 +46,8 @@ const assignWiring = (moduleIds, board) => {
     });
 };
 
-const buildTemplate = (meta, wiring, board, buildProgram) => {
-    const connections = wiring.map(([moduleId, portId]) => wire(moduleId, portId, board));
+const buildTemplate = (meta, wiring, buildProgram) => {
+    const connections = wiring.map(([moduleId, portId]) => wire(moduleId, portId));
     const byModule = {};
     connections.forEach(c => {
         byModule[c.moduleId] = c;
@@ -660,7 +658,7 @@ const ADVANCED_SPECS = [
     {id: 'adv-kit-tour', name: 'Kit Tour', description: 'One button shows off the LED, servo and screen', difficulty: 'Advanced', modules: ['btn', 'led', 'servo', 'oled'], pattern: 'command_center', hold: 1.5}
 ];
 
-/** WiFi projects: the Maker ESP32's A1–A4 are off while Cloud is on, so every part here fits elsewhere. */
+/** WiFi projects. */
 const CLOUD_SPECS = [
     {id: 'cloud-lamp', name: 'Phone Lamp', description: 'Dashboard switch turns the LED on', difficulty: 'Beginner', modules: ['cloud', 'led'], pattern: 'cloud_lamp'},
     {id: 'cloud-doorbell', name: 'Phone Doorbell', description: 'Button sends an alert to your phone', difficulty: 'Beginner', modules: ['cloud', 'btn'], pattern: 'cloud_doorbell'},
@@ -726,13 +724,13 @@ const PROJECT_SPECS = dedupeSpecs(FEATURED_SPECS.concat(SENSOR_KIT_SPECS).concat
 
 const ALL_SPECS = PROJECT_SPECS.concat(ADVANCED_SPECS).concat(CLOUD_SPECS).concat(AI_SPECS);
 
-// Can the board run every part of the project? (An unknown part id fails in assignWiring.)
-const fitsBoard = (spec, board) => spec.modules.every(id => !moduleById(id) || boardHasPart(moduleById(id), board));
+// Does the board have every part of the project? (An unknown part id fails in assignWiring.)
+const fitsBoard = spec => spec.modules.every(id => !moduleById(id) || boardHasPart(moduleById(id)));
 
-/** The built-in projects a board can run, wired to its jacks. */
-const templatesFor = oncePerBoard(board => ALL_SPECS.filter(spec => fitsBoard(spec, board)).reduce((list, spec) => {
+/** The ready-made projects. The ones above that need a part the board does not have are left out. */
+const TEMPLATES = ALL_SPECS.filter(fitsBoard).reduce((list, spec) => {
     try {
-        const wiring = assignWiring(spec.modules, board);
+        const wiring = assignWiring(spec.modules);
         const meta = {
             id: spec.id,
             name: spec.name,
@@ -746,7 +744,6 @@ const templatesFor = oncePerBoard(board => ALL_SPECS.filter(spec => fitsBoard(sp
         list.push(buildTemplate(
             meta,
             wiring,
-            board,
             (m, act, blk) => (spec.ai ? aiProgramFor : programFor)(spec, m, act, blk)
         ));
     } catch (err) {
@@ -755,12 +752,9 @@ const templatesFor = oncePerBoard(board => ALL_SPECS.filter(spec => fitsBoard(sp
         }
     }
     return list;
-}, []));
+}, []);
 
-/** The Maker ESP32's projects. */
-const TEMPLATES = templatesFor(DEFAULT_BOARD);
-
-const templateById = id => templatesFor().find(t => t.id === id) || null;
+const templateById = id => TEMPLATES.find(t => t.id === id) || null;
 
 const QUICK_START_IDS = [
     'led-blink',
@@ -775,4 +769,4 @@ const QUICK_START_IDS = [
 
 const quickStartTemplates = () => QUICK_START_IDS.map(id => templateById(id)).filter(Boolean);
 
-export {TEMPLATES, templatesFor, templateById, quickStartTemplates, PROJECT_SPECS, ADVANCED_SPECS, CLOUD_SPECS, AI_SPECS};
+export {TEMPLATES, templateById, quickStartTemplates, PROJECT_SPECS, ADVANCED_SPECS, CLOUD_SPECS, AI_SPECS};

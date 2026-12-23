@@ -4,14 +4,14 @@ const CARD_T = 5;
 
 /** Jack each output module plugs into in "plugged into board" mode. */
 const CARD_PORTS = {
-    relay: 'A3',
-    servo: 'D13',
-    l293d: 'J0',
-    relay4: 'J0',
-    stepper: 'STEPPER1',
-    oled: 'I2C',
+    relay: 'D1',
+    servo: 'D1',
+    l293d: 'MD',
+    relay4: 'MD',
+    stepper: 'MD',
+    oled: 'I2C1',
     ble: 'I2C1',
-    hc05: 'UART1'
+    hc05: 'D1'
 };
 
 /**

@@ -1,16 +1,17 @@
-"""Every board: its jack map must be complete and possible on its chip. Then the TinkerBit
-ESP32-S3 on the simulator; the other test files run the Maker ESP32."""
+"""The TinkerBit ESP32-S3: its jack map must be complete and possible on the chip, then the board
+on the simulator."""
 import json
 
 import mocks
 import pytest
 
-from conftest import JACK_MAPS, library_files, load_board_map, read
+from conftest import BENCH_MAP, BOARD_MAP, library_files, read
 
-S3 = load_board_map("esp32s3")
+S3 = BOARD_MAP
 # Pins that decide how the chip starts, and the pins of its USB socket.
-STRAPS = {"esp32": {0, 2, 5, 12, 15}, "esp32s3": {0, 3, 45, 46}}
-S3_USB = {19, 20}
+STRAPS = {0, 3, 45, 46}
+USB = {19, 20}
+MAPS = pytest.mark.parametrize("m", [BOARD_MAP, BENCH_MAP], ids=["board", "bench"])
 
 
 def run(h, code):
@@ -28,44 +29,41 @@ def run_err(h, code):
 @pytest.fixture
 def s3(make_board):
     """ESP32-S3 with TinkerBit firmware (library and jack map frozen in), in the raw REPL."""
-    b, h = make_board(firmware="stage_b", chip="esp32s3")
+    b, h = make_board(firmware="stage_b")
     h.read_until(">>> ")
     h.enter_raw()
     h.install_files({"/boot.py": read("boot.py")})
     return b, h
 
 
-# ---------------- jack maps ----------------
+# ---------------- the jack map, and the made-up one the tests use ----------------
 def test_both_maps_define_the_same_names():
-    names = [{n for n in vars(load_board_map(c)) if not n.startswith("_")} for c in JACK_MAPS]
+    names = [{n for n in vars(m) if not n.startswith("_")} for m in (BOARD_MAP, BENCH_MAP)]
     assert names[0] == names[1]
 
 
-@pytest.mark.parametrize("chip", JACK_MAPS)
-def test_uses_point_at_jacks_that_fit(chip):
-    m = load_board_map(chip)
+@MAPS
+def test_uses_point_at_jacks_that_fit(m):
     for use, (default, where, kinds) in m.USES.items():
         assert m.JACKS[default]["kind"] in kinds, use
         assert where, use
         assert {j["kind"] for j in m.JACKS.values()} >= set(kinds), use
+        if use == "ultra":
+            assert all({"trig", "echo"} <= set(j["pins"]) for j in m.JACKS.values() if j["kind"] in kinds)
     assert m.JACKS[m.USES["analog"][0]].get("analog")
-    for j in m.JACKS.values():
-        if j["kind"] == "ultra" or (chip == "esp32s3" and j["kind"] == "io"):
-            assert {"trig", "echo"} <= set(j["pins"])
 
 
-@pytest.mark.parametrize("chip", JACK_MAPS)
-def test_pins_exist_and_are_marked_right(chip):
-    m, facts = load_board_map(chip), mocks.CHIPS[chip]
+@MAPS
+def test_pins_exist_and_are_marked_right(m):
     for name, spec in m.JACKS.items():
         pins = set(spec["pins"].values())
-        assert pins <= facts.valid, name
+        assert pins <= mocks.VALID_PINS, name
         if spec.get("analog"):
             sig = spec["pins"]["sig"]
-            assert sig in facts.adc1 | facts.adc2, name
-            assert bool(spec.get("adc2")) == (sig in facts.adc2), name
+            assert sig in mocks.ADC1_PINS | mocks.ADC2_PINS, name
+            assert bool(spec.get("adc2")) == (sig in mocks.ADC2_PINS), name
         if spec["kind"] == "io":
-            assert bool(spec.get("strap")) == bool(pins & STRAPS[chip]), name
+            assert bool(spec.get("strap")) == bool(pins & STRAPS), name
 
 
 def test_s3_wires_belong_to_one_jack_and_never_to_usb_or_startup():
@@ -74,8 +72,8 @@ def test_s3_wires_belong_to_one_jack_and_never_to_usb_or_startup():
         for gpio in set(spec["pins"].values()):
             assert gpio not in seen, "%s and %s share GPIO %d" % (name, seen.get(gpio), gpio)
             seen[gpio] = name
-    assert not S3_USB & set(seen)
-    assert {seen[g] for g in STRAPS["esp32s3"] if g in seen} == {"BTN"}
+    assert not USB & set(seen)
+    assert {seen[g] for g in STRAPS if g in seen} == {"BTN"}
 
 
 # ---------------- the S3 board ----------------
@@ -89,10 +87,10 @@ def test_s3_info(s3):
 
 
 def test_s3_library_copied_as_files_works_too(make_board):
-    b, h = make_board(chip="esp32s3")
+    b, h = make_board()
     h.read_until(">>> ")
     h.enter_raw()
-    h.install_files(library_files(chip="esp32s3"))
+    h.install_files(library_files())
     assert run(h, "import tinkerbit\nprint(tinkerbit.board.ID)") == "tinkerbit-s3"
     h.soft_reset_run_main()
     assert "TB_INFO " in h.read_until(">>> ").decode()
@@ -214,9 +212,3 @@ def test_s3_safe_mode_recovers_a_stuck_program(s3):
         # Safe mode lands in the raw REPL by itself.
         h.read_until("raw REPL; CTRL-B to exit\r\n>")
         assert run(h, "print('back')") == "back"
-
-
-def test_s3_usb_has_no_baud_rate(s3):
-    b, h = s3
-    b.set_host_baud(9600)
-    assert run(h, "print('clear')") == "clear"

@@ -10,6 +10,7 @@ import {telemetryReadings} from '../../../src/beginner-studio/domain/cloudReadin
 import {buildSensorOptions, ifParamsFor} from '../../../src/beginner-studio/domain/condition';
 import {MODULES} from '../../../src/beginner-studio/domain/modules';
 import {canRepeat, nextCopyNo, partName} from '../../../src/beginner-studio/domain/partCopies';
+import {boardHasPart} from '../../../src/beginner-studio/domain/ports';
 import {generatePython, generatePythonRecorder} from '../../../src/beginner-studio/domain/pycodegen';
 import useStudioActions from '../../../src/beginner-studio/hooks/useStudioActions';
 
@@ -20,59 +21,67 @@ jest.mock('../../../src/beginner-studio/domain/sound', () => ({
 }));
 
 const conn = (id, moduleId, portId, pin, n) => Object.assign({id, moduleId, portId, pin}, n ? {n} : {});
-const ifOn = (sensor, children) => ({uid: `if-${sensor}`, type: 'if_then', params: {sensor, op: 'is', value: 0}, children, elseChildren: []});
+const ifDry = (sensor, children) => ({uid: `if-${sensor}`, type: 'if_then', params: {sensor, op: '<', value: 40}, children, elseChildren: []});
 const set = (uid, cid, on) => ({uid, type: 'set_on', cid, params: {on}, children: [], elseChildren: []});
 
-const TWO_BUTTONS = [
-    conn('b1', 'btn', 'D13', '33'),
-    conn('b2', 'btn', 'A1', '4', 2),
-    conn('l1', 'led', 'A2', '15'),
-    conn('l2', 'led', 'A3', '2', 2)
+const TWO_BEDS = [
+    conn('s1', 'soil', 'A1', '1'),
+    conn('s2', 'soil', 'A2', '2', 2),
+    conn('r1', 'relay', 'D1', '17'),
+    conn('r2', 'relay', 'D2', '14', 2)
 ];
-const TWO_DHT = [conn('d1', 'dht', 'A1', '4'), conn('d2', 'dht', 'A2', '15', 2)];
+const TWO_DHT = [conn('d1', 'dht', 'D1', '17'), conn('d2', 'dht', 'D2', '14', 2)];
 
 describe('which parts can repeat', () => {
-    test('parts on the shared one-wire and analog jacks; not unique jacks, I2C, radios or onboard', () => {
-        const ids = MODULES.filter(canRepeat).map(m => m.id).sort();
-        expect(ids).toEqual(['btn', 'buzzer', 'dht', 'flame', 'ir', 'ldr', 'led', 'mic', 'mq2', 'pir', 'pot',
-            'pump', 'reed', 'relay', 'servo', 'soil', 'solenoid', 'water'].sort());
+    test('parts for the D and A jacks; not I2C, motors, radios or the board\'s own light and button', () => {
+        const ids = MODULES.filter(mod => boardHasPart(mod) && canRepeat(mod)).map(m => m.id).sort();
+        expect(ids).toEqual(['buzzer', 'dht', 'flame', 'ir', 'ldr', 'mq2', 'relay', 'servo', 'soil', 'ultra']);
     });
 
     test('copies take the lowest free number and keep it', () => {
-        expect(nextCopyNo([], 'btn')).toBe(1);
-        expect(nextCopyNo(TWO_BUTTONS, 'btn')).toBe(3);
-        expect(nextCopyNo([conn('b2', 'btn', 'A1', '4', 2)], 'btn')).toBe(1);
-        expect(partName(TWO_BUTTONS[0], TWO_BUTTONS)).toBe('Push Button 1');
-        expect(partName(TWO_BUTTONS[1], TWO_BUTTONS)).toBe('Push Button 2');
-        // Button 1 unplugged: Button 2 keeps its name, a lone first copy has no number.
-        expect(partName(TWO_BUTTONS[1], TWO_BUTTONS.slice(1))).toBe('Push Button 2');
-        expect(partName(TWO_BUTTONS[0], [TWO_BUTTONS[0]])).toBe('Push Button');
+        const [first, second] = TWO_BEDS.slice(2);
+        expect(nextCopyNo([], 'relay')).toBe(1);
+        expect(nextCopyNo(TWO_BEDS, 'relay')).toBe(3);
+        expect(nextCopyNo([second], 'relay')).toBe(1);
+        expect(partName(first, TWO_BEDS)).toBe('Relay Module 1');
+        expect(partName(second, TWO_BEDS)).toBe('Relay Module 2');
+        // Relay 1 unplugged: Relay 2 keeps its name, a lone first copy has no number.
+        expect(partName(second, [second])).toBe('Relay Module 2');
+        expect(partName(first, [first])).toBe('Relay Module');
     });
 });
 
 describe('two of the same part in a program', () => {
-    test('each button gets its own reading, If option and starter params', () => {
-        const options = buildSensorOptions(TWO_BUTTONS);
+    test('each soil sensor gets its own reading, If option and starter params', () => {
+        const options = buildSensorOptions(TWO_BEDS);
         expect(options.map(o => [o.id, o.label, o.cid])).toEqual([
-            ['buttonState', 'Button 1', 'b1'],
-            ['buttonState2', 'Button 2', 'b2']
+            ['soilMoisture', 'Soil moisture 1', 's1'],
+            ['soilMoisture2', 'Soil moisture 2', 's2']
         ]);
-        expect(options[1].phrase).toBe('is pressed');
-        expect(ifParamsFor(options[1])).toEqual({sensor: 'buttonState2', op: 'is', value: 0});
+        expect(ifParamsFor(options[1])).toEqual({sensor: 'soilMoisture2', op: '<', value: 40});
     });
 
-    test('the program reads both buttons into separate variables and drives each LED', () => {
-        const program = [ifOn('buttonState', [set('a', 'l1', true)]), ifOn('buttonState2', [set('b', 'l2', true)])];
-        const code = generatePython(TWO_BUTTONS, program);
-        ['btn', 'btn2'].forEach(name => expect(code).toContain(`${name} = tinkerbit.Button("`));
-        ['led', 'led2'].forEach(name => expect(code).toContain(`${name} = tinkerbit.Led("`));
-        expect(code).toContain('buttonState = 0\nbuttonState2 = 0\n');
-        expect(code).toContain('buttonState = int(btn.pressed())');
-        expect(code).toContain('buttonState2 = int(btn2.pressed())');
-        expect(code).toContain('    if buttonState:\n        led.on()\n');
-        expect(code).toContain('    if buttonState2:\n        led2.on()\n');
-        expect(code).toContain('print("Push Button 2: " + ');
-        expect(code).toContain('print("LED 2: ON")');
+    test('on/off sensors keep their phrase', () => {
+        const options = buildSensorOptions([conn('i1', 'ir', 'D1', '17'), conn('i2', 'ir', 'D2', '14', 2)]);
+        expect(options.map(o => [o.id, o.label, o.phrase])).toEqual([
+            ['obstacleNear', 'Obstacle sensor 1', 'sees something'],
+            ['obstacleNear2', 'Obstacle sensor 2', 'sees something']
+        ]);
+        expect(ifParamsFor(options[1])).toEqual({sensor: 'obstacleNear2', op: 'is', value: 0});
+    });
+
+    test('the program reads both sensors into separate variables and drives each relay', () => {
+        const program = [ifDry('soilMoisture', [set('a', 'r1', true)]), ifDry('soilMoisture2', [set('b', 'r2', true)])];
+        const code = generatePython(TWO_BEDS, program);
+        ['soil = tinkerbit.Soil("A1")', 'soil2 = tinkerbit.Soil("A2")', 'relay = tinkerbit.Relay("D1")',
+            'relay2 = tinkerbit.Relay("D2")'].forEach(line => expect(code).toContain(`${line}\n`));
+        expect(code).toContain('soilMoisture = 0\nsoilMoisture2 = 0\n');
+        expect(code).toContain('_raw = soil.raw()');
+        expect(code).toContain('_raw = soil2.raw()');
+        expect(code).toContain('    if soilMoisture < 40:\n        relay.on()\n');
+        expect(code).toContain('    if soilMoisture2 < 40:\n        relay2.on()\n');
+        expect(code).toContain('print("Soil moisture 2=" + ');
+        expect(code).toContain('print("Relay Module 2: ON")');
     });
 
     test('two DHT11s keep their own readings', () => {
@@ -94,14 +103,17 @@ describe('two of the same part in a program', () => {
     });
 
     test('blocks name their copy and can be pointed at the other one', () => {
-        const meta = blockMeta(set('a', 'l2', true), TWO_BUTTONS);
-        expect(meta.partName).toBe('LED 2');
-        expect(meta.copies).toEqual([{value: 'l1', label: 'LED 1'}, {value: 'l2', label: 'LED 2'}]);
-        expect(blockMeta(set('a', 'l1', true), [TWO_BUTTONS[2]]).copies).toBeNull();
+        const meta = blockMeta(set('a', 'r2', true), TWO_BEDS);
+        expect(meta.partName).toBe('relay 2');
+        expect(meta.copies).toEqual([
+            {value: 'r1', label: 'relay 1'},
+            {value: 'r2', label: 'relay 2'}
+        ]);
+        expect(blockMeta(set('a', 'r1', true), [TWO_BEDS[2]]).copies).toBeNull();
     });
 
     test('Cloud sends each copy as its own reading with its own title', () => {
-        const wires = TWO_DHT.slice(0, 1).concat([conn('d2', 'dht', 'D13', '33', 2), conn('c', 'cloud', 'ONBOARD', '-')]);
+        const wires = TWO_DHT.concat([conn('c', 'cloud', 'ONBOARD', '-')]);
         const program = [{uid: 'i', type: 'if_then', params: {sensor: 'temperature', op: '>', value: 30}, children: [], elseChildren: []},
             {uid: 'j', type: 'if_then', params: {sensor: 'temperature2', op: '>', value: 30}, children: [], elseChildren: []}];
         expect(telemetryReadings(wires, program).map(r => r.key)).toEqual(['temperature', 'humidity', 'temperature2', 'humidity2']);
@@ -140,7 +152,7 @@ describe('two of the same part in a program', () => {
                 }
             }
         });
-        expect(saveProject(null, {projectName: 'Two buttons', connections: TWO_BUTTONS, program: []})).toBe(true);
+        expect(saveProject(null, {projectName: 'Two beds', connections: TWO_BEDS, program: []})).toBe(true);
         expect(loadProject(null).connections.map(c => c.n)).toEqual([undefined, 2, undefined, 2]);
     });
 });
@@ -173,36 +185,36 @@ describe('plugging in a second copy', () => {
         jest.useRealTimers();
     });
 
-    test('a second button becomes Button 2 with its own If block', () => {
-        plug('btn', 'D13');
-        plug('btn', 'A1');
+    test('a second sensor becomes number 2 with its own If block', () => {
+        plug('ir', 'D1');
+        plug('ir', 'D2');
         const [first, second] = api.state.connections;
         expect(first.n).toBeUndefined();
         expect(second.n).toBe(2);
-        expect(api.state.wireHint).toBe('Push Button 2 added. It has its own blocks and reading.');
-        expect(api.state.program.map(b => b.params.sensor)).toEqual(['buttonState', 'buttonState2']);
+        expect(api.state.wireHint).toBe('IR Obstacle Sensor 2 added. It has its own blocks and reading.');
+        expect(api.state.program.map(b => b.params.sensor)).toEqual(['obstacleNear', 'obstacleNear2']);
     });
 
-    test('unplugging Button 1 keeps Button 2, and the next button reuses number 1', () => {
-        plug('btn', 'D13');
-        plug('btn', 'A1');
+    test('unplugging number 1 keeps number 2, and the next one reuses number 1', () => {
+        plug('ir', 'D1');
+        plug('ir', 'D2');
         act(() => api.actions.disconnect(api.state.connections[0].id));
-        expect(api.state.program.map(b => b.params.sensor)).toEqual(['buttonState', 'buttonState2']);
-        plug('btn', 'A2');
+        expect(api.state.program.map(b => b.params.sensor)).toEqual(['obstacleNear', 'obstacleNear2']);
+        plug('ir', 'D3');
         expect(api.state.connections.map(c => c.n || 1)).toEqual([2, 1]);
     });
 
-    test('parts with a jack of their own still stay one each', () => {
-        plug('mpu6050', 'I2C');
+    test('I2C parts still stay one each, though there are two jacks', () => {
+        plug('mpu6050', 'I2C1');
         act(() => api.actions.selectModule('mpu6050'));
-        act(() => api.actions.connectToPort('I2C1'));
+        act(() => api.actions.connectToPort('I2C2'));
         expect(api.state.connections).toHaveLength(1);
         expect(api.state.wireHint).toBe('MPU6050 Motion is already on the board');
     });
 
-    test('a block can be moved to the other LED', () => {
-        plug('led', 'D13');
-        plug('led', 'A1');
+    test('a block can be moved to the other relay', () => {
+        plug('relay', 'D1');
+        plug('relay', 'D2');
         const block = api.state.program[0];
         act(() => api.actions.setBlockPart(block.uid, api.state.connections[1].id));
         expect(api.state.program[0].cid).toBe(api.state.connections[1].id);

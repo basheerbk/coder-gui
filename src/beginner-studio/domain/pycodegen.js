@@ -1,6 +1,6 @@
 import {AI_VAR} from './ai/aiKinds';
 import {aiPythonCondition, aiPythonRecorder, aiPythonSetup, usesAi} from './ai/aiPython';
-import {activeBoard} from './boards';
+import board from './board';
 import {CLOUD_DEFAULTS, CLOUD_SLIDERS, CLOUD_SWITCHES, clampInterval, hasCloud} from './cloud';
 import {telemetryReadings} from './cloudReadings';
 import {COMPARE_OPS, TEXT_VALUES} from './condition';
@@ -51,8 +51,6 @@ const DETECTORS = {ir: true, pir: true, reed: true, ldr: true, flame: true};
 // One BLE value holds this much.
 const BLE_TEXT_MAX = 20;
 
-// print() goes to the REPL at 115200; an HC-05 program moves the shared UART to 9600.
-const REPL_BAUD = 115200;
 const HC05_BAUD = 9600;
 
 /** How the program asks tinkerbit.cloud for each dashboard control. */
@@ -607,7 +605,6 @@ const build = (connections, program, options = {}) => {
     if (withAi) {
         ctx.pyValues[AI_VAR] = 'int';
     }
-    const early = [];
     const parts = [];
     const values = [];
     const setup = [];
@@ -616,9 +613,7 @@ const build = (connections, program, options = {}) => {
         if (!mod || !portById(c.portId)) {
             return;
         }
-        // The HC-05 moves the USB serial line to its baud rate: before anything is printed.
-        (mod.id === 'hc05' ? early : parts)
-            .push(`${partVar(c)} = tinkerbit.${PY_CLASS[mod.id]}("${jackName(c)}")`);
+        parts.push(`${partVar(c)} = tinkerbit.${PY_CLASS[mod.id]}("${jackName(c)}")`);
         partValues(c).forEach(v => {
             values.push(`${v.name} = ${v.type === 'String' ? '""' : v.type === 'float' ? '0.0' : '0'}`);
         });
@@ -649,7 +644,7 @@ const build = (connections, program, options = {}) => {
     }
 
     const out = [];
-    out.push(`# Made with TinkerBit Beginner Studio for the ${activeBoard().name} RJ11 kit.`);
+    out.push(`# Made with TinkerBit Beginner Studio for the ${board.name} RJ11 kit.`);
     out.push('# Runs on TinkerBit MicroPython with the tinkerbit library.');
     out.push('');
     out.push('import time');
@@ -661,7 +656,6 @@ const build = (connections, program, options = {}) => {
         out.push('from tinkerbit import cloud');
     }
     out.push('');
-    early.forEach(l => out.push(l));
     out.push('print("TinkerBit Beginner ready")');
     out.push('');
     if (parts.length) {
@@ -705,16 +699,6 @@ const generatePython = (connections, program, options) => build(connections, pro
 const generatePythonRecorder = (kind, connections) => build(connections, [], {aiRecorder: kind});
 
 /**
- * The baud rate the board talks at once this project's main.py runs.
- * @param {Array} connections wired parts
- * @returns {number} 9600 with an HC-05 (it shares the USB serial line), else the REPL's 115200
- */
-const micropythonBaud = connections => ((connections || []).some(c => {
-    const mod = moduleById(c.moduleId);
-    return Boolean(mod && mod.id === 'hc05');
-}) ? HC05_BAUD : REPL_BAUD);
-
-/**
  * /config.json for a Cloud board (read by tinkerbit.cloud.begin()). Holds the WiFi
  * password and device key: Studio writes it over USB at Upload and never shows or logs it.
  * @param {object} cloud the project's Cloud link (deviceId, intervalSec, ...)
@@ -741,6 +725,5 @@ export {
     PY_CLASS,
     generatePython,
     generatePythonRecorder,
-    micropythonBaud,
     micropythonCloudConfig
 };

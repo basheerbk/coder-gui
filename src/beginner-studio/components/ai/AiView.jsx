@@ -20,7 +20,6 @@ import {hasCloud} from '../../domain/cloud';
 import {friendlyUpload} from '../../domain/friendlyUpload';
 import {moduleById} from '../../domain/modules';
 import {pickPortForModule, usualJack} from '../../domain/ports';
-import {micropythonBaud} from '../../domain/pycodegen';
 import useAiRecorder from '../../hooks/useAiRecorder';
 import {useWidth} from '../../../iot/hooks';
 import {Button, Note, ui} from '../cloud/wizardUi.jsx';
@@ -183,8 +182,7 @@ const AiPage = () => {
         sig,
         count,
         onTake: (thingId, examples) => addAiTake(thingId, examples, sig),
-        setBusy: setAiBusy,
-        baud: micropythonBaud(connections)
+        setBusy: setAiBusy
     });
 
     // A thing just added is the one to teach next; otherwise keep a thing selected, the first

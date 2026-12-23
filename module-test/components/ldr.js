@@ -70,7 +70,7 @@ export default {
     id: 'ldr',
     name: 'LDR Sensor',
     category: 'sensor',
-    defaultPort: 'A1',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

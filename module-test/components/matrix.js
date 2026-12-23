@@ -71,7 +71,7 @@ export default {
     id: 'matrix',
     name: 'NeoPixel Matrix 8×8',
     category: 'output',
-    defaultPort: 'N01',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

@@ -12,18 +12,12 @@ const isTyping = target => {
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 };
 
-const snapshot = state => ({
-    board: state.board,
-    connections: state.connections,
-    program: state.program,
-    ai: state.ai || null
-});
+const snapshot = state => ({connections: state.connections, program: state.program, ai: state.ai || null});
 
-const sameSnap = (a, b) => a.board === b.board && a.connections === b.connections && a.program === b.program &&
-    a.ai === b.ai;
+const sameSnap = (a, b) => a.connections === b.connections && a.program === b.program && a.ai === b.ai;
 
 /**
- * Undo / redo for what the user builds: the board with its wired parts, the program and what the AI learned.
+ * Undo / redo for what the user builds: wired parts, the program and what the AI learned.
  * Paused while Edge AI is recording, which saves its examples as one step when it stops.
  * @param {object} state studio state
  * @param {Function} setState studio setState
@@ -64,7 +58,7 @@ const useUndoHistory = (state, setState) => {
         h.last = snap;
         h.lastAt = now;
         sync();
-    }, [state.board, state.connections, state.program, state.ai]);
+    }, [state.connections, state.program, state.ai]);
 
     const restore = useCallback((from, to) => {
         const h = history.current;
@@ -76,7 +70,6 @@ const useUndoHistory = (state, setState) => {
         h.restoring = true;
         h.lastAt = 0;
         setState(prev => Object.assign({}, prev, {
-            board: snap.board,
             connections: snap.connections,
             program: snap.program,
             ai: snap.ai,

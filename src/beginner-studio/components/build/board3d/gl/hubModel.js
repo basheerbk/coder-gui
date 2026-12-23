@@ -2,21 +2,19 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Group, Mesh, MeshBasicMaterial} from 'three';
 
-import {activeBoard} from '../../../../domain/boards';
 import {moduleById} from '../../../../domain/modules';
 import {
+    BOARD,
     CARD,
-    boardOutline,
-    boardPorts,
+    PORTS,
     cardCablePoint,
     portById,
     portColor,
-    portPosition,
-    spareJacks
+    portPosition
 } from '../../../../domain/ports';
 import {ModuleIconSvg} from '../../../shared/ModuleIcon.jsx';
 import {SceneDefs} from '../../ConnectionsLayer.jsx';
-import {LockBadge, PortLabel, labelCenter, labelWidth} from '../../Port.jsx';
+import {PortLabel, labelCenter, labelWidth} from '../../Port.jsx';
 
 import {
     JACK_H,
@@ -28,7 +26,6 @@ import {
     buildHub,
     buildJack,
     buildModule,
-    buildS3,
     glowDecal,
     ownCopy,
     placeModule
@@ -37,25 +34,16 @@ import {
 const MOUTH_Z = JACK_H * 0.46;
 const CARD_T = 5;
 const JACK_R = 3.5;
-const SPARE_COLOR = '#6b7280';
 const OUTWARD = {top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0]};
 
-/** Hub jack id → the studio port printed beside it. */
-const silkNames = () => boardPorts()
-    .filter(port => port.hub)
-    .reduce((all, port) => Object.assign(all, {[port.hub]: port.id}), {});
-
-const BUILDERS = {'maker-esp32': buildHub, 'tinkerbit-s3': buildS3};
-
-/** The open project's board and everything soldered to it, placed at the board's corner. */
+/** The board and everything soldered to it, placed at BOARD's corner. */
 const buildBoard = kit => {
-    const board = BUILDERS[activeBoard().id](kit, {labels: silkNames()});
+    const hub = buildHub(kit);
     const group = new Group();
-    const outline = boardOutline();
-    const [bx, by] = at(outline.x, outline.y);
+    const [bx, by] = at(BOARD.x, BOARD.y);
     group.position.set(bx, by, 0);
-    group.add(board.group);
-    return {group, leds: board.leds};
+    group.add(hub.group);
+    return {group, leds: hub.leds};
 };
 
 /** An RJ11 housing on a jack footprint, mouth towards its open edge. */
@@ -89,32 +77,11 @@ const labelDecal = (kit, port, pos, color, K, z) => {
     return label;
 };
 
-/** Padlock next to the label of a jack Cloud can switch off; the controller toggles visibility. */
-const lockDecal = (kit, port, pos, K, z) => {
-    const {cx, cy} = labelCenter(port, pos);
-    const lx = cx + (labelWidth(port) / 2) + 6;
-    const box = {x: lx - 10, y: cy - 10, w: 20, d: 20};
-    const tex = kit.tex.svg(`label:lock:${K.panel}:${K.orange}`, box.w, box.d, renderToStaticMarkup(
-        <g transform={`translate(${-box.x}, ${-box.y})`}>
-            <LockBadge cx={lx} cy={cy} K={K} />
-        </g>
-    ), {ppu: 6});
-    const lock = kit.decal({
-        ...box,
-        z,
-        material: new MeshBasicMaterial({map: tex, transparent: true, depthWrite: false, toneMapped: false}),
-        receive: false
-    });
-    lock.renderOrder = 5;
-    lock.visible = false;
-    return lock;
-};
-
 /**
  * Board jacks with highlight ring, glow and label; state is applied later by the controller.
  * A part on the board itself is an invisible tap target over it (its meshes are marked hitOnly).
  */
-const buildPorts = (kit, K) => boardPorts().map(port => {
+const buildPorts = (kit, K) => PORTS.map(port => {
     const color = portColor(port, K);
     const pos = portPosition(port);
     let jack;
@@ -168,16 +135,8 @@ const buildPorts = (kit, K) => boardPorts().map(port => {
     ring.renderOrder = 2;
     glow.renderOrder = 1;
     const label = labelDecal(kit, port, pos, color, K, top + 0.15);
-    const lock = activeBoard().cloudOff.jacks.indexOf(port.id) !== -1 ? lockDecal(kit, port, pos, K, top + 0.2) : null;
-    return {port, jack, ring, glow, label, lock, color};
+    return {port, jack, ring, glow, label, color};
 });
-
-/** Hub jacks with no studio port: drawn in grey, never pickable. */
-const buildSpareJacks = kit => {
-    const group = new Group();
-    spareJacks().forEach(spare => group.add(placeJack(kit, spare, SPARE_COLOR)));
-    return group;
-};
 
 /** Modules without a model sit on the table as a labelled slab, like the edit view's card. */
 const buildCard = (kit, mod, K, x, y) => {
@@ -272,4 +231,4 @@ const buildConnection = (kit, conn, K) => {
     };
 };
 
-export {MOUTH_Z, TABLE_Z, buildBoard, buildConnection, buildPorts, buildSpareJacks};
+export {MOUTH_Z, TABLE_Z, buildBoard, buildConnection, buildPorts};

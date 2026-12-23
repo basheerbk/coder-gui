@@ -1,4 +1,4 @@
-import {BOARDS} from '../domain/boards';
+import board from '../domain/board';
 
 const MICROPYTHON = 'micropython';
 const ARDUINO = 'arduino';
@@ -22,19 +22,14 @@ const INFO_SCRIPT = 'import sys, json\n' +
     "'mpy': '.'.join(str(v) for v in sys.implementation.version[:3]), " +
     "'machine': sys.implementation._machine, 'lib': lib, 'fw': fw, 'api': api, 'ver': ver}))\n";
 
-// The ESP32 ROM prints this at 115200 after every reset, whatever program is on the chip:
-// "ets Jun  8 2016 00:22:57" and "rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)".
-const ROM_BOOT = /rst:0x[0-9a-f]+|ets [A-Z][a-z]{2} /;
+// The chip's ROM prints this after every reset, whatever program is on it:
+// "rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)".
+const ROM_BOOT = /rst:0x[0-9a-f]+/;
 // And this when BOOT was held while it started: it runs no program until it starts again.
 const ROM_WAITING = /waiting for download/;
 
-// The board on USB is not the project's; board is the one it is, null when Studio does not know it.
-class WrongChipError extends Error {
-    constructor (message, board) {
-        super(message);
-        this.board = board;
-    }
-}
+// For the older Maker ESP32, an Arduino or any other board on USB.
+const WRONG_BOARD = `This is another board. Studio works only with the ${board.name}.`;
 
 const askInfo = async link => {
     const out = await link.run(INFO_SCRIPT);
@@ -45,33 +40,21 @@ const askInfo = async link => {
     return JSON.parse(line.slice('TB_INFO '.length));
 };
 
-const machineOf = info => String((info && info.machine) || '').trim();
-
-/**
- * Which board (domain/boards) gave this info. sys.implementation._machine ends with the chip:
- * "Generic ESP32 module with ESP32".
- * @param {object} info board info (readBoardInfo)
- * @returns {object|null} a board, or null for a chip that none of them has
- */
-const boardOf = info => BOARDS.find(({chip}) => chip.machine.test(machineOf(info))) || null;
-
-const checkChip = (info, wanted) => {
-    const found = boardOf(info);
-    if (!machineOf(info) || (found && (!wanted || wanted === found))) {
-        return;
+// sys.implementation._machine ends with the chip: "TinkerBit ESP32-S3 with ESP32S3".
+const checkChip = (info, onLog) => {
+    const machine = String(info.machine || '').trim();
+    if (machine && !board.chip.machine.test(machine)) {
+        if (onLog) onLog(`This board says it is "${machine}"\r\n`);
+        throw new Error(WRONG_BOARD);
     }
-    throw new WrongChipError(found ?
-        `This project is for the ${wanted.name}, but a ${found.name} is plugged in.` :
-        `This board is not a TinkerBit board (it reports "${machineOf(info)}").`, found);
 };
 
 /**
  * Find out what the board runs before sending anything.
  * @param {ReplLink} link started raw REPL link
- * @param {object} [options] {freshFirmware: true right after MicroPython was installed, onLog,
- *   board: the project's board (domain/boards); without it every board in there will do}
+ * @param {object} [options] {freshFirmware: true right after MicroPython was installed, onLog}
  * @returns {Promise<{lang: string, mpy: string, machine: string, lib: string, fw: string, api: number,
- *   ver: string}>} lang is micropython, arduino (no REPL but the ESP32 boot text) or unknown
+ *   ver: string}>} lang is micropython, arduino (no REPL but the ROM's boot text) or unknown
  *   (silent board, or waiting: true when it started in its flashing mode); fw is tinkerbit or
  *   stock, api and ver are the frozen library's
  */
@@ -88,7 +71,7 @@ const readBoardInfo = async (link, options = {}) => {
         return {lang: ROM_BOOT.test(link.bootLog) ? ARDUINO : UNKNOWN};
     }
     const info = await askInfo(link);
-    checkChip(info, options.board);
+    checkChip(info, options.onLog);
     return info;
 };
 
@@ -119,8 +102,7 @@ export {
     STOCK_FW,
     TINKERBIT_FW,
     UNKNOWN,
-    WrongChipError,
-    boardOf,
+    WRONG_BOARD,
     describeBoard,
     firmwareOutOfDate,
     hasTinkerBitFirmware,

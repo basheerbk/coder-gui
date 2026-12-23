@@ -3,23 +3,14 @@ import {useCallback} from 'react';
 import {clearOffset, spreadConnections} from '../components/build/ModuleArt.jsx';
 
 import {cleanAi} from '../domain/ai/aiState';
-import {activeBoard, boardById, setActiveBoard} from '../domain/boards';
 import {cloudAddProblem, hasCloud} from '../domain/cloud';
 import {buildSensorOptions, buildValueOptions, defaultIfParams, ifParamsFor} from '../domain/condition';
 import {uid} from '../domain/ids';
 import {moduleById} from '../domain/modules';
 import {canRepeat, nextCopyNo, partName} from '../domain/partCopies';
-import {
-    builtInPort,
-    cloudOffHint,
-    compatibilityHint,
-    fitsWithCloud,
-    isPortCompatible,
-    portById
-} from '../domain/ports';
+import {builtInPort, compatibilityHint, isPortCompatible, portById} from '../domain/ports';
 import {SILENT_READS} from '../domain/sensorReads';
 import {playConnect, playDisconnect, playTick} from '../domain/sound';
-import {moveToBoard, rememberBoard} from '../domain/switchBoard';
 import {templateById} from '../domain/templates';
 import {persistTheme} from '../domain/tokens';
 import {
@@ -42,23 +33,6 @@ const starterBlock = (mod, conn, connections) => {
         return option ? createBlock('if_then', {params: ifParamsFor(option)}) : null;
     }
     return createBlock(first.type, {cid: conn.id, params: Object.assign({}, first.params || {})});
-};
-
-// The project moved to another board.
-const onBoard = (state, boardId) => {
-    const {connections, program} = moveToBoard(state, boardById(boardId));
-    // Where a part's card goes follows the active board, which otherwise changes at the next render.
-    setActiveBoard(boardId);
-    return Object.assign({}, state, {
-        board: boardId,
-        connections: spreadConnections(connections),
-        program,
-        selectedModule: null,
-        addTarget: null,
-        wireHint: null,
-        activeTemplateId: null,
-        boardPicker: null
-    });
 };
 
 /**
@@ -97,14 +71,13 @@ const useStudioActions = (state, setState) => {
                         {selectedModule: null, wireHint: refusal});
                 }
                 const port = portById(home);
-                const {words} = activeBoard().cloudOff;
                 const plug = {id: uid('conn'), moduleId: mod.id, portId: home, pin: port.pin};
                 const conn = Object.assign(plug, clearOffset(plug, prev.connections), {bendX: null, bendY: null});
                 const connections = prev.connections.concat([conn]);
                 const starter = mod.autoBlock === false ? null : starterBlock(mod, conn, connections);
                 let wireHint = `${mod.name} is built into the board, no cable needed`;
                 if (mod.id === 'cloud') {
-                    wireHint = `Cloud added.${words ? ` ${words} are now off.` : ''}`;
+                    wireHint = 'Cloud added.';
                 } else if (!mod.onboard) {
                     wireHint = `${port.about}, no cable needed`;
                 }
@@ -117,12 +90,6 @@ const useStudioActions = (state, setState) => {
                     wireHint,
                     showCloudSetup: prev.showCloudSetup || (mod.id === 'cloud' && !prev.cloud),
                     activeTemplateId: null
-                });
-            }
-            if (mod && cloudOn && !fitsWithCloud(mod)) {
-                return Object.assign({}, prev, {
-                    selectedModule: null,
-                    wireHint: cloudOffHint(mod)
                 });
             }
             const next = prev.selectedModule === moduleId ? null : moduleId;
@@ -159,14 +126,9 @@ const useStudioActions = (state, setState) => {
             if (!mod || !port) {
                 return prev;
             }
-            const usedIds = {};
-            prev.connections.forEach(c => {
-                usedIds[c.portId] = true;
-            });
-            const cloudOn = hasCloud(prev.connections);
-            if (!isPortCompatible(port, mod, usedIds, cloudOn)) {
+            if (!isPortCompatible(port, mod)) {
                 return Object.assign({}, prev, {
-                    wireHint: compatibilityHint(port, mod, cloudOn)
+                    wireHint: compatibilityHint(port, mod)
                 });
             }
             const samePort = prev.connections.filter(c => c.portId === portId);
@@ -188,12 +150,7 @@ const useStudioActions = (state, setState) => {
             const connections = prev.connections.concat([conn]);
             const starter = starterBlock(mod, conn, connections);
             const program = starter ? appendBlock(prev.program, starter, null) : prev.program;
-            let wireHint = null;
-            if (port.boot || (port.strapping && mod.dir === 'out')) {
-                wireHint = `Plugged in! If the board won't start or upload, unplug the part from ${port.label} for a moment.`;
-            } else if (already) {
-                wireHint = `${partName(conn, connections)} added. It has its own blocks and reading.`;
-            }
+            const wireHint = already ? `${partName(conn, connections)} added. It has its own blocks and reading.` : null;
             playConnect();
             return Object.assign({}, prev, {
                 connections,
@@ -319,25 +276,6 @@ const useStudioActions = (state, setState) => {
         }));
     }, [setState]);
 
-    /** Put the project on another board; parts that have no place there are unplugged. */
-    const switchBoard = useCallback(boardId => {
-        rememberBoard(boardId);
-        setState(prev => (prev.board === boardId ?
-            Object.assign({}, prev, {boardPicker: null}) :
-            onBoard(prev, boardId)));
-        playTick();
-    }, [setState]);
-
-    /** The student picked a board: with parts plugged in, ask first and say what will change. */
-    const chooseBoard = useCallback(boardId => {
-        if (state.connections.length && state.board !== boardId) {
-            patch({boardPicker: {to: boardId}});
-        } else {
-            switchBoard(boardId);
-        }
-    }, [state.connections, state.board, patch, switchBoard]);
-
-    const setBoardPicker = useCallback(boardPicker => patch({boardPicker}), [patch]);
     const setView = useCallback(view => patch({view}), [patch]);
     const setProjectName = useCallback(projectName => patch({projectName}), [patch]);
     const setCategoryFilter = useCallback(categoryFilter => patch({categoryFilter}), [patch]);
@@ -351,6 +289,7 @@ const useStudioActions = (state, setState) => {
         patch({theme: next});
     }, [patch]);
     const setCloud = useCallback(cloud => patch({cloud: cloud || null}), [patch]);
+    const closeMovedNote = useCallback(() => patch({moved: null}), [patch]);
     const setShowCloudSetup = useCallback(showCloudSetup => patch({showCloudSetup: showCloudSetup || false}), [patch]);
 
     return {
@@ -367,9 +306,6 @@ const useStudioActions = (state, setState) => {
         loadTemplate,
         moveConnection,
         bendConnection,
-        switchBoard,
-        chooseBoard,
-        setBoardPicker,
         setView,
         setProjectName,
         setCategoryFilter,
@@ -379,7 +315,8 @@ const useStudioActions = (state, setState) => {
         setShowProjectLibrary,
         setTheme,
         setCloud,
-        setShowCloudSetup
+        setShowCloudSetup,
+        closeMovedNote
     };
 };
 

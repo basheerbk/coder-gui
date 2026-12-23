@@ -1,8 +1,10 @@
 # TinkerBit ESP32-S3 board in Beginner Studio: plan
 
-Status: written 2026-12-23. Phases 1 to 3 are done on branch `esp32-s3`; Phases 1 and 3 were checked on a real board. The drawing of the board is provisional (Phase 3). Phases 4 to 6 are not started.
+Status: written 2026-12-23. Phases 1 to 3 are done on branch `esp32-s3`, and Phases 1 and 3 were checked on a real board. The drawing follows a 3D picture of the board. Phases 4 to 6 are not started.
 
-Goal: a student with the new ESP32-S3 board picks it in Studio, wires parts, presses Upload and it works, including Cloud and Edge AI. Projects made for the Maker ESP32 keep working exactly as they do today.
+**Changed on 2026-12-23: this is the only board.** The plan was a second board next to the Maker ESP32. After Phase 3 the older board was removed from Studio (see "The older board is removed" below), so everything about choosing between boards is history.
+
+Goal: a student with the new ESP32-S3 board wires parts, presses Upload and it works, including Cloud and Edge AI. A project made for the Maker ESP32 is moved to this board when it opens.
 
 Sources: `Schematic_tinkerbit_2026-12-23.pdf` (same parts and labels as the 2026-11-28 schematic), the module change report of 2026-12-11 (which says the main board is already fabricated), the Studio code, and the MicroPython v1.24.1 sources.
 
@@ -25,7 +27,7 @@ On every jack pin 1 is VCC (about 4.7 V) and pin 2 is GND.
 | AMP | 15 BCLK | 16 LRC | 7 DIN | - | I2S out |
 | MD | 10 | 11 | 12 | 13 | 100R series |
 
-Also on the board: USR LED (47), NET LED (48), BOOT button (0), RST button.
+Also on the board: USR LED (47), NET LED (48), BOOT button (0), RESET button.
 
 ### Different rules from the Maker ESP32
 - A1 and A2 are on ADC1, so **Cloud no longer turns the A jacks off**.
@@ -62,16 +64,16 @@ Read from the 19 module projects in `Documents/KiCad/TinkerBit modules/moduels` 
 
 **Motor pins are interleaved.** Motor A is GPIO 10 and 12, motor B is GPIO 11 and 13. The obvious guess (10 and 11, 12 and 13) would drive both motors wrongly.
 
-**In Studio but with no S3 module:** button, knob, LED, 4-channel relay, pump, solenoid, PIR, reed, water, heartbeat, RFID, HC-05, stepper. They stay for the Maker ESP32 and are hidden for the S3. Old-kit modules should not simply be allowed on the S3:
+**In Studio but with no module checked on the S3:** button, knob, LED, 4-channel relay, pump, solenoid, PIR, reed, water, heartbeat, RFID, HC-05, stepper. They are hidden. Old-kit modules should not simply be allowed on this board:
 - The I2C jacks idle at about 4.7 V unless the module corrects for it.
 - `Button` in the library expects the pin to rest HIGH. The 10k pull-down would make it look pressed all the time.
 
-There is no button, knob or LED module, so Studio offers the board's own **USR LED** and **BOOT button** as built-in parts. Without them the first lessons (LED Blink, Button Lamp) have nothing to use.
+There is an LED module and a 10K knob module (pictures from 2026-12-23), but their schematics have not been checked: the jack's VCC is about 4.7 V, and the knob must not put more than 3.3 V on A1 or A2. Until then Studio offers the board's own **USR LED** and **BOOT button** as built-in parts. Without them the first lessons (LED Blink, Button Lamp) have nothing to use.
 
 ## Decisions (defaults unless you say otherwise)
 
-1. **Second board, not a replacement.** The project remembers its board. Projects without one are Maker ESP32.
-2. **MicroPython only on the S3.** No Arduino C++ path is added; that path is being removed anyway.
+1. ~~Second board, not a replacement.~~ **The only board** since 2026-12-23. The project still remembers its board, so that a project of the older one is recognised and moved.
+2. **MicroPython only.** There is no Arduino C++ path.
 3. **Our own firmware board definition, using the chip's USB Serial/JTAG port.** The stock S3 firmware uses TinyUSB instead. With TinyUSB the board changes USB identity between "running" and "flashing", so Chrome would ask the student to pick the port again, and Studio's safe-mode reset (`ReplLink.hardReset`) would not reset the chip. This is the most important thing to prove first.
 4. **Work starts from `micropython-phase4`, merged with `main`,** on a new branch `esp32-s3`. That branch already moved the library to `firmware/micropython/` and holds Edge AI. A trial merge has one conflict, in `ARCHITECTURE.md`. Nothing reaches `main` or students until the S3 passes on hardware.
 5. **Only checked modules are offered for the S3.**
@@ -79,59 +81,54 @@ There is no button, knob or LED module, so Studio offers the board's own **USR L
 ## Phases
 
 ### Phase 1: Firmware that boots and talks
-**Status, 2026-12-23:** the code is written on branch `esp32-s3` and its simulator tests pass for both boards. GitHub builds the firmware for both. On a real board, from Chrome on Windows: install, safe mode 10/10, 100/100 uploads, RST and replugging the cable all pass ([results](../firmware/micropython/RESULTS.md)). USB Serial/JTAG stays, so Phase 3 needs no "pick your board again" step. The steps are in [firmware/micropython/README.md](../firmware/micropython/README.md).
+**Status, 2026-12-23:** the code is written on branch `esp32-s3` and its simulator tests pass. GitHub builds the firmware. On a real board, from Chrome on Windows: install, safe mode 10/10, 100/100 uploads, RESET and replugging the cable all pass ([results](../firmware/micropython/RESULTS.md)). USB Serial/JTAG stays, so Phase 3 needs no "pick your board again" step. The steps are in [firmware/micropython/README.md](../firmware/micropython/README.md).
 
 - Board definition `TINKERBIT_S3`: target `esp32s3`, 16 MB flash and partitions, octal PSRAM, `MICROPY_HW_ENABLE_USBDEV` off so the USB Serial/JTAG console is used.
-- `build.sh` builds either board. The S3 image is written at `0x0`, not `0x1000`.
-- GitHub Actions builds both firmwares on every push to `esp32-s3`, so nobody needs Docker.
-- `board.py` becomes one file per board, chosen at build time, so `tinkerbit.info()` reports the right name.
+- `build.sh` builds it. The image is written at `0x0`, not `0x1000`.
+- GitHub Actions builds the firmware on every push to `esp32-s3`, so nobody needs Docker.
+- `board.py` holds everything about the board, so `tinkerbit.info()` reports the right name.
 - The library stops assuming the old jacks:
   - `_check` treats `adc2` as "is analog"; split that into `analog` and `adc2`.
   - `DEFAULT`, `WHERE` and the "Move it to D13" messages come from the board file.
   - I2C gets one object per bus instead of one shared `i2c()`.
   - `SAFE_HIGH` is empty on the S3: the motor pins rest LOW, because there is no active-low 4-channel relay.
 - `tbsys` and `tbcloud` are compiled for the S3. No GPIO numbers in either.
-- **Tests:** simulator tests run once per board.
-- **Needs a board:** flash, raw REPL, safe mode, RST, unplug and replug, 100 uploads in a row, all from Chrome on Windows.
+- **Needs a board:** flash, raw REPL, safe mode, RESET, unplug and replug, 100 uploads in a row, all from Chrome on Windows.
 
 **Stop point:** if USB Serial/JTAG is not reliable, fall back to TinyUSB and add a "pick your board again" step to Update board. That changes Phase 3, so it is decided here.
 
-### Phase 2: Studio learns about boards (no visible change)
-**Status, 2026-12-23:** done on branch `esp32-s3`. Everything that differs between boards is in [domain/boards](../src/beginner-studio/domain/boards/index.js), one file per board, and the rest of Studio asks the project's board.
-- Every existing Studio test passes unchanged. A recording of Studio made before the change (every part on every jack, all built-in projects, saved projects, both themes) matches one made after it, except that a saved project now names its board.
-- The S3's board file had everything but its drawing and its firmware file, which came in Phase 3. `boards.test.jsx` checks both boards' pins against the library's `board.py` files.
-- On the S3, 24 of the 97 built-in projects had all their parts at this point. Those, and every part on every jack it fits, run on the simulated S3.
-
-What was planned:
-- `domain/boards/makerEsp32.js` and `domain/boards/tinkerbitS3.js` hold everything that differs: jacks, pins, conflicts, Cloud locks, allowed parts, preferred jacks, hint texts, firmware file.
-- `ports.js` keeps its functions (`portById`, `isPortCompatible`, `pickPortForModule`, `compatibilityHint`, `positionOf`) but reads the active board. About 20 files import from it.
-- `board` is added to the saved project in `autosave.js`; missing means Maker ESP32.
-- **Done when:** every existing Studio test passes unchanged.
+### Phase 2: Studio stops assuming the older board (no visible change)
+**Status, 2026-12-23:** done on branch `esp32-s3`. Everything about a board moved into one place, and the rest of Studio asks it instead of naming jacks. A recording of Studio made before the change (every part on every jack, all built-in projects, saved projects, both themes) matched one made after it. That place is now [domain/board.js](../src/beginner-studio/domain/board.js), and `board.test.jsx` checks its pins against the library's `board.py`.
 
 ### Phase 3: The S3 in Studio
-**Status, 2026-12-23:** done on branch `esp32-s3`, and checked from Studio on the real board. One thing is provisional: **where the jacks, buttons and lights sit on the drawing is a guess**, because there is no PCB file or photo of the board yet. Every position is in [module-test/components/s3-layout.js](../module-test/components/s3-layout.js). Correct that file, then run `node module-test/tools/export-studio-art.mjs`.
+**Status, 2026-12-23:** done on branch `esp32-s3`, and checked from Studio on the real board. Where the jacks, buttons and lights sit on the drawing was a guess at first. Since 2026-12-24 it follows a 3D picture of the board, to about 0.3 mm. Every position is in [module-test/components/s3-layout.js](../module-test/components/s3-layout.js). After changing one, run `node module-test/tools/export-studio-art.mjs`.
 
 What students get:
-- **Choosing a board:** a board button on the Build page (top left) and "Change board" in the account menu. A new project starts on the board used last. Switching a project with parts asks first and lists the parts the other board has no place for. Undo brings everything back.
-- **Wrong board:** Studio sees which board is plugged in when it connects (the S3 has its own USB id), says so, and offers to switch the project. An upload to the wrong board is refused before anything is written.
-- **Update board** picks the firmware by the chip that answers, then restarts the S3 with its watchdog, so it never stays in install mode.
-- **RST and a pulled cable:** Studio finds the board again by itself, and Board messages go on after RST.
-- **USR LED and BOOT button** are the LED and Push Button of the S3. With them 49 of the 97 built-in projects have all their parts. LED Blink and Button Lamp were already the first two starters, so no new ones were needed.
+- **Another board is refused**, when it is picked (the S3 has its own USB id) or before anything is written to it.
+- **Update board** restarts the S3 with its watchdog, so it never stays in install mode.
+- **RESET and a pulled cable:** Studio finds the board again by itself, and Board messages go on after RESET.
+- **USR LED and BOOT button** are the LED and the Push Button. With them 49 of the 97 built-in projects have all their parts. LED Blink and Button Lamp were already the first two starters, so no new ones were needed.
 - **Up to three distance sensors,** one in each D jack.
 
 How it was checked:
-- **Real S3, Chrome on Windows:** wrong-board note and refusal, switching, upload (2.5 s), messages from the first line, messages after a restart, reconnecting after 5 s off USB, Update board (18 s). LED Blink and Button Lamp were checked at the pins (GPIO 47 and GPIO 0). The restart and the 5 s were done by the chip itself; the RST button and the cable were tried by hand in Phase 1.
-- **Maker ESP32:** a recording of 3,946 results (every part on every jack, all projects, saved projects, both themes) matches the one from Phase 2, apart from the new board button. It was not tried on a real Maker ESP32.
-- **Every S3 project** runs on the simulated S3, also with two distance sensors.
+- **Real S3, Chrome on Windows:** upload (2.5 s), messages from the first line, messages after a restart, reconnecting after 5 s off USB, Update board (18 s). LED Blink and Button Lamp were checked at the pins (GPIO 47 and GPIO 0). The restart and the 5 s were done by the chip itself; the RESET button and the cable were tried by hand in Phase 1.
+- **Every project** runs on the simulated S3, also with two distance sensors.
 
 Found on the real board: a program that prints without a pause (Button Lamp does) froze the page, because the S3's USB is much faster than the Maker ESP32's 115200 baud. Board messages are now drawn at most ten times a second.
 
 Not checked yet: picking the S3 in Chrome's own list, macOS and ChromeOS, and the jacks with real modules (Phase 6).
 
 Notes for later:
-- Studio learns the new board when it draws. Code that changes the board and the wiring in one step must call `setActiveBoard` first (`onBoard` in `useStudioActions.js` does), or the wiring follows the old board's rules.
-- Studio from before Phase 2 (the live site today) ignores the saved board. It would open an S3 project on the Maker ESP32's jacks, and its next save would drop the board. Keep that in mind before rolling the site back once students have S3 projects.
+- The live site today is Studio from before Phase 2. It ignores the saved board: it would open a project of this board on the Maker ESP32's jacks, and its next save would drop the board. Keep that in mind before rolling the site back once students have projects for this board.
 - The NET LED is not a part. It is kept for the Cloud status in Phase 5.
+
+### The older board is removed
+**Status, 2026-12-23:** done on branch `esp32-s3`.
+- Studio, the library, the simulator, the test page, the board drawing and the firmware build are for this board only. The Arduino code of Beginner went first, because only the older board could use it.
+- **Projects saved for the older board** are moved when they open: a part stays in a jack of the same name when it fits there, the others go where they fit, and parts with no place are taken out with their blocks. Studio names those parts. The project as it was stays in the browser under `tb_beginner_project_old:<account>`; there is no button to open it. All 97 built-in projects of the older board were opened this way: 49 keep every part, and none came out broken.
+- **48 of the 97 built-in projects are hidden, not deleted.** They come back when their parts are added to `parts` in `board.js`.
+- The locked Advanced mode keeps its Maker ESP32.
+- Once this is on the live site, a class that still has the older board cannot use Studio. The last version for it is commit `1a34a112`.
 
 ### Phase 4: New parts
 In this order, each with library class, blocks, code generation, art and a template:
@@ -153,11 +150,10 @@ Drawings for most of these modules already exist in `module-test/components/`.
 - Measure memory with Cloud and Edge AI together. The PSRAM should remove today's tightest limit.
 
 ### Phase 6: Hardware sign-off, then ship
-- The drawing corrected from the PCB file or a photo.
+- ~~The drawing corrected from the PCB file or a photo.~~ Done, from a 3D picture.
 - Every template on a real S3 board with the real modules.
 - Windows, macOS, ChromeOS and Linux.
 - Cloud for 24 hours.
-- The Maker ESP32 again, to show nothing broke.
 - Then merge to `main` and update `ARCHITECTURE.md`, `KIT_DEVICE_SPECS.md` and the Help page.
 
 ## Hardware points to check on the bench
@@ -190,13 +186,12 @@ The last five need Update PCB from Schematic (F8), routing and DRC before boards
 |---|---|
 | USB Serial/JTAG drops data or loses the port | Proved first, in Phase 1, with a fallback |
 | 3.3 V dips look like software bugs | Bench check 1 before any Cloud testing |
-| Two boards double the testing | One board file each, and the same tests run for both |
 | Module boards still changing | Only checked modules are offered; adding one is a line in the board file |
-| Edge AI and Phase 4 code has never run on a real board | It is tested on the S3 and the Maker ESP32 in the same session |
+| Edge AI and Phase 4 code has never run on a real board | It is tested on the S3 in Phase 5 |
 
 ## What I need from you
 
 1. ~~An S3 board on your computer for the Phase 1 test.~~ Done.
-2. The main board's PCB file or a straight-down photo, to correct the drawing. **Needed before students get the S3.**
-3. Is a button, knob or LED module coming? If yes, it needs a design that works with the 10k pull-downs.
+2. ~~The main board's PCB file or a straight-down photo, to correct the drawing.~~ Done, from a 3D picture.
+3. The schematics of the LED module and the 10K knob module. The knob must not put more than 3.3 V on A1 or A2. Is a button module coming too? It needs a design that works with the 10k pull-downs.
 4. Which module boards were actually made, and from which files.

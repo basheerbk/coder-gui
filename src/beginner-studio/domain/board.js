@@ -1,11 +1,33 @@
 /*
- * The TinkerBit ESP32-S3 board. What each field means: see index.js.
+ * The TinkerBit ESP32-S3, the board Studio is for. Everything about the board itself is here, so the
+ * rest of Studio never names a jack, a GPIO or a chip:
+ *
+ *   id, name       id is saved with each project and is ID in the library's board.py
+ *   ports          the jacks: {id, label, kind, signal, pin, pins, ...}
+ *                    label    the name printed on the board, shown on screen
+ *                    library  its name in the tinkerbit library, when that is not the label
+ *                    takes    sorts of part that fit (neededKind in ports.js)
+ *                    about    what the jack is for
+ *                    side     the board edge the plug enters from
+ *   parts          ids of the parts that work with the board (modules.js)
+ *   builtIn        parts of that list that are on the board itself: part id → port id
+ *   notes          extra words after a part's description
+ *   prefer         the jacks Studio tries when it wires a part itself, best first: by part id,
+ *                  else by sort of part
+ *   goesInto       where each sort of part goes, as a sentence
+ *   chip           name (as esptool says it), id (esp_image_header_t.chip_id) and machine, what
+ *                  MicroPython's sys.implementation._machine ends with
+ *   usbVendorId    the chip's own USB
+ *   baud           Web Serial asks for one; the chip's own USB ignores it
+ *   firmware       the .bin Update board installs
+ *   drawing        size, colors, scale, jacks, spots (the board's own parts, by port id), traces, leds and
+ *                  scene for the build view. The artwork is assets/hub/board.svg
  *
  * Source of truth: Schematic_tinkerbit_2026-12-23.pdf, written up in docs/ESP32_S3_PLAN.md. The
- * library's copy of the pins is firmware/micropython/firmware/boards/TINKERBIT_S3/tinkerbit/board.py;
- * boards.test.js checks that they agree.
+ * library's copy of the pins is firmware/micropython/lib/tinkerbit/board.py; board.test.jsx checks
+ * that they agree.
  *
- * Different from the Maker ESP32:
+ * What to know about it:
  *   - A1 and A2 are on ADC1, so WiFi does not switch them off. Their 1k + 100nF filter is too slow
  *     for anything but analog sensors.
  *   - D1–D3 have two signal wires with 10k pull-downs, so the distance sensor fits any of them. A
@@ -13,21 +35,21 @@
  *   - I2C1 and I2C2 are two separate buses.
  *   - No jack uses a strapping pin, and none shares a wire with another.
  *   - There is no jack for the stepper, the RFID reader or the HC-05.
- *   - There are no LED and button modules for it. The LED is the board's USR light and the button is
- *     its BOOT button.
+ *   - The LED is the board's USR light and the button is its BOOT button. The LED and knob modules have
+ *     not been checked with this board yet.
  */
 
-import {HUB_SCALE} from '../../../../module-test/components/hub-layout.js';
+import {HUB_SCALE} from '../../../module-test/components/jack-layout.js';
 import {
+    COLORS,
     LEDS,
     S3,
     S3_JACKS,
     SPOTS,
     TRACES
-} from '../../../../module-test/components/s3-layout.js';
+} from '../../../module-test/components/s3-layout.js';
 
-// Where a jack is on the drawing: the board edge its plug enters from.
-const onBoard = id => ({hub: id, side: S3_JACKS.find(jack => jack.id === id).side});
+const sideOf = id => S3_JACKS.find(jack => jack.id === id).side;
 
 const dJack = (id, pin3, pin4) => ({
     id,
@@ -39,7 +61,7 @@ const dJack = (id, pin3, pin4) => ({
     ultra: {trig: pin3, echo: pin4},
     takes: ['digital', 'ultra'],
     about: `${id}: for the servo, buzzer, distance sensor and more`,
-    ...onBoard(id)
+    side: sideOf(id)
 });
 
 const analogJack = (id, pin) => ({
@@ -52,7 +74,7 @@ const analogJack = (id, pin) => ({
     adc: 1,
     takes: ['analog'],
     about: `${id}: for the soil or gas sensor`,
-    ...onBoard(id)
+    side: sideOf(id)
 });
 
 const i2cJack = (id, sda, scl) => ({
@@ -64,7 +86,7 @@ const i2cJack = (id, sda, scl) => ({
     pins: [sda, scl],
     takes: ['i2c'],
     about: `${id}: for the OLED screen or motion sensor`,
-    ...onBoard(id)
+    side: sideOf(id)
 });
 
 // The board's own light and button.
@@ -77,8 +99,6 @@ const ownPart = (id, label, pin, about) => ({
     pins: [pin],
     takes: ['onboard'],
     about,
-    refuses: about,
-    hub: null,
     side: 'bottom'
 });
 
@@ -100,7 +120,7 @@ const ports = [
         pins: ['4', '5', '6'],
         takes: ['mic'],
         about: 'MIC: for the digital microphone',
-        ...onBoard('MIC')
+        side: sideOf('MIC')
     },
     {
         id: 'AMP',
@@ -111,7 +131,7 @@ const ports = [
         pins: ['15', '16', '7'],
         takes: ['amp'],
         about: 'AMP: for the speaker',
-        ...onBoard('AMP')
+        side: sideOf('AMP')
     },
     {
         id: 'MD',
@@ -127,7 +147,7 @@ const ports = [
         },
         takes: ['motor'],
         about: 'MD: for the motor driver',
-        ...onBoard('MD')
+        side: sideOf('MD')
     },
     // The NET light (GPIO 48) is not here: it is kept for showing Cloud's state.
     ownPart('USR', 'USR', '47', 'USR: the light on the board'),
@@ -141,19 +161,14 @@ const ports = [
         pins: [],
         takes: ['onboard'],
         about: 'Bluetooth built into the board',
-        hub: null,
         side: 'bottom'
     }
 ];
 
-const tinkerbitS3 = {
+const board = {
     id: 'tinkerbit-s3',
     name: 'TinkerBit ESP32-S3',
-    looks: '10 jacks, including MIC and AMP',
     ports,
-    aliases: {},
-    conflicts: {},
-    cloudOff: {jacks: [], words: ''},
     // Only modules checked against this board (docs/ESP32_S3_PLAN.md, "The parts").
     parts: [
         'btn', 'led', 'relay', 'buzzer', 'servo', 'l293d', 'oled', 'mq2', 'soil', 'dht', 'ultra', 'ir', 'ldr', 'flame',
@@ -177,24 +192,24 @@ const tinkerbitS3 = {
     },
     chip: {name: 'ESP32-S3', id: 9, machine: /\bESP32S3$/},
     usbVendorId: 0x303A,
+    baud: 115200,
     // MicroPython v1.24.1 for boards/TINKERBIT_S3 (firmware/micropython/firmware), built by GitHub
-    // Actions from 4668f540. The same extras as the Maker ESP32's.
+    // Actions from 4668f540.
     firmware: {
         url: '/static/firmware/tinkerbit-esp32s3-v1.24.1.bin',
         name: 'TinkerBit firmware (MicroPython 1.24.1)',
-        sha256: '8587c00323476149d7943f185f9b9805cbe60dd44c444137bc29fcd3c474bd16',
-        address: 0x0
+        sha256: '8587c00323476149d7943f185f9b9805cbe60dd44c444137bc29fcd3c474bd16'
     },
-    arduinoDevice: null,
     drawing: {
         size: S3,
+        colors: COLORS,
         scale: HUB_SCALE,
         jacks: S3_JACKS,
         spots: SPOTS,
         traces: TRACES,
         leds: LEDS,
-        scene: {x: -262, y: -60, w: 750, h: 460}
+        scene: {x: -262, y: -60, w: 727, h: 482}
     }
 };
 
-export default tinkerbitS3;
+export default board;

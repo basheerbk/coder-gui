@@ -1,73 +1,67 @@
-# TinkerBit Maker ESP32 RJ11 hub: the only file that knows GPIO numbers.
-# Source of truth: ARCHITECTURE.md section 3 (jack map and rules).
-# Every board has its own board.py with the same names in it; the ESP32-S3 one is
-# firmware/boards/TINKERBIT_S3/tinkerbit/board.py. The rest of the library is shared.
+# TinkerBit ESP32-S3 board: the only file that knows its GPIO numbers.
+# Source of truth: Schematic_tinkerbit_2026-12-23.pdf, see docs/ESP32_S3_PLAN.md.
 
-ID = "maker-esp32"
-BOARD = "TinkerBit Maker ESP32"
-REV = "rj11-1"
-MCU = "ESP32-WROOM-32"
+ID = "tinkerbit-s3"
+BOARD = "TinkerBit ESP32-S3"
+REV = "s3-1"
+MCU = "ESP32-S3-WROOM-1-N16R8"
 
-# I2C runs at 100 kHz: the MAX30102 heartbeat sensor fails at 400 kHz.
+# The board pulls SDA and SCL up to about 4.7 V and the modules pull them back down, so the
+# edges are slow: stay at 100 kHz.
 I2C_FREQ = 100000
 
 # kind: what the jack can carry.
-#   io      one signal wire: on/off parts, PWM, DHT (D13 and A1-A4)
-#   ultra   HC-SR04 only (trig + echo)
-#   i2c     shared I2C bus
-#   spi     RFID RC522
-#   motor   L293D or 4-ch relay (active-low)
-#   stepper 4-wire stepper
-#   uart    HC-05, shares UART0 with USB serial and the REPL
-#   onboard BLE / WiFi, no wire
-# analog: the jack can read analog sensors.
-# adc2: the jack reads through ADC2, which stops working while WiFi is on.
-# strap: a strapping pin, its level at reset changes how the chip boots.
-# boot: GPIO 0, holding it LOW at reset enters download mode.
+#   io      two signal wires, sig on RJ11 pin 3 and sig2 on pin 4. trig and echo are the same
+#           wires under the names the distance sensor uses. 10k pull-downs on the board.
+#   analog  analog sensors only: the 1k + 100nF filter is too slow for anything else
+#   i2c     two separate buses
+#   mic     I2S microphone
+#   amp     I2S speaker
+#   motor   DRV8833. The module's pins are interleaved: 3 A1, 4 B1, 5 A2, 6 B2
+#   led, button, onboard   parts on the board itself, no wire
+# A1 and A2 are on ADC1, so they keep working while WiFi is on. No jack uses a strapping pin.
 JACKS = {
-    "D13": {"kind": "io", "pins": {"sig": 33}, "shares": ("3D",)},
-    "3D": {"kind": "spi", "pins": {"ss": 32, "rst": 33, "miso": 34, "sck": 16, "mosi": 23}, "shares": ("D13",)},
-    "D5": {"kind": "ultra", "pins": {"trig": 26, "echo": 25}},
-    "ST": {"kind": "stepper", "pins": {"in1": 12, "in2": 13, "in3": 14, "in4": 27}, "strap": True},
-    "MD": {"kind": "motor", "pins": {"a1": 17, "a2": 5, "b1": 18, "b2": 19}, "active_low": True},
-    "I2C": {"kind": "i2c", "pins": {"sda": 21, "scl": 22}, "bus": "I2C", "port": 0},
-    "I2C1": {"kind": "i2c", "pins": {"sda": 21, "scl": 22}, "bus": "I2C", "port": 0},
-    "A1": {"kind": "io", "pins": {"sig": 4}, "analog": True, "adc2": True},
-    "A2": {"kind": "io", "pins": {"sig": 15}, "analog": True, "adc2": True, "strap": True},
-    "A3": {"kind": "io", "pins": {"sig": 2}, "analog": True, "adc2": True, "strap": True},
-    "A4": {"kind": "io", "pins": {"sig": 0}, "analog": True, "adc2": True, "strap": True, "boot": True},
-    "UART": {"kind": "uart", "pins": {"rx": 3, "tx": 1}, "uart": 0},
+    "I2C1": {"kind": "i2c", "pins": {"sda": 8, "scl": 9}, "bus": "I2C1", "port": 0},
+    "I2C2": {"kind": "i2c", "pins": {"sda": 41, "scl": 42}, "bus": "I2C2", "port": 1},
+    "D1": {"kind": "io", "pins": {"sig": 17, "sig2": 18, "trig": 17, "echo": 18}},
+    "D2": {"kind": "io", "pins": {"sig": 14, "sig2": 21, "trig": 14, "echo": 21}},
+    "D3": {"kind": "io", "pins": {"sig": 39, "sig2": 40, "trig": 39, "echo": 40}},
+    "A1": {"kind": "analog", "pins": {"sig": 1}, "analog": True},
+    "A2": {"kind": "analog", "pins": {"sig": 2}, "analog": True},
+    "MIC": {"kind": "mic", "pins": {"sck": 4, "ws": 5, "sd": 6}},
+    "AMP": {"kind": "amp", "pins": {"bclk": 15, "lrc": 16, "din": 7}},
+    "MD": {"kind": "motor", "pins": {"a1": 10, "b1": 11, "a2": 12, "b2": 13}},
+    "USR": {"kind": "led", "pins": {"sig": 47}},
+    "NET": {"kind": "led", "pins": {"sig": 48}},
+    "BTN": {"kind": "button", "pins": {"sig": 0}},
     "ESP": {"kind": "onboard", "pins": {}},
 }
 
-# Pins driven HIGH at begin() and stop_all(): the 4-ch relay is active-low, and HIGH on
-# both L293D inputs brakes the motors.
-SAFE_HIGH = ("MD",)
-# Pins driven LOW at the same moments (none on this board).
-SAFE_LOW = ()
+# Jacks whose pins are driven HIGH at begin() and stop_all() (none on this board), and LOW.
+SAFE_HIGH = ()
+# LOW on every DRV8833 input lets the motors coast to a stop.
+SAFE_LOW = ("MD",)
 
-# Where each sort of part goes: the jack used when a program names none, the words for
-# error messages, and the jack kinds that fit. A sort that is missing here does not work
-# with this board.
+# Where each sort of part goes: the jack used when a program names none, the words for error
+# messages, and the jack kinds that fit. A sort that is missing here does not work with this board:
+# the 4-channel relay (active-low), stepper, RFID and HC-05. A push button module is left out too:
+# the 10k pull-down on the D jacks would make it read as pressed all the time.
+_D = "D1, D2 or D3"
 USES = {
-    "io": ("D13", "D13 or A1-A4", ("io",)),
-    "led": ("D13", "D13 or A1-A4", ("io",)),
-    "button": ("D13", "D13 or A1-A4", ("io",)),
-    "analog": ("A1", "A1-A4", ("io",)),
-    # GPIO 33 (D13) is unreliable for the DHT11, so A1 comes first.
-    "dht": ("A1", "D13 or A1-A4", ("io",)),
-    "ultra": ("D5", "D5", ("ultra",)),
-    "i2c": ("I2C", "I2C or I2C1", ("i2c",)),
+    "io": ("D1", _D, ("io",)),
+    "led": ("USR", "USR (the light on the board), " + _D, ("led", "io")),
+    "button": ("BTN", "BTN (the BOOT button on the board)", ("button",)),
+    "analog": ("A1", "A1 or A2", ("analog",)),
+    "dht": ("D1", _D, ("io",)),
+    "ultra": ("D1", _D, ("io",)),
+    "i2c": ("I2C1", "I2C1 or I2C2", ("i2c",)),
     "motor": ("MD", "MD", ("motor",)),
-    "relay4": ("MD", "MD", ("motor",)),
-    "stepper": ("ST", "ST", ("stepper",)),
-    "spi": ("3D", "3D", ("spi",)),
-    "uart": ("UART", "UART", ("uart",)),
     "ble": ("ESP", "ESP (built in)", ("onboard",)),
 }
 
-# Parts whose signal is not on the jack's "sig" pin: {class name: pin role}.
-PART_PINS = {}
+# Parts whose signal is not on the jack's "sig" pin: {class name: pin role}. The light and flame
+# modules put their on/off signal on RJ11 pin 4.
+PART_PINS = {"Light": "sig2", "Flame": "sig2"}
 
 JACK_NAMES = tuple(JACKS)
 

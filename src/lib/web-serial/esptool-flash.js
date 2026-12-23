@@ -419,7 +419,7 @@ const flashOnce = async (port, prepared, baudRate, firmware, onProgress, onLog, 
  * Write firmware to the ESP32 on a port. Closes the port.
  * @param {SerialPort} port Web Serial port
  * @param {object} firmware {images: [{address, data: base64, name}]}, or {forChip} when the chip
- *   decides: an async function that takes its name ("ESP32", "ESP32-S3") and returns {images}. What
+ *   decides: a function, async or not, that takes its name ("ESP32", "ESP32-S3") and returns {images}. What
  *   it throws ends the flash with nothing written
  * @param {Function} onProgress (text, percent)
  * @param {Function} onLog (text)

@@ -1,8 +1,8 @@
 /*
  * Writes a vector top view of every component to module-test/top-svg/:
  *   node module-test/tools/export-top-svgs.mjs
- * <id>.svg on its own, <id>-plugged.svg in its default board jack, esp32-board-light.svg,
- * and index.html to browse them.
+ * <id>.svg on its own, <id>-plugged.svg in its default board jack, s3-board-light.svg, and
+ * index.html to browse them.
  */
 import fs from 'fs';
 import {register} from 'module';

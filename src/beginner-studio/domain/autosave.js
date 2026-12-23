@@ -4,14 +4,20 @@
  * stores WiFi passwords or device keys (state.cloud only holds ids and names).
  */
 import {cleanAi} from './ai/aiState';
-import {DEFAULT_BOARD, canOpenBoard} from './boards';
+import board from './board';
+import {moveFromOlderBoard} from './olderBoard';
 
 const PREFIX = 'tb_beginner_project';
 // `ai` and `board` were added without a version bump: older Studio tabs ignore them instead of
-// refusing the save. A project without `board` is from before Studio knew more than the Maker ESP32.
+// refusing the save.
 const VERSION = 1;
+// What the projects of the Maker ESP32 say, when they name a board at all.
+const OLDER_BOARD = 'maker-esp32';
 
-const keyFor = email => `${PREFIX}:${String(email || 'local').toLowerCase()}`;
+const accountOf = email => String(email || 'local').toLowerCase();
+const keyFor = email => `${PREFIX}:${accountOf(email)}`;
+// The last project of the older board as it was: moving it can leave parts out.
+const olderKeyFor = email => `${PREFIX}_old:${accountOf(email)}`;
 
 const storage = () => {
     try {
@@ -34,11 +40,22 @@ const cleanBlocks = list => (Array.isArray(list) ? list : [])
         elseChildren: cleanBlocks(b.elseChildren)
     }));
 
+const keepOlder = (s, email, saved) => {
+    try {
+        s.setItem(olderKeyFor(email), saved);
+    } catch (err) {
+        // Storage is full: the moved project is all there is.
+    }
+};
+
 /**
  * The saved project for this account, or null when there is none, it is unreadable or it is for a
- * board this Studio cannot open: on another board's jacks its parts would be in the wrong places.
+ * board this Studio does not know. A project of the older board comes back moved to this one, and a
+ * copy of how it was stays in the browser.
  * @param {string} email signed-in account (null for local dev)
- * @returns {object|null} {board, projectName, connections, program, cloud, activeTemplateId, ai}
+ * @returns {object|null} {projectName, connections, program, cloud, activeTemplateId, ai, moved}; moved is
+ *   {removed: names of the parts that had no place} for a project that was moved now, with its parts
+ *   not laid out yet, else null
  */
 const loadProject = email => {
     const s = storage();
@@ -46,20 +63,20 @@ const loadProject = email => {
         return null;
     }
     try {
-        const data = JSON.parse(s.getItem(keyFor(email)) || 'null');
+        const saved = s.getItem(keyFor(email));
+        const data = JSON.parse(saved || 'null');
         if (!isObject(data) || data.v !== VERSION) {
             return null;
         }
-        const board = typeof data.board === 'undefined' ? DEFAULT_BOARD.id : data.board;
-        if (!canOpenBoard(board)) {
+        const older = typeof data.board === 'undefined' || data.board === OLDER_BOARD;
+        if (!older && data.board !== board.id) {
             return null;
         }
         const cloud = isObject(data.cloud) && typeof data.cloud.deviceId === 'string' &&
             (!data.cloud.email || !email || String(data.cloud.email).toLowerCase() === String(email).toLowerCase()) ?
             data.cloud :
             null;
-        return {
-            board,
+        const project = {
             projectName: typeof data.projectName === 'string' && data.projectName.trim() ?
                 data.projectName.slice(0, 80) :
                 'My Project',
@@ -67,8 +84,15 @@ const loadProject = email => {
             program: cleanBlocks(data.program),
             cloud,
             activeTemplateId: typeof data.activeTemplateId === 'string' ? data.activeTemplateId : null,
-            ai: cleanAi(data.ai)
+            ai: cleanAi(data.ai),
+            moved: null
         };
+        if (!older || !project.connections.length) {
+            return project;
+        }
+        keepOlder(s, email, saved);
+        const {connections, program, removed} = moveFromOlderBoard(project);
+        return Object.assign(project, {connections, program, activeTemplateId: null, moved: {removed}});
     } catch (err) {
         return null;
     }
@@ -88,7 +112,7 @@ const saveProject = (email, state) => {
         s.setItem(keyFor(email), JSON.stringify({
             v: VERSION,
             savedAt: Date.now(),
-            board: state.board,
+            board: board.id,
             projectName: state.projectName,
             connections: state.connections,
             program: state.program,
@@ -109,6 +133,7 @@ const forgetProject = email => {
     }
     try {
         s.removeItem(keyFor(email));
+        s.removeItem(olderKeyFor(email));
     } catch (err) {
         // nothing to clean up
     }

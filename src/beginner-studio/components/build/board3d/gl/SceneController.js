@@ -19,24 +19,24 @@ import {
 } from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-import {boardScene, tracePoints} from '../../../../domain/boardLayout';
-import {boardPorts, portUiState} from '../../../../domain/ports';
+import {SCENE, TRACE_POINTS} from '../../../../domain/boardLayout';
+import {PORTS, portUiState} from '../../../../domain/ports';
 import {portTitle} from '../../Port.jsx';
 import {
+    CENTER,
     IDLE_MS,
     MAX_TILT,
     PERSPECTIVE,
     VIEWS,
     ZMAX,
     ZMIN,
-    boardCenter,
     clamp,
     prefersReducedMotion,
     unitScale
 } from '../view';
 
 import {Kit, TextureBank, buildCable, disposeTree, glowTexture} from './hubKit';
-import {TABLE_Z, buildBoard, buildConnection, buildPorts, buildSpareJacks} from './hubModel';
+import {TABLE_Z, buildBoard, buildConnection, buildPorts} from './hubModel';
 
 const DEG = Math.PI / 180;
 const TAU = Math.PI * 2;
@@ -112,13 +112,11 @@ class SceneController {
         });
         this.kit = new Kit(this.textures);
 
-        const scene = boardScene();
-        const center = boardCenter();
         this.shadowCatcher = new Mesh(
-            new PlaneGeometry(scene.w * 2, scene.h * 2),
+            new PlaneGeometry(SCENE.w * 2, SCENE.h * 2),
             new ShadowMaterial({opacity: 0.25, depthWrite: false})
         );
-        this.shadowCatcher.position.set(center.x, -center.y, TABLE_Z);
+        this.shadowCatcher.position.set(CENTER.x, -CENTER.y, TABLE_Z);
         this.shadowCatcher.receiveShadow = true;
         this.root.add(this.shadowCatcher);
 
@@ -201,8 +199,7 @@ class SceneController {
         const hemi = new HemisphereLight('#ffffff', '#c9c2b4', 1.1);
         this.scene.add(hemi);
         const sun = new DirectionalLight('#fffaf0', 2.3);
-        const center = boardCenter();
-        const target = toWorld(center.x, -center.y, 0);
+        const target = toWorld(CENTER.x, -CENTER.y, 0);
         sun.position.copy(target).add(new Vector3(-380, 900, 520));
         sun.target.position.copy(target);
         sun.castShadow = true;
@@ -330,7 +327,7 @@ class SceneController {
         this.links = links;
 
         const states = {};
-        boardPorts().forEach(port => {
+        PORTS.forEach(port => {
             states[port.id] = portUiState(port, usedPorts, selectedDef);
         });
         this.portStates = states;
@@ -357,11 +354,7 @@ class SceneController {
         this.ports = buildPorts(this.kit, K);
         this.ports.forEach(p => {
             this.portsGroup.add(p.jack, p.label);
-            if (p.lock) {
-                this.portsGroup.add(p.lock);
-            }
         });
-        this.portsGroup.add(buildSpareJacks(this.kit));
         this.shadowCatcher.material.opacity = luminance(K.canvas) < 0.35 ? 0.5 : 0.24;
         this.buildTraces({}, true);
     }
@@ -402,7 +395,7 @@ class SceneController {
         disposeTree(this.tracesGroup);
         this.tracesGroup.clear();
         this.pulses = [];
-        Object.keys(links).forEach(portId => (tracePoints()[portId] || []).forEach(pts => {
+        Object.keys(links).forEach(portId => (TRACE_POINTS[portId] || []).forEach(pts => {
             const link = links[portId];
             const tint = new Mesh(Kit.ribbon(pts, 1.6, 0.06), this.kit.basic({color: link.color, opacity: 0.55, doubleSide: true}));
             tint.renderOrder = 1;
@@ -546,8 +539,7 @@ class SceneController {
         cam.setViewOffset(w, h, -v.panX, -v.panY, w, h);
         cam.updateProjectionMatrix();
 
-        const center = boardCenter();
-        const c = toWorld(center.x, -center.y, 0);
+        const c = toWorld(CENTER.x, -CENTER.y, 0);
         const st = Math.sin(tilt);
         cam.position.set(
             c.x + (PERSPECTIVE * st * Math.sin(theta)),
@@ -743,7 +735,7 @@ class SceneController {
         let text = hit.name || '';
         let cursor = 'pointer';
         if (hit.portId) {
-            const port = boardPorts().find(p => p.id === hit.portId);
+            const port = PORTS.find(p => p.id === hit.portId);
             const st = this.portStates[hit.portId] || {};
             text = port ? portTitle(port, st) : '';
             cursor = st.dimmed ? 'not-allowed' : 'pointer';
@@ -796,9 +788,6 @@ class SceneController {
             p.ring.visible = ring > 0.01;
             p.glow.material.opacity = glow;
             p.glow.visible = glow > 0.01;
-            if (p.lock) {
-                p.lock.visible = Boolean(st.cloudLocked);
-            }
             const dim = st.dimmed ? 0.3 : 1;
             if (p.dim !== dim) {
                 p.dim = dim;

@@ -1,124 +1,163 @@
-import {jackRecord} from './hub-layout.js';
+import {jackRecord} from './jack-layout.js';
 
 /*
- * TinkerBit ESP32-S3 layout, in the same units as hub-layout.js and also without three.js.
+ * TinkerBit ESP32-S3 layout, in the drawing units of jack-layout.js and also without three.js.
  *
- * PROVISIONAL. The parts and their wires are the schematic's (Schematic_tinkerbit_2026-12-23.pdf),
- * but where they sit on the board is a guess: each jack is next to the chip pins it uses. Before
- * the S3 is released, correct this file from the PCB or a photo taken straight from above and run
- * node module-test/tools/export-studio-art.mjs. Nothing else holds a position.
+ * Measured in millimetres from the board's 3D picture (2026-12-23), corrected for the camera's tilt.
+ * The pins of the chip module, 1.27 mm apart, give the scale. Good to about 0.3 mm. Nothing else holds a
+ * position: to correct one, change it here and run node module-test/tools/export-studio-art.mjs.
  */
-const S3 = {w: 600, h: 760};
 
-const ROWS = [90, 225, 360, 495, 630];
-const west = (id, row, desc) => ({id, open: 'W', x: -32, y: ROWS[row] - 62, w: 182, d: 124, desc});
-const east = (id, row, desc) => ({id, open: 'E', x: S3.w - 150, y: ROWS[row] - 62, w: 182, d: 124, desc});
+/** Drawing units per millimetre. */
+const MM = 8.5;
+const mm = n => Math.round(n * MM);
+
+const S3 = {w: mm(63.6), h: mm(96), r: mm(3)};
+
+/** The solder mask's blue, a little lighter than the real one so it stands out on the dark theme. */
+const COLORS = {pcb: '#22377f', edge: '#101b42', edgeLight: '#3f59ab', trace: '#3d56a6', traceLight: '#6f88d4'};
+
+/** The middle of each row of jacks, from the chip's end down. */
+const ROWS = [13.7, 30.8, 47.7, 64.8, 81.6];
+/** Every jack is as wide as the modules' sockets. Its mouth sticks out a little so the cable meets it. */
+const JACK = {deep: 114, across: 99, out: 4};
+const jack = (id, row, desc) => ({id, desc, y: mm(ROWS[row]) - (JACK.across / 2), w: JACK.deep, d: JACK.across});
+const west = (...def) => ({...jack(...def), open: 'W', x: -JACK.out});
+const east = (...def) => ({...jack(...def), open: 'E', x: S3.w + JACK.out - JACK.deep});
 
 /** Jack ids are the names printed on the board, and the studio's port ids. */
 const PORT_DEFS = [
-    west('MIC', 0, 'Digital microphone port (I²S)'),
-    west('AMP', 1, 'Speaker port (I²S)'),
-    west('D1', 2, 'Digital port'),
-    west('I2C1', 3, 'I²C bus port'),
-    west('MD', 4, 'Motor driver port'),
-    east('A1', 0, 'Analog port'),
-    east('A2', 1, 'Analog port'),
-    east('I2C2', 2, 'Second I²C bus port'),
-    east('D3', 3, 'Digital port'),
-    east('D2', 4, 'Digital port')
+    west('I2C1', 0, 'I²C bus port'),
+    west('I2C2', 1, 'Second I²C bus port'),
+    west('A1', 2, 'Analog port'),
+    west('A2', 3, 'Analog port'),
+    west('MIC', 4, 'Digital microphone port (I²S)'),
+    east('D1', 0, 'Digital port'),
+    east('D2', 1, 'Digital port'),
+    east('D3', 2, 'Digital port'),
+    east('MD', 3, 'Motor driver port'),
+    east('AMP', 4, 'Speaker port (I²S)')
 ];
 
 /** ESP32-S3-WROOM-1 (black PCB under the shield can) with its antenna at the board's edge. */
-const S3_MODULE = {x: 223, y: 12, w: 154, d: 215, h: 22};
-const SIDE_PINS = Array.from({length: 14}, (_, i) => 75 + (i * 10));
-const BOTTOM_PINS = Array.from({length: 12}, (_, i) => 22 + (i * 10));
+const S3_MODULE = {x: mm(22.7), y: 0, w: 154, d: 215, h: 22, can: {x: 9, y: 54, w: 136, d: 152}};
+const pins = (n, first) => Array.from({length: n}, (_, i) => Math.round((first + (i * 1.27)) * MM * 10) / 10);
+const SIDE_PINS = pins(14, 7.4);
+const BOTTOM_PINS = pins(12, 2.05);
 
-/** Signal traces from each jack to its GPIOs, in the order of the cable's pins. */
+const lines = list => list.map(line => line.map(([x, y]) => [mm(x), mm(y)]));
+const LEFT = 22.7;
+const RIGHT = 40.8;
+const BOTTOM = 25.3;
+
+/**
+ * Copper from each jack to the chip, one line for each signal wire. It runs to the nearest edge of the
+ * chip module without crossing other jacks' copper; on the real board many wires go on underneath, to a pin on
+ * another side.
+ */
 const TRACES = {
-    MIC: [
-        [[140, 80], [207, 80], [207, 117], [223, 117]],
-        [[140, 90], [199, 90], [199, 127], [223, 127]],
-        [[140, 100], [191, 100], [191, 137], [223, 137]]
-    ],
-    AMP: [
-        [[140, 225], [173, 225], [173, 157], [223, 157]],
-        [[140, 235], [181, 235], [181, 167], [223, 167]],
-        [[140, 215], [165, 215], [165, 147], [223, 147]]
-    ],
-    D1: [
-        [[140, 354], [189, 354], [189, 177], [223, 177]],
-        [[140, 366], [197, 366], [197, 187], [223, 187]]
-    ],
-    I2C1: [
-        [[140, 489], [205, 489], [205, 197], [223, 197]],
-        [[140, 501], [265, 501], [265, 227]]
-    ],
-    MD: [
-        [[140, 615], [275, 615], [275, 227]],
-        [[140, 625], [285, 625], [285, 227]],
-        [[140, 635], [295, 635], [295, 227]],
-        [[140, 645], [305, 645], [305, 227]]
-    ],
-    A1: [[[460, 90], [393, 90], [393, 97], [377, 97]]],
-    A2: [[[460, 225], [435, 225], [435, 107], [377, 107]]],
-    I2C2: [
-        [[460, 366], [419, 366], [419, 147], [377, 147]],
-        [[460, 354], [427, 354], [427, 137], [377, 137]]
-    ],
-    D3: [
-        [[460, 501], [403, 501], [403, 167], [377, 167]],
-        [[460, 489], [411, 489], [411, 157], [377, 157]]
-    ],
-    D2: [
-        [[460, 636], [315, 636], [315, 227]],
-        [[460, 624], [325, 624], [325, 227]]
-    ]
+    I2C1: lines([
+        [[12, 9.2], [LEFT, 9.2]],
+        [[12, 10.9], [LEFT, 10.9]]
+    ]),
+    I2C2: lines([
+        [[12, 34.7], [18.9, 34.7], [18.9, 13.5], [LEFT, 13.5]],
+        [[12, 36.3], [19.7, 36.3], [19.7, 15.2], [LEFT, 15.2]]
+    ]),
+    A1: lines([[[12, 49.6], [20.5, 49.6], [20.5, 16.9], [LEFT, 16.9]]]),
+    A2: lines([[[12, 67], [21.3, 67], [21.3, 18.6], [LEFT, 18.6]]]),
+    MIC: lines([
+        [[12, 84.5], [22.9, 84.5], [22.9, BOTTOM]],
+        [[12, 85.5], [23.6, 85.5], [23.6, BOTTOM]],
+        [[12, 86.5], [24.3, 86.5], [24.3, BOTTOM]]
+    ]),
+    D1: lines([
+        [[51.6, 9.2], [RIGHT, 9.2]],
+        [[51.6, 10.9], [RIGHT, 10.9]]
+    ]),
+    D2: lines([
+        [[51.6, 32.9], [45, 32.9], [45, 12.6], [RIGHT, 12.6]],
+        [[51.6, 34.6], [44.55, 34.6], [44.55, 13.9], [RIGHT, 13.9]]
+    ]),
+    D3: lines([
+        [[51.6, 49.4], [44.1, 49.4], [44.1, 15.2], [RIGHT, 15.2]],
+        [[51.6, 51.1], [43.65, 51.1], [43.65, 16.5], [RIGHT, 16.5]]
+    ]),
+    MD: lines([
+        [[51.6, 67.3], [43.2, 67.3], [43.2, 17.8], [RIGHT, 17.8]],
+        [[51.6, 68.3], [42.75, 68.3], [42.75, 19.1], [RIGHT, 19.1]],
+        [[51.6, 69.3], [42.3, 69.3], [42.3, 20.4], [RIGHT, 20.4]],
+        [[51.6, 70.2], [41.85, 70.2], [41.85, 21.7], [RIGHT, 21.7]]
+    ]),
+    AMP: lines([
+        [[51.6, 84.5], [40.5, 84.5], [40.5, BOTTOM]],
+        [[51.6, 85.5], [39.8, 85.5], [39.8, BOTTOM]],
+        [[51.6, 86.5], [39.1, 86.5], [39.1, BOTTOM]]
+    ])
 };
 
-/** Traces that go on underneath: EN, USB D- and D+, BOOT, USR and NET. Each ends in a via. */
-const STUBS = [
-    [[223, 107], [214, 107]],
-    [[223, 207], [212, 207], [212, 250]],
-    [[223, 217], [219, 217], [219, 236]],
-    [[377, 217], [388, 217], [388, 246]],
-    [[335, 227], [335, 262]],
-    [[345, 227], [345, 250]]
-];
-const POWER = [[284, 700], [284, 682], [236, 682]];
+/** USB power to its diode, U7. */
+const POWER = lines([[[29.2, 88.9], [29.2, 87.3], [25.5, 87.3], [25.5, 85.9]]]);
 
+const place = (kind, o, x, list) => list.map(([ref, y]) => [ref, kind, mm(x), mm(y), o]);
+const row = (kind, o, y, list) => list.map(([ref, x]) => [ref, kind, mm(x), mm(y), o]);
+
+/** [ref, kind, x, y, lying h or v]: R and C, D (small diodes at the jacks) and S (the big ones at USB). */
 const PASSIVES = [
-    ['C3', 'C', 232, 276, 'h'], ['C1', 'C', 232, 362, 'h'],
-    ['R1', 'R', 364, 300, 'v'], ['C2', 'C', 386, 300, 'v'],
-    ['R2', 'R', 364, 340, 'v'], ['R4', 'R', 386, 340, 'v'],
-    ['R5', 'R', 346, 545, 'v'], ['R6', 'R', 430, 516, 'h'],
-    ['U7', 'D', 226, 682, 'h'],
-    ['R3', 'R', 372, 742, 'h'], ['R7', 'R', 410, 742, 'h']
+    ...place('R', 'h', 16.7, [['R13', 9.2], ['R14', 10.9], ['R9', 16.6], ['R10', 18.3]]),
+    ...place('D', 'h', 16.7, [['D8', 12.7], ['D7', 14.7]]),
+    ...place('R', 'h', 17, [['R11', 27.3], ['R12', 29.2], ['R16', 34.7], ['R15', 36.3]]),
+    ...place('D', 'h', 17, [['D9', 31], ['D10', 32.9]]),
+    ...place('R', 'h', 16.5, [['R32', 46.6], ['R29', 48.5], ['R30', 64], ['R31', 65.9]]),
+    ...place('C', 'h', 17.1, [['C4', 50.7], ['C5', 68.1]]),
+    ...place('R', 'h', 46.6, [['R17', 25.8], ['R18', 27.5], ['R24', 32.9], ['R23', 34.6]]),
+    ...place('D', 'h', 46.4, [['D11', 29.3], ['D12', 31.1]]),
+    ...place('R', 'h', 46.6, [['R19', 42.5], ['R20', 44.2], ['R25', 49.4], ['R26', 51.1]]),
+    ...place('D', 'h', 46.5, [['D14', 46], ['D13', 47.7]]),
+    ...place('R', 'h', 46.6, [['R21', 58.5], ['R22', 60.3], ['R27', 65.7], ['R28', 67.4]]),
+    ...place('D', 'h', 46.4, [['D15', 62.2], ['D16', 64]]),
+    ...row('R', 'v', 39.2, [['R3', 26.7], ['R7', 30], ['R6', 33.5], ['R5', 37.1]]),
+    ...place('R', 'h', 27.6, [['R4', 67], ['R1', 68.5], ['R2', 70]]),
+    ...place('C', 'h', 35, [['C2', 67.2], ['C3', 69.4], ['C1', 71.5]]),
+    ...row('R', 'h', 78.3, [['R33', 27], ['R34', 30.1], ['R35', 33.7], ['R36', 36.8]]),
+    ...row('S', 'v', 83.5, [['U7', 25.5], ['D6', 29.7], ['D4', 33.5], ['D5', 37.2]])
 ];
 
-/** U1, the 3.3 V regulator (SOT-223): its body's corner. */
-const REGULATOR = {x: 215, y: 305, w: 34, d: 28, h: 11};
-const USB = {x: 272, y: 694};
-/** Corners of the two push buttons. */
-const BOOT = {x: 211, y: 536};
-const RST = {x: 176, y: 712};
+/** U1, the 3.3 V regulator (SOT-223): its body's corner. The tab points at the chip. */
+const REGULATOR = {x: mm(31.8) - 28, y: mm(57.9) - 15, w: 56, d: 30, h: 14};
+const USB = {x: mm(31.8) - 38, y: mm(89.4)};
+/** The middle of the two push buttons. */
+const BOOT = {x: mm(21.2), y: mm(91.7)};
+const RESET = {x: mm(42.8), y: mm(91.7)};
 
 /** `part` LEDs light up while the studio port they belong to is used. */
 const LEDS = [
-    {ref: 'USR', x: 384, y: 545, color: '#288cff', mode: 'part', port: 'USR'},
-    {ref: 'NET', x: 430, y: 545, color: '#28dc6e', mode: 'off'},
-    {ref: '5V', x: 372, y: 718, color: '#ff2828', mode: 'power'},
-    {ref: '3.3V', x: 410, y: 718, color: '#28dc6e', mode: 'power'}
+    {ref: '5V', x: mm(26.7), y: mm(34.3), color: '#ff2828', mode: 'power'},
+    {ref: '3.3V', x: mm(30), y: mm(34.3), color: '#28dc6e', mode: 'power'},
+    {ref: 'NET', x: mm(33.5), y: mm(34.3), color: '#28dc6e', mode: 'off'},
+    {ref: 'USR', x: mm(37.1), y: mm(34.3), color: '#288cff', mode: 'part', port: 'USR'}
 ];
-const HOLES = [[22, 18, 7], [578, 18, 7], [22, 742, 7], [578, 742, 7]];
+/** Screw holes [x, y, radius]: one in the middle, two at the USB end. */
+const HOLES = [[31.8, 48.1], [4.6, 91.8], [59, 91.8]].map(([x, y]) => [mm(x), mm(y), 13]);
+
+/** What else is printed on the board: [text, x, y, size, turned]. */
+const PRINT = [
+    ['Tinkerbit.io', mm(16.5), mm(1.9), 15],
+    ['VERSION V.1.0', mm(46.8), mm(6.1), 9],
+    ['INPUTS', mm(11.2), mm(90.3), 18],
+    ['OUTPUTS', mm(51.6), mm(90.3), 18],
+    ['BOOT', mm(18.4), mm(91.7), 13, -90],
+    ['RESET', mm(45.5), mm(91.7), 13, -90]
+];
 
 /**
  * Parts on the board that a project can use, by studio port id. cardX: where the part's card hangs
  * below the board.
  */
 const SPOTS = {
-    ONBOARD: {...S3_MODULE, cardX: 300},
-    BTN: {x: 202, y: 525, w: 40, d: 40, h: 13, cardX: -30},
-    USR: {x: 364, y: 525, w: 40, d: 40, h: 5, cardX: 630}
+    ONBOARD: {...S3_MODULE, cardX: mm(31.8)},
+    BTN: {x: BOOT.x - 22, y: BOOT.y - 25, w: 44, d: 50, h: 13, cardX: mm(31.8) - 330},
+    USR: {x: LEDS[3].x - 20, y: LEDS[3].y - 20, w: 40, d: 40, h: 5, cardX: mm(31.8) + 330}
 };
 
 const S3_JACKS = PORT_DEFS.map(jackRecord);
@@ -126,19 +165,20 @@ const S3_JACKS = PORT_DEFS.map(jackRecord);
 export {
     BOOT,
     BOTTOM_PINS,
+    COLORS,
     HOLES,
     LEDS,
     PASSIVES,
     PORT_DEFS,
     POWER,
+    PRINT,
     REGULATOR,
-    RST,
+    RESET,
     S3,
     S3_JACKS,
     S3_MODULE,
     SIDE_PINS,
     SPOTS,
-    STUBS,
     TRACES,
     USB
 };

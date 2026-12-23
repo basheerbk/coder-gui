@@ -5,7 +5,7 @@ export default {
     id: 'led',
     name: 'LED',
     category: 'output',
-    defaultPort: 'A2',
+    defaultPort: 'D1',
     spec: {w: 104, h: 48, jackY: 24, label: 'LED', labelAt: [80, 8]},
     build (kit, g, {options}) {
         resistor(kit, g, 50, 13);

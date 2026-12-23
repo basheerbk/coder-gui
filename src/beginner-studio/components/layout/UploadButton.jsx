@@ -2,7 +2,6 @@ import React, {useEffect, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
-import {activeBoard} from '../../domain/boards';
 import {friendlyUpload} from '../../domain/friendlyUpload';
 import {canLeave} from '../../../iot/router';
 
@@ -49,10 +48,9 @@ const Popover = ({K, tone, children, onClose}) => (
 );
 
 const UploadButton = () => {
-    const {K, setShowCloudSetup, view, setView, chooseBoard} = useStudio();
+    const {K, setShowCloudSetup, view, setView} = useStudio();
     const upload = useUpload();
     const {phase, progress, connected, busy, cloudNote, setCloudNote, aiNote, setAiNote} = upload;
-    const {wrongBoard} = upload;
     const noteAction = {
         marginTop: 8,
         border: 'none',
@@ -67,14 +65,6 @@ const UploadButton = () => {
     const friendly = friendlyUpload(upload);
     const [showDone, setShowDone] = useState(false);
     const [errorOpen, setErrorOpen] = useState(false);
-    // The wrong board the student already heard about, until it is unplugged.
-    const [seenBoard, setSeenBoard] = useState(null);
-
-    useEffect(() => {
-        if (!connected) {
-            setSeenBoard(null);
-        }
-    }, [connected]);
 
     useEffect(() => {
         if (phase === 'success') {
@@ -111,21 +101,6 @@ const UploadButton = () => {
             upload.connectBoard();
         }
     };
-
-    const switchButton = wrongBoard ? (
-        <button
-            type="button"
-            onClick={() => {
-                setErrorOpen(false);
-                setSeenBoard(wrongBoard.id);
-                chooseBoard(wrongBoard.id);
-            }}
-            style={noteAction}
-        >
-            {`Switch to ${wrongBoard.name}`}
-        </button>
-    ) : null;
-    const quiet = !cloudNote && !aiNote;
 
     const pct = uploading ? Math.max(4, progress || 0) : 100;
 
@@ -232,20 +207,7 @@ const UploadButton = () => {
                 </Popover>
             ) : null}
 
-            {wrongBoard && wrongBoard.id !== seenBoard && quiet && !failed && !busy ? (
-                <Popover
-                    K={K}
-                    tone="warn"
-                    onClose={() => setSeenBoard(wrongBoard.id)}
-                >
-                    <div>
-                        {`This looks like a ${wrongBoard.name}, but your project is for the ${activeBoard().name}.`}
-                    </div>
-                    {switchButton}
-                </Popover>
-            ) : null}
-
-            {quiet && failed && errorOpen ? (
+            {!cloudNote && !aiNote && failed && errorOpen ? (
                 <Popover
                     K={K}
                     tone="error"
@@ -255,7 +217,6 @@ const UploadButton = () => {
                     {friendly.tip ? (
                         <div style={{marginTop: 6, color: K.sub}}>{friendly.tip}</div>
                     ) : null}
-                    {switchButton}
                 </Popover>
             ) : null}
         </div>

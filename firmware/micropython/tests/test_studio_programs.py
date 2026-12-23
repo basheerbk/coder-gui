@@ -1,9 +1,7 @@
 """The MicroPython Beginner Studio writes (src/beginner-studio/domain/pycodegen.js), run on the
-simulated board with the tinkerbit library: every built-in template must start,
-loop with its sensors both idle and triggered, and stop on Ctrl-C without any error. Cloud
-templates run on the TinkerBit firmware (Stage B) with the files Studio puts there: boot.py and
-/config.json. So does everything Studio writes for the TinkerBit ESP32-S3, which also gets
-projects with every part on every jack Studio lets it go into."""
+simulated board with TinkerBit firmware and the files Studio puts there: every built-in template, and
+projects with every part on every jack Studio lets it go into, must start, loop with the sensors
+both idle and triggered, and stop on Ctrl-C without any error."""
 import json
 import os
 import re
@@ -13,7 +11,7 @@ import time
 
 import pytest
 
-from conftest import PROTO, always_model, gpio, library_files, load_board_map, read
+from conftest import BOARD_MAP, PROTO, always_model, read
 
 # Test values only, like test_cloud.py: never a real network or device key.
 CLOUD_CONFIG = {
@@ -30,20 +28,18 @@ REPO = os.path.dirname(os.path.dirname(PROTO))
 NODE = shutil.which("node")
 
 
-def _programs(board):
+def _programs():
     if not NODE:
         return {}
-    out = subprocess.run([NODE, os.path.join(PROTO, "tools", "studio_python.js"), board],
+    out = subprocess.run([NODE, os.path.join(PROTO, "tools", "studio_python.js")],
                          cwd=REPO, capture_output=True, timeout=120)
     if out.returncode:
         raise RuntimeError(out.stderr.decode("utf-8", "replace"))
     return json.loads(out.stdout.decode("utf-8"))
 
 
-PROGRAMS = _programs("maker-esp32")
-RUNNABLE = sorted(k for k in PROGRAMS if not k.startswith("extra-"))
-S3_PROGRAMS = _programs("tinkerbit-s3")
-S3_RUNNABLE = sorted(k for k in S3_PROGRAMS if not k.startswith("extra-recorder-"))
+PROGRAMS = _programs()
+RUNNABLE = sorted(k for k in PROGRAMS if not k.startswith("extra-recorder-"))
 needs_node = pytest.mark.skipif(not NODE, reason="node is not installed")
 
 ERROR_LINE = re.compile(r"\b\w+(Error|Exception)\b")
@@ -61,20 +57,18 @@ def ai_files(code):
     return {"/lib/tbai.py": read("tbai.py"), "/ai_model.bin": always_model(int(sensors.group(1)) if sensors else 24)}
 
 
-def start_board(make_board, chip="esp32", cloud=False):
-    """A board waiting for files, and the ones Studio puts on it before any program."""
-    # The S3 always has our firmware: MicroPython alone has no jack map for it.
-    ours = cloud or chip == "esp32s3"
-    b, h = make_board(firmware="stage_b" if ours else "stage_a", chip=chip)
+def start_board(make_board):
+    """A board waiting for files, and the one Studio puts on it before any program."""
+    b, h = make_board(firmware="stage_b")
     h.read_until(">>> ")
     h.enter_raw()
-    return b, h, {"/boot.py": read("boot.py")} if ours else library_files(with_main=False)
+    return b, h, {"/boot.py": read("boot.py")}
 
 
-def run_program(make_board, code, chip="esp32"):
+def run_program(make_board, code):
     """Upload a program, run its loop with the sensors triggered and idle, stop it."""
     cloud = "from tinkerbit import cloud" in code
-    b, h, files = start_board(make_board, chip, cloud)
+    b, h, files = start_board(make_board)
     if cloud:
         files["/config.json"] = json.dumps(CLOUD_CONFIG)
     files.update(ai_files(code))
@@ -87,7 +81,7 @@ def run_program(make_board, code, chip="esp32"):
     h.soft_reset_run_main()
     time.sleep(0.5)
     # Triggered: buttons pressed, active-high sensors on, analog sensors high, the board moving.
-    wires = [g for j in load_board_map(chip).JACKS.values() if j["kind"] in ("io", "analog", "button")
+    wires = [g for j in BOARD_MAP.JACKS.values() if j["kind"] in ("io", "analog", "button")
              for role, g in j["pins"].items() if role in ("sig", "sig2")]
     for wire in wires:
         b.inputs[wire] = 0 if "btn" in code else 1
@@ -121,21 +115,15 @@ def run_program(make_board, code, chip="esp32"):
 
 
 @needs_node
-def test_every_template_is_valid_python():
-    assert len(PROGRAMS) > 50
+def test_every_program_is_valid_python():
+    assert len(RUNNABLE) > 50
     for tid, p in PROGRAMS.items():
         compile(p["code"], tid, "exec")
 
 
 @needs_node
-@pytest.mark.parametrize("tid", RUNNABLE)
-def test_template_runs_on_the_board(make_board, tid):
-    run_program(make_board, PROGRAMS[tid]["code"])
-
-
-@needs_node
-def test_s3_programs_use_every_jack_a_part_can_go_into():
-    used = set(re.findall(r'tinkerbit\.(\w+)\("(\w+)"\)', "\n".join(p["code"] for p in S3_PROGRAMS.values())))
+def test_programs_use_every_jack_a_part_can_go_into():
+    used = set(re.findall(r'tinkerbit\.(\w+)\("(\w+)"\)', "\n".join(p["code"] for p in PROGRAMS.values())))
     on_d = ("Relay", "Buzzer", "Servo", "DHT11", "Ultrasonic", "Obstacle", "Light", "Flame")
     assert {(part, jack) for part in on_d for jack in ("D1", "D2", "D3")} <= used
     assert {(part, jack) for part in ("Soil", "Gas") for jack in ("A1", "A2")} <= used
@@ -144,58 +132,28 @@ def test_s3_programs_use_every_jack_a_part_can_go_into():
 
 
 @needs_node
-@pytest.mark.parametrize("tid", S3_RUNNABLE)
-def test_s3_program_runs_on_the_board(make_board, tid):
-    run_program(make_board, S3_PROGRAMS[tid]["code"], chip="esp32s3")
+@pytest.mark.parametrize("tid", RUNNABLE)
+def test_program_runs_on_the_board(make_board, tid):
+    run_program(make_board, PROGRAMS[tid]["code"])
 
 
 @needs_node
-def test_s3_reads_two_distance_sensors(make_board):
-    out = run_program(make_board, S3_PROGRAMS["extra-two-distance"]["code"], "esp32s3")
+def test_reads_two_distance_sensors(make_board):
+    out = run_program(make_board, PROGRAMS["extra-two-distance"]["code"])
     assert "HC-SR04 1 cm=" in out and "HC-SR04 2 cm=" in out
 
 
 @needs_node
-def test_hc05_project_talks_at_9600_and_safe_mode_gets_the_board_back(make_board):
-    p = PROGRAMS["extra-hc05-echo"]
-    b, h = make_board()
-    h.read_until(">>> ")
-    h.enter_raw()
-    files = library_files(with_main=False)
-    files["/main.py"] = p["code"]
-    h.install_files(files)
-    b.time_scale = 0.05
-    h.soft_reset_run_main()
-    # Everything the program prints comes after the switch to 9600, the monitor's rate.
-    b.set_host_baud(9600)
-    out = h.read_until("HC-05: no data\r\n", timeout=5).decode("utf-8", "replace")
-    assert "TinkerBit Beginner ready" in out and "HC-05 ready on UART at 9600 baud" in out
-    h.write(b"hello\n")
-    out = h.read_until("got it\r\n", timeout=5).decode("utf-8", "replace")
-    assert "HC-05 RX=hello" in out
-    assert b.pins[gpio("D13")]["value"] == 1
-    # Ctrl-C is data for the HC-05 now; Upload gets the board back with a reset plus safe mode.
-    h.write(b"\x03")
-    time.sleep(0.3)
-    b.set_host_baud(115200)
-    assert h.recover()
-    h.read_until(">>> ")
-    assert b.uart_baud == 115200
-
-
-@needs_node
-@pytest.mark.parametrize("chip,kind,sig,n", [
-    ("esp32", "motion", "motion:mpu6050+py", 24),
-    ("esp32", "sensors", "sensors:distance+motionSeen+soundLevel+py", 3),
-    ("esp32s3", "motion", "motion:mpu6050+py", 24),
+@pytest.mark.parametrize("kind,sig,n", [
+    ("motion", "motion:mpu6050+py", 24),
+    ("sensors", "sensors:distance+gasLevel+motionSeen+py", 3),
 ])
-def test_studio_edge_ai_recorder_streams_examples(make_board, chip, kind, sig, n):
-    """The recorder Studio puts on the board while a student teaches the AI (Magic Wand and
-    Room Mood parts): it says hello with the signature the Edge AI page expects, then examples."""
-    programs = S3_PROGRAMS if chip == "esp32s3" else PROGRAMS
-    code = programs["extra-recorder-%s" % kind]["code"]
+def test_studio_edge_ai_recorder_streams_examples(make_board, kind, sig, n):
+    """The recorder Studio puts on the board while a student teaches the AI: it says hello with the
+    signature the Edge AI page expects, then examples."""
+    code = PROGRAMS["extra-recorder-%s" % kind]["code"]
     assert "while True" not in code and "cloud" not in code
-    b, h, files = start_board(make_board, chip)
+    b, h, files = start_board(make_board)
     files["/lib/tbai.py"] = read("tbai.py")
     files["/main.py"] = code
     h.install_files(files)

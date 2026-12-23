@@ -42,7 +42,7 @@ export default {
     id: 'relay',
     name: 'Relay 1-Channel',
     category: 'output',
-    defaultPort: 'J0',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

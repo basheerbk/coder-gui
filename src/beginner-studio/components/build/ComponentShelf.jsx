@@ -1,11 +1,11 @@
 import React, {useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
-import {activeBoard} from '../../domain/boards';
+import board from '../../domain/board';
 import {hasBle, hasCloud} from '../../domain/cloud';
 import {MODULES} from '../../domain/modules';
 import {canRepeat} from '../../domain/partCopies';
-import {boardHasPart, fitsWithCloud} from '../../domain/ports';
+import {boardHasPart} from '../../domain/ports';
 import PartIcon from '../shared/PartIcon.jsx';
 
 const FILTERS = [
@@ -15,7 +15,7 @@ const FILTERS = [
     {id: 'cloud', label: 'Cloud', title: 'Talk to your phone over WiFi', categories: ['cloud']}
 ];
 
-const describe = mod => [mod.description, activeBoard().notes[mod.id]].filter(Boolean).join(' ');
+const describe = mod => [mod.description, board.notes[mod.id]].filter(Boolean).join(' ');
 
 const filterById = id => FILTERS.find(f => f.id === id) || FILTERS[0];
 
@@ -26,9 +26,6 @@ const unavailableReason = (mod, cloudOn, bleOn) => {
     }
     if (bleOn && mod.id === 'cloud') {
         return 'Remove Bluetooth to use Cloud';
-    }
-    if (cloudOn && !fitsWithCloud(mod)) {
-        return `Not available with Cloud (needs ${activeBoard().cloudOff.words})`;
     }
     return null;
 };

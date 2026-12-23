@@ -10,7 +10,7 @@ export default {
     id: 'btn',
     name: 'Push Button',
     category: 'input',
-    defaultPort: 'D13',
+    defaultPort: 'D1',
     spec: {w: 96, h: 48, jackY: 24, label: 'BUTTON', labelAt: [66, 44]},
     build (kit, g, {options}) {
         resistor(kit, g, 38, 38);

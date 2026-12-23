@@ -13,7 +13,7 @@ export default {
     id: 'pulse',
     name: 'Heartbeat HW-605',
     category: 'sensor',
-    defaultPort: 'I2C',
+    defaultPort: 'I2C1',
     spec: {
         w: 84,
         h: 48,

@@ -159,7 +159,7 @@ def _use(cls):
 
 
 def _adc2_off(name, jack=None):
-    """The message for a part on a jack that WiFi switches off (Maker ESP32 A jacks)."""
+    """The message for a part on a jack that WiFi switches off ("adc2" in board.py)."""
     came = " from {}".format(jack) if jack else ""
     return "A ports are off while Cloud/WiFi is on. Move the {}{} to {}".format(name, came, board.USES["io"][0])
 
@@ -192,8 +192,8 @@ class _Part:
     def __new__(cls, jack=None):
         default, where, kinds = _use(cls)
         jack = jack or default
-        # Parts on an I2C bus are cached per bus and type (on the Maker ESP32, I2C and I2C1
-        # are the same wires); every other part owns its jack.
+        # Parts on an I2C bus are cached per bus and type (two jacks can be the same wires);
+        # every other part owns its jack.
         key = (_bus_of(jack), cls.__name__) if cls.SHARED_BUS and jack in board.JACKS else jack
         part = _parts.get(key)
         if part is not None:

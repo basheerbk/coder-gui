@@ -101,7 +101,7 @@ export default {
     id: 'ultra',
     name: 'HC-SR04 Ultrasonic',
     category: 'sensor',
-    defaultPort: 'N01',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

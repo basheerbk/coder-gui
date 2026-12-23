@@ -1,4 +1,4 @@
-import {boardOutline} from '../../../domain/ports';
+import {BOARD} from '../../../domain/ports';
 
 /** Camera presets and limits shared by the CSS and WebGL 3D views. */
 const VIEWS = {
@@ -10,10 +10,7 @@ const VIEW_KEYS = ['v3d', 'vtop', 'vside'];
 const ZMIN = 0.5;
 const ZMAX = 4;
 const MAX_TILT = 82;
-const boardCenter = () => {
-    const {x, y, w, h} = boardOutline();
-    return {x: x + (w / 2), y: y + (h / 2)};
-};
+const CENTER = {x: BOARD.x + (BOARD.w / 2), y: BOARD.y + (BOARD.h / 2)};
 /** World units that fill the stage at 100% zoom. */
 const FIT = {w: 640, h: 520};
 const IDLE_MS = 3500;
@@ -31,4 +28,4 @@ const prefersReducedMotion = () => Boolean(
 /** Pixels per world unit for a stage of w × h at a zoom factor. */
 const unitScale = (w, h, zoom) => Math.max(0.25, Math.min(w / FIT.w, h / FIT.h)) * zoom;
 
-export {VIEWS, VIEW_KEYS, ZMIN, ZMAX, MAX_TILT, boardCenter, FIT, IDLE_MS, PERSPECTIVE, clamp, prefersReducedMotion, unitScale};
+export {VIEWS, VIEW_KEYS, ZMIN, ZMAX, MAX_TILT, CENTER, FIT, IDLE_MS, PERSPECTIVE, clamp, prefersReducedMotion, unitScale};

@@ -23,7 +23,7 @@ export default {
     id: 'rgb',
     name: 'RGB Light (NeoPixel)',
     category: 'output',
-    defaultPort: 'N01',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

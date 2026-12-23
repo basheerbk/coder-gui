@@ -3,7 +3,7 @@ import React, {createContext, useCallback, useContext, useMemo, useRef, useState
 import {aiModelBytes, aiPythonUploadProblem, usesAi} from '../domain/ai/aiPython';
 import {cloudUploadProblem, hasCloud} from '../domain/cloud';
 import {maskSecrets, readSecrets} from '../domain/cloudSecrets';
-import {generatePythonRecorder, micropythonBaud, micropythonCloudConfig} from '../domain/pycodegen';
+import {generatePythonRecorder, micropythonCloudConfig} from '../domain/pycodegen';
 import useBoardUpload from '../hooks/useBoardUpload.js';
 import useCloudLive from '../hooks/useCloudLive.js';
 
@@ -13,21 +13,18 @@ const UploadContext = createContext(null);
 
 /** One board connection and upload state, shared by the top-bar button and the code panel. */
 const UploadProvider = ({children}) => {
-    const {board, connections, program, cloud, ai, generatedCode, view} = useStudio();
+    const {connections, program, cloud, ai, generatedCode, view} = useStudio();
     const upload = useBoardUpload();
     const [cloudNote, setCloudNote] = useState('');
     const [aiNote, setAiNote] = useState('');
     const uploadSecrets = useRef(null);
-    const {uploadPython, connected, pluggedIn} = upload;
-    // The board on USB when the project is for another one, else null.
-    const wrongBoard = connected && pluggedIn && pluggedIn.id !== board ? pluggedIn : null;
+    const {uploadPython} = upload;
     const cloudOn = hasCloud(connections);
     const cloudLive = useCloudLive({
         cloud,
         uploadPhase: upload.phase,
         enabled: cloudOn && Boolean(cloud),
         watching: view === 'cloud',
-        baud: micropythonBaud(connections),
         startOutput: upload.startOutput
     });
     const beginLive = cloudLive.begin;
@@ -77,12 +74,11 @@ const UploadProvider = ({children}) => {
         setCloudNote,
         aiNote,
         setAiNote,
-        wrongBoard,
         handleUpload,
         uploadRecorder,
         cloudLive,
         hasCode: Boolean(generatedCode)
-    }), [upload, message, log, cloudNote, aiNote, wrongBoard, handleUpload, uploadRecorder, cloudLive, generatedCode]);
+    }), [upload, message, log, cloudNote, aiNote, handleUpload, uploadRecorder, cloudLive, generatedCode]);
 
     return (
         <UploadContext.Provider value={value}>

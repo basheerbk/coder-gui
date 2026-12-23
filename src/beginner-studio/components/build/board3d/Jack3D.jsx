@@ -7,7 +7,6 @@ import {Box, FaceSvg} from './Box.jsx';
 
 /** Housing height in board units. */
 const JACK_H = 16;
-const SPARE_COLOR = '#6b7280';
 
 /** Top of the housing, mouth at x = 0, D deep and Wd across. Matches the flat Port drawing. */
 const JackTop = ({D, Wd, color}) => (
@@ -223,18 +222,5 @@ const Jack3D = ({port, state, flashing, K}) => {
     );
 };
 
-/** A hub jack with no studio port. */
-const SpareJack3D = ({jack}) => (
-    <JackBox
-        x={jack.footprint.x}
-        y={jack.footprint.y}
-        w={jack.footprint.w}
-        d={jack.footprint.d}
-        open={jack.open}
-        color={SPARE_COLOR}
-        style={{pointerEvents: 'none'}}
-    />
-);
-
-export {JACK_H, JackBox, JackFront, JackTop, SpareJack3D};
+export {JACK_H, JackBox, JackFront, JackTop};
 export default Jack3D;

@@ -38,7 +38,7 @@ export default {
     id: 'stepper',
     name: 'Stepper 28BYJ-48 + ULN2003',
     category: 'output',
-    defaultPort: 'STEPPER1',
+    defaultPort: 'MD',
     spec: {
         w: W,
         h: H,

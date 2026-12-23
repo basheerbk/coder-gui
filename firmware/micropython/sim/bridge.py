@@ -1,12 +1,12 @@
 """Bridge for the browser tests.
 
   ws://127.0.0.1:<ws-port>    one connection per FakePort.open(): binary frames are serial
-                              bytes, text frames are JSON {t: baud|signals}
+                              bytes, text frames are JSON {t: signals}
   http://127.0.0.1:<http-port>  serves firmware/micropython/ (index.html and the library)
                               plus a control API for tests:
       POST /__sim/reset  {"firmware": "stage_a", "boot_ms": 300, "install_library": true,
                           "files": {"/main.py": "..."}}
-      GET  /__sim/state  counters, flash file list, baud rates, jack output values
+      GET  /__sim/state  counters, flash file list, jack output values
       GET  /__sim/file?path=/main.py
 """
 import argparse
@@ -68,8 +68,6 @@ class Bridge:
                 board.host_write(value)
             elif kind == "signals":
                 board.set_signals(dtr=value.get("dtr"), rts=value.get("rts"))
-            elif kind == "baud":
-                board.set_host_baud(value)
 
     def reset(self, opts):
         with self.lock:
@@ -89,8 +87,8 @@ class Bridge:
                 os.makedirs(os.path.dirname(real), exist_ok=True)
                 with open(real, "w", encoding="utf-8", newline="") as f:
                     f.write(text)
-            board = Board(flash, firmware=opts.get("firmware", "stage_a"), on_output=self._out, boot_ms=opts.get("boot_ms", 300),
-                          chip=opts.get("chip", "esp32"))
+            board = Board(flash, firmware=opts.get("firmware", "stage_a"), on_output=self._out,
+                          boot_ms=opts.get("boot_ms", 300))
             board.dtr = board.rts = False
             board.boot_held = opts.get("boot_held", False)
             self.board = board
@@ -116,8 +114,6 @@ class Bridge:
             "soft_reboots": b.soft_reboots,
             "paste_violations": b.paste_violations,
             "rx_overflow": b.rx_overflow,
-            "uart_baud": b.uart_baud,
-            "host_baud": b.host_baud,
             "mode": b.mode,
             "wifi_on": b.wifi_on,
             "jacks": jacks,
@@ -139,8 +135,6 @@ class Bridge:
                 m = json.loads(msg)
                 if m.get("t") == "signals":
                     self.inq.put((board, "signals", m))
-                elif m.get("t") == "baud":
-                    self.inq.put((board, "baud", int(m["baud"])))
         except Exception:
             pass
         finally:

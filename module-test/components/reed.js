@@ -62,7 +62,7 @@ export default {
     id: 'reed',
     name: 'Reed Switch',
     category: 'sensor',
-    defaultPort: 'D13',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

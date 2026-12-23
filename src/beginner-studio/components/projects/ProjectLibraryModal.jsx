@@ -1,7 +1,7 @@
 import React, {useMemo, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
-import {templatesFor} from '../../domain/templates';
+import {TEMPLATES} from '../../domain/templates';
 import Modal from '../shared/Modal.jsx';
 
 import TemplateCard from './TemplateCard.jsx';
@@ -31,10 +31,9 @@ const matches = (tpl, filter) => {
 const ProjectLibraryModal = () => {
     const {showProjectLibrary, setShowProjectLibrary, loadTemplate, activeTemplateId, K} = useStudio();
     const [filter, setFilter] = useState('all');
-    const templates = templatesFor();
 
     const filtered = useMemo(() => {
-        const list = templates.filter(t => matches(t, filter));
+        const list = TEMPLATES.filter(t => matches(t, filter));
         const rank = {Beginner: 0, Medium: 1, Advanced: 2};
         return list.sort((a, b) => {
             const da = rank[a.difficulty] != null ? rank[a.difficulty] : 9;
@@ -44,7 +43,7 @@ const ProjectLibraryModal = () => {
             }
             return a.name.localeCompare(b.name);
         });
-    }, [filter, templates]);
+    }, [filter]);
 
     if (!showProjectLibrary) {
         return null;
@@ -87,7 +86,7 @@ const ProjectLibraryModal = () => {
                 {FILTERS.map(f => {
                     const active = filter === f.id;
                     const color = chipColor(f.id);
-                    const count = templates.filter(t => matches(t, f.id)).length;
+                    const count = TEMPLATES.filter(t => matches(t, f.id)).length;
                     return (
                         <button
                             key={f.id}

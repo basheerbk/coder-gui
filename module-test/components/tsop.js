@@ -35,7 +35,7 @@ export default {
     id: 'tsop',
     name: 'TSOP',
     category: 'sensor',
-    defaultPort: 'N01',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

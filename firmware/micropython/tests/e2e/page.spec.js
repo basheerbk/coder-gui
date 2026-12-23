@@ -56,7 +56,7 @@ test('probe with the library missing, install, then TB_INFO OK', async ({page, r
     await page.click('#installLibBtn');
     await expect(status(page)).toHaveText('Ready', {timeout: 30000});
     await expect(consoleText(page)).toContainText('TB_INFO OK');
-    await expect(page.locator('#boardInfo')).toContainText('TinkerBit Maker ESP32');
+    await expect(page.locator('#boardInfo')).toContainText('TinkerBit ESP32-S3');
     const s = await simState(request);
     for (const f of ['/boot.py', '/main.py', '/lib/tinkerbit/__init__.py', '/lib/tinkerbit/board.py', '/lib/ssd1306.py']) {
         expect(s.files).toContain(f);
@@ -157,7 +157,7 @@ test('Stop falls back to hard reset + safe mode when Ctrl-C is ignored', async (
 });
 
 test('Stop turns motors and tones off after Run and after Upload', async ({page, request}) => {
-    const spin = "import tinkerbit, time\nm = tinkerbit.Motors()\nm.speed('A', 200)\ntinkerbit.Buzzer('A3').tone(440)\nprint('spinning')\nwhile True:\n    time.sleep_ms(50)\n";
+    const spin = "import tinkerbit, time\nm = tinkerbit.Motors()\nm.speed('A', 200)\ntinkerbit.Buzzer('D3').tone(440)\nprint('spinning')\nwhile True:\n    time.sleep_ms(50)\n";
     await resetSim(request, {install_library: true});
     await openPage(page);
     await connectReady(page);
@@ -176,23 +176,20 @@ test('Stop turns motors and tones off after Run and after Upload', async ({page,
     await expect(status(page)).toHaveText('Ready', {timeout: 5000});
     await expect.poll(async () => (await simState(request)).pwm_pins, {timeout: 5000}).toBe(0);
     const boot = await simFile(request, '/tb_boot.json');
-    expect(JSON.parse(boot.text).off).toEqual(['A3']);
+    expect(JSON.parse(boot.text).off).toEqual(['D3']);
 });
 
-test('jack conflict and ADC2 + WiFi show friendly text', async ({page, request}) => {
+test('a part on the wrong jack shows friendly text', async ({page, request}) => {
     await resetSim(request, {install_library: true});
     await openPage(page);
     await connectReady(page);
-    await setProgram(page, "import tinkerbit\ntinkerbit.Led('D13')\ntinkerbit.Rfid('3D')\n");
+    await setProgram(page, "import tinkerbit\ntinkerbit.Led('D2')\ntinkerbit.Buzzer('D2')\n");
     await page.click('#runBtn');
-    await expect(page.locator('#errorLine')).toContainText("3D and D13 can't be used together", {timeout: 5000});
+    await expect(page.locator('#errorLine')).toContainText('D2 already has the LED', {timeout: 5000});
     await expect(status(page)).toHaveText('Ready');
-    await setProgram(page, "import tinkerbit, network\nnetwork.WLAN(network.STA_IF).active(True)\nprint(tinkerbit.Pot('A1').read())\n");
+    await setProgram(page, "import tinkerbit\nprint(tinkerbit.Pot('D1').read())\n");
     await page.click('#runBtn');
-    await expect(page.locator('#errorLine')).toContainText('A ports are off while Cloud/WiFi is on', {timeout: 5000});
-    await setProgram(page, "import tinkerbit\ntinkerbit.Led('D5')\n");
-    await page.click('#runBtn');
-    await expect(page.locator('#errorLine')).toContainText('D5 is only for the distance sensor', {timeout: 5000});
+    await expect(page.locator('#errorLine')).toContainText("The potentiometer can't go on D1. Use A1 or A2", {timeout: 5000});
 });
 
 test('Live commands', async ({page, request}) => {
@@ -207,13 +204,13 @@ test('Live commands', async ({page, request}) => {
     await live.fill('import tinkerbit');
     await live.press('Enter');
     await expect(live).toBeEnabled({timeout: 5000});
-    await live.fill("tinkerbit.Led('D13').on()");
+    await live.fill("tinkerbit.Led('D1').on()");
     await live.press('Enter');
     await expect(live).toBeEnabled({timeout: 5000});
-    await expect.poll(async () => (await simState(request)).jacks.D13).toBe(1);
-    await live.fill("tinkerbit.Led('D13').value()");
+    await expect.poll(async () => (await simState(request)).jacks.D1).toBe(1);
+    await live.fill("tinkerbit.Led('D1').value()");
     await live.press('Enter');
-    await expect(consoleText(page)).toContainText("tinkerbit.Led('D13').value()\n1", {timeout: 5000});
+    await expect(consoleText(page)).toContainText("tinkerbit.Led('D1').value()\n1", {timeout: 5000});
     await live.fill('nope(');
     await live.press('Enter');
     await expect(page.locator('#errorLine')).toContainText('SyntaxError', {timeout: 5000});
@@ -224,28 +221,6 @@ test('stale .tmp files are removed on connect', async ({page, request}) => {
     await openPage(page);
     await connectReady(page);
     await expect(consoleText(page)).toContainText('Removed unfinished files');
-});
-
-test('HC-05 program: Upload only, 9600 monitor, Stop returns to 115200', async ({page, request}) => {
-    await resetSim(request, {install_library: true});
-    await openPage(page);
-    await connectReady(page);
-    const prog = "import tinkerbit, time\nbt = tinkerbit.HC05()\nbt.send('ready')\nwhile True:\n    l = bt.read_line()\n    if l is not None:\n        bt.send('echo:' + l)\n    time.sleep_ms(10)\n";
-    await setProgram(page, prog);
-    await page.click('#runBtn');
-    await expect(page.locator('#errorLine')).toHaveText('HC-05 programs run with Upload only.');
-    await page.click('#uploadBtn');
-    await expect(status(page)).toHaveText('HC-05 at 9600', {timeout: 10000});
-    await expect(consoleText(page)).toContainText('ready', {timeout: 5000});
-    expect((await simState(request)).host_baud).toBe(9600);
-    await page.locator('#liveInput').fill('ping');
-    await page.locator('#liveInput').press('Enter');
-    await expect(consoleText(page)).toContainText('echo:ping', {timeout: 5000});
-    await page.click('#stopBtn');
-    await expect(status(page)).toHaveText('Ready', {timeout: 15000});
-    const s = await simState(request);
-    expect(s.host_baud).toBe(115200);
-    expect(s.uart_baud).toBe(115200);
 });
 
 test('busy port names the apps to close', async ({page, request}) => {
@@ -292,21 +267,18 @@ test('Stage B firmware: frozen library, safe mode into raw REPL', async ({page, 
     await expect(page.locator('#boardInfo')).toContainText('(tinkerbit)');
 });
 
-test('ESP32-S3 waiting in download mode (BOOT was held) says so', async ({page, request}) => {
-    await resetSim(request, {firmware: 'stage_b', chip: 'esp32s3', boot_held: true});
+test('board waiting in download mode (BOOT was held) says so', async ({page, request}) => {
+    await resetSim(request, {firmware: 'stage_b', boot_held: true});
     await openPage(page);
-    await page.evaluate(() => { window.__fakeSerial.s3Usb = true; });
     await page.click('#connectBtn');
     await expect(status(page)).toHaveText('No MicroPython', {timeout: 20000});
-    await expect(page.locator('#errorBox')).toContainText('press RST on the board');
+    await expect(page.locator('#errorBox')).toContainText('press RESET on the board');
     await expect(page.locator('#installFwBtn')).toBeVisible();
 });
 
-// s3Usb: the hard resets only work if the page sets DTR again after RTS.
-test('ESP32-S3 board: check 6 uploads again and again and reports', async ({page, request}) => {
-    await resetSim(request, {firmware: 'stage_b', chip: 'esp32s3'});
+test('check 6 uploads again and again and reports', async ({page, request}) => {
+    await resetSim(request, {firmware: 'stage_b'});
     await openPage(page, {query: '?uploads=12'});
-    await page.evaluate(() => { window.__fakeSerial.s3Usb = true; });
     await connectReady(page);
     await expect(page.locator('#boardInfo')).toContainText('TinkerBit ESP32-S3');
     await page.click('summary');

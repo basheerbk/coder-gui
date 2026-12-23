@@ -1,6 +1,6 @@
 # TinkerBit — project documentation
 
-**Product:** browser studio for the Maker ESP32 RJ11 kit  
+**Product:** browser studio for the TinkerBit ESP32-S3 RJ11 kit  
 **Modes:** Beginner (`/beginner`) and Advanced (`/ide`). **Advanced is locked** while we focus on Beginner (see "Advanced mode lock" in section 4.1).  
 **Audience:** students, teachers, and anyone who needs to see how the app is put together
 
@@ -16,19 +16,21 @@ This is the project document. It is written as five parts:
 
 ## 1. Product overview and features
 
-TinkerBit is a web application for a physical electronics kit. The board is a Maker ESP32 with RJ11 jacks. Students plug sensors and actuators into those jacks, then program the board in a browser. They do not install anything, and they do not type code unless they want to read what the app generated (MicroPython in Beginner, C++ in Advanced).
+TinkerBit is a web application for a physical electronics kit. The board is the **TinkerBit ESP32-S3**, with RJ11 jacks. Students plug sensors and actuators into those jacks, then program the board in a browser. They do not install anything, and they do not type code unless they want to read the MicroPython the app generated.
+
+Beginner Studio is for this one board. The board before it, the Maker ESP32, is left only in the locked Advanced mode (section 3.4).
 
 The same kit is used in two products:
 
 | Mode | URL | Who it is for | How you program |
 |------|-----|---------------|-----------------|
 | **Beginner Studio** | `/beginner` | First lessons, classrooms, kit tours | Pick a module, plug it into a jack, click action blocks. Live MicroPython appears on the side. |
-| **Advanced IDE** (locked) | `/ide` | Students who already know blocks | OpenBlock Blockly. Generic pin blocks, kit device blocks, motors, I2C, and Blynk. Paused for now: `/ide` redirects to Beginner. |
+| **Advanced IDE** (locked) | `/ide` | Students who already know blocks | OpenBlock Blockly for the older Maker ESP32. Generic pin blocks, kit device blocks, motors, I2C, and Blynk. Paused for now: `/ide` redirects to Beginner. |
 
 The two modes reach the board in different ways, both from the browser over USB (Web Serial):
 
-- **Beginner** sends a MicroPython program straight to the board, with no compile step and no server in between, so it keeps working offline once the page has loaded. The board runs the **TinkerBit firmware**: MicroPython with the kit library built in, installed once per board with **Update board** (section 4.8). Teachers can switch Beginner back to Arduino C++ with `?board=arduino`.
-- **Advanced** compiles an Arduino sketch on a server and flashes it (section 4.5). Flashing replaces the TinkerBit firmware, so a board used in Advanced needs Update board before the next Beginner upload.
+- **Beginner** sends a MicroPython program straight to the board, with no compile step and no server in between, so it keeps working offline once the page has loaded. The board runs the **TinkerBit firmware**: MicroPython with the kit library built in, installed once per board with **Update board** (section 4.8).
+- **Advanced** compiles an Arduino sketch on a server and flashes it (section 4.5).
 
 Chrome or Edge on a computer is required. A phone or Firefox cannot open the USB port.
 
@@ -44,13 +46,13 @@ There is no student project database in this repository. Work lives in the brows
 
 **Beginner Studio**
 
-- A drawing of the Maker ESP32 with labeled jacks (ST, D13, 3D, D5, MD, I2C, A1–A4, ESP, UART), or of the TinkerBit ESP32-S3. The board button on the drawing switches a project to the other board; Studio also offers it when the other board is plugged in.  
+- A drawing of the board with its jacks (I2C1, I2C2, D1–D3, A1, A2, MIC, AMP, MD) and the parts on the board itself (USR light, BOOT button, ESP). The drawing follows a 3D picture of the real board, to about 0.3 mm.  
 - A shelf of kit modules. Click a module, then click a jack that accepts it. Illegal jacks stay blocked and show a short hint.  
 - SVG cables from jack to module card. Cards can be dragged; the cable midpoint can bend. Moving a card does not change the GPIO in the sketch.  
 - A project library and a quick-start strip. Opening a project lands on **Build**, not Code, so the student sees the wiring first.  
 - A Code view: wait, repeat, if/else, print text, print a variable, plus one action per wired module (LED on/off/blink/brightness, read soil, print climate, and so on).  
 - A live code panel ("Your program as MicroPython") that updates whenever wiring or blocks change. That text is what Upload sends, as `main.py`.  
-- **Connect board**, **Upload**, and a serial monitor at **115200** (9600 when the project has an HC-05, which shares the USB serial line). **Start** restarts the board so the program's first lines show.  
+- **Connect board**, **Upload**, and a serial monitor. **Start** restarts the board so the program's first lines show. Studio finds the board again by itself after RESET or a pulled cable.  
 - **Update board** in the account menu: shows what the board runs and installs the TinkerBit firmware.  
 - A status bar that prints the jack map so a teacher can check a cable without opening this document.
 
@@ -58,23 +60,25 @@ There is no student project database in this repository. Work lives in the brows
 
 - The OpenBlock / Scratch-style workspace: toolbox, canvas, hardware header, serial console.  
 - Maker ESP32 categories that were already there: digital write/read, analog read, L293D motors, stepper, I2C begin, Blynk.  
-- Maker Kit categories that match Beginner: sensors, outputs, radio (onboard BLE and HC-05). Every kit part has a block, including IR, PIR, reed, LDR, flame, water level, MPU6050, buzzer tones, LED brightness, pump and door lock.  
-- Compiles on the server and flashes over USB. This replaces the TinkerBit firmware on the board.
+- Maker Kit categories for the older kit: sensors, outputs, radio (onboard BLE and HC-05), including IR, PIR, reed, LDR, flame, water level, MPU6050, buzzer tones, LED brightness, pump and door lock.  
+- Compiles on the server and flashes over USB.
 
 **Upload and hardware**
 
-- Beginner (MicroPython): no compile. Upload writes `main.py` (plus the library files or Cloud settings when needed) through the MicroPython raw REPL at 115200, then restarts the program. A 3 KB program takes about 1 s.  
-- Advanced, and Beginner with `?board=arduino`: compile on a server (`arduino-cli`). The browser only receives firmware and writes it over USB.  
-- ESP32 download mode (Arduino flashing and Update board): classic auto-reset, slower laptop timing, USB-JTAG reset, then “hold BOOT”.  
-- Arduino Uno support stays in the code for old Advanced projects; the board list shows only the Maker ESP32.  
-- Beginner MicroPython programs print at 115200 (9600 with an HC-05). Arduino kit sketches print at 9600, Blynk sketches at 115200. The serial console must match.
+- Beginner (MicroPython): no compile. Upload writes `main.py` (plus the library files or Cloud settings when needed) through the MicroPython raw REPL, then restarts the program. It takes 2–3 s.  
+- Update board: writes the TinkerBit firmware with esptool, in about 18 s.  
+- Any other board is refused, before anything is written to it.  
+- Advanced: compile on a server (`arduino-cli`). The browser only receives firmware and writes it over USB.  
+- ESP32 download mode (Update board and Advanced): classic auto-reset, slower laptop timing, USB-JTAG reset, then “hold BOOT”.  
+- Arduino Uno support stays in the code for old Advanced projects; Advanced's board list shows only the Maker ESP32.  
+- Advanced kit sketches print at 9600, Blynk sketches at 115200. The serial console must match.
 
 ### 1.2 What the product does not do
 
 - It does not replace the Arduino IDE for arbitrary sketches you type yourself (Advanced can, but the compile server only allows three board types).  
 - It does not store class rosters or cloud projects in this repo.  
 - It does not run on Safari, Firefox, or a phone for upload.  
-- It does not ship Arduino sensor libraries to the browser. For Arduino sketches, the Servo, OLED, RFID, and pulse libraries must already be on the compile server. MicroPython drivers are part of the TinkerBit firmware.  
+- It does not ship Arduino sensor libraries to the browser. For Advanced sketches, the Servo, OLED, RFID, and pulse libraries must already be on the compile server. MicroPython drivers are part of the TinkerBit firmware.  
 
 ---
 
@@ -96,18 +100,18 @@ Beginner is the kit lesson: wire, click blocks, read the MicroPython, upload. Ad
 
 **Wire**
 
-1. Click a module in the shelf, for example **LED**.  
-2. Legal jacks highlight. For an LED the first choice is **D13** (GPIO 33). A1, A2, A3 also work. D5 does not — that jack is reserved for the ultrasonic sensor.  
+1. Click a module in the shelf, for example **Servo Motor**.  
+2. Legal jacks highlight. For a servo these are **D1**, **D2** and **D3**. A1 does not work: the A jacks are for analog sensors only.  
 3. Click the jack. A card and a cable appear.  
-4. Add the rest of the lesson the same way. Some modules have only one jack:
+4. Add the rest of the lesson the same way:
 
-   - HC-SR04 → **D5** only (Trig GPIO 26, Echo GPIO 25).  
-   - RFID → **3D** only. Do not use D13 at the same time; they share GPIO 33.  
-   - L293D or 4-channel relay → **MD**.  
-   - Stepper → **ST**.  
-   - OLED and HW-605 → **I2C** (they share the bus).  
-   - Onboard BLE → no cable; it attaches to **ESP**.  
-   - HC-05 → **UART** (RX GPIO 3, TX GPIO 1 — the same UART as USB).
+   - Servo, buzzer, relay, DHT11, HC-SR04, IR, light and flame sensors → **D1**, **D2** or **D3**.  
+   - Soil moisture and MQ-2 → **A1** or **A2**.  
+   - Motor driver → **MD**.  
+   - OLED and MPU6050 → **I2C1** or **I2C2**.  
+   - LED and push button → no cable. They are the **USR** light and the **BOOT** button on the board.  
+   - Bluetooth and Cloud → no cable. They are in the chip (**ESP**).  
+   - **MIC** and **AMP** wait for their parts ([ESP32_S3_PLAN.md](docs/ESP32_S3_PLAN.md), Phase 4).
 
 5. If a jack is wrong, the app shows a short reason instead of connecting.
 
@@ -123,121 +127,121 @@ Beginner is the kit lesson: wire, click blocks, read the MicroPython, upload. Ad
 
 11. Use **Chrome or Edge** on a computer. Use a data USB cable.  
 12. Close Arduino IDE Serial Monitor, Thonny, PuTTY, or another TinkerBit tab. Only one program can own the COM port.  
-13. Click **Connect board** and pick the ESP32 in the browser list.  
-14. The first time a board is used here (new kits come with an Arduino demo, and Advanced flashes Arduino too), open the account menu, choose **Update board** and install the TinkerBit firmware. This is once per board. Upload says so when it finds no MicroPython.  
-15. Click **Upload**. The Studio checks the board, stops the last program, installs the library files if they changed, writes your program as `main.py` and starts it. It usually takes a few seconds and uses no server. (With `?board=arduino` the sketch compiles on the server first, which can take minutes the first time.)  
+13. Click **Connect board** and pick the board in the browser list. It calls itself "USB JTAG/serial debug unit".  
+14. The first time a board is used here, open the account menu, choose **Update board** and install the TinkerBit firmware. This is once per board. Upload says so when it finds no MicroPython.  
+15. Click **Upload**. The Studio checks the board, stops the last program, installs the library files if they changed, writes your program as `main.py` and starts it. It usually takes a few seconds and uses no server.  
 16. Start the serial monitor. Start restarts the board, so you see `TinkerBit Beginner ready` and then a line for each action (`LED: ON`, `HC-SR04 cm=42`, `Soil moisture=61 %`).
 
 **If Upload says the board is not ready**
 
-- "This board does not have MicroPython": run **Update board** once.  
+- "This board needs MicroPython first": run **Update board** once.  
+- "This is another board. Studio works only with the TinkerBit ESP32-S3.": plug in the TinkerBit board.  
 - "Older TinkerBit firmware": run **Update board**. "Newer TinkerBit firmware than this page": reload the page.  
 - "Cloud needs the TinkerBit firmware": the board has plain MicroPython; run **Update board**.  
-- A program that never gives control back (including HC-05 programs, which turn off Ctrl-C) is handled by Upload itself: it restarts the board in safe mode, which skips `main.py`.
+- A program that never gives control back is handled by Upload itself: it restarts the board in safe mode, which skips `main.py`.
 
-**If Update board (or an Arduino upload) sticks at about 5%**
+**If Update board does not start**
 
-The firmware is ready. The board has not entered download mode. On many laptops the USB chip does not pulse DTR/RTS correctly.
+- Hold **BOOT** on the board, press **RESET** once, then let go of BOOT. Press Update board again.  
+- Still stuck: try another USB port or cable.
 
-- Hold **BOOT** on the board until progress moves past ~12%, then release.  
-- Prefer a USB 2.0 port or a different cable.  
-- Unplug, wait two seconds, plug in, Connect again, then Upload while holding BOOT.
+**If the serial window is empty**
 
-**If the serial window is empty or looks like noise**
+- After an upload, press Start again. Start restarts the board; if nothing appears within 4 s, press RESET once.  
+- If BOOT was held while the board started, it waits for an install and runs nothing. Press RESET on its own.
 
-- Beginner MicroPython programs use **115200**, or **9600** when the project has an HC-05. The monitor follows the project.  
-- Arduino kit sketches (Advanced, or Beginner with `?board=arduino`) use **9600**; Blynk sketches use **115200**. Set the hardware console to match the sketch you actually flashed.  
-- After an upload, press Start again. Start restarts the board; if nothing appears within 4 s, press RST once (some laptops start the board in its flashing mode when it is plugged in).
+**If a project was made for the older board**
+
+Studio moves it to this board when it opens. A part stays in a jack of the same name when it fits there; the others move to one that takes them. Parts with no place on this board are taken out with their blocks, and Studio names them. The old project stays in the browser as it was saved (section 4.3).
 
 ### 2.3 Advanced — a typical session
 
 > **Locked for now.** `/ide` and the IDE example pages redirect to `/beginner` until Advanced mode is switched back on (section 4.1). The steps below describe it when it is open.
 
-1. Open `/ide`. It starts on the Maker ESP32, the only board in the board list. Other OpenBlock boards stay in the code (hidden by `KIT_DEVICE_ID` in [devices/index.jsx](src/lib/libraries/devices/index.jsx)), so old projects saved for them still open.  
+1. Open `/ide`. It starts on the Maker ESP32 (the older board), the only board in the board list. The TinkerBit ESP32-S3 is not in Advanced. Other OpenBlock boards stay in the code (hidden by `KIT_DEVICE_ID` in [devices/index.jsx](src/lib/libraries/devices/index.jsx)), so old projects saved for them still open.  
 2. Drag blocks from **Maker Kit Sensors**, **Maker Kit Outputs**, or **Maker Kit Radio**, or from Digital / Analog / Motors / Stepper / I2C / Blynk.  
-3. On kit blocks, pick the jack (D13, A1, …). Labels match Beginner. A4 is shown as **A4 (BOOT)**. D5 is not in any jack list: only the HC-SR04 block uses it. Old projects saved with D4 or D5 fall back to D13 and the sketch says so in a comment.  
-4. Connect and Upload. Advanced always compiles an Arduino sketch, which replaces the TinkerBit firmware: run Update board before using that board in Beginner again.  
+3. On kit blocks, pick the jack (D13, A1, …). A4 is shown as **A4 (BOOT)**. D5 is not in any jack list: only the HC-SR04 block uses it. Old projects saved with D4 or D5 fall back to D13 and the sketch says so in a comment.  
+4. Connect and Upload. Advanced always compiles an Arduino sketch.  
 5. Open the hardware console at 9600 for kit sketches.
 
 ### 2.4 Classroom checklist
 
 - Browser: Chrome or Edge, desktop, HTTPS or localhost.  
-- Driver: if Windows does not show a COM port, install CH340 or CP210x for your USB chip. TinkerBit does not ship that driver.  
+- Driver: none on Windows 10 and later. The board has its own USB, with no CH340 or CP210x chip.  
 - One serial owner: close the Arduino IDE monitor (or Thonny) before Connect.  
-- Firmware: run **Update board** once per board before the first Beginner lesson. A board last used in Advanced needs it again.  
+- Firmware: run **Update board** once per board before the first lesson.  
 - Cable: data cable, not charge-only.  
-- Jacks: follow the table in section 3. Wrong jack is the most common hardware fail (DHT on D13, RFID plus LED on D13, ultrasonic on a single digital pin).
+- Jacks: follow the table in section 3. Studio does not let a part go into a wrong jack on the screen, but it cannot see where the real cable is plugged in.  
 
 ---
 
 ## 3. Kit catalog, jacks, and software rules
 
-Beginner only offers modules that exist in the physical kit. Advanced kit blocks use the same GPIO map.
+Beginner only offers modules that work with the board. Everything about the board is in one file, [board.js](src/beginner-studio/domain/board.js); the library on the board has the same pins in [board.py](firmware/micropython/lib/tinkerbit/board.py), and a test checks that they agree.
 
 ### 3.1 Jack map
 
-| Jack | GPIOs | What it is for |
+Pin 1 of every jack is VCC (about 4.7 V) and pin 2 is GND.
+
+| Jack | GPIOs (from pin 3) | What it is for |
 |------|-------|----------------|
-| ST | 12, 13, 14, 27 | 4-wire stepper |
-| D13 | 33 | Button, LED, 1-ch relay, servo (not DHT if you can avoid it) |
-| 3D | 32 SS, 33 RST, 34 MISO; SPI SCK 16, MOSI 23 | RFID RC522. Conflicts with D13. |
-| D5 | Echo 25, Trig 26 | HC-SR04 only. Echo must stay INPUT. |
-| MD | 17, 5, 18, 19 | L293D motor A/B or 4-ch relay (active-low) |
-| I2C | SDA 21, SCL 22 | OLED and/or HW-605 |
-| A1 | 4 | Analog sensors; preferred DHT pin |
-| A2 | 15 | Analog (strapping pin) |
-| A3 | 2 | Analog (strapping pin) |
-| A4 | 0 | Analog / BOOT. Do not hold LOW at reset. |
-| ESP | — | Onboard BLE |
-| UART | RX 3, TX 1 | HC-05 at 9600; shares UART0 with USB serial and the MicroPython REPL |
+| I2C1 | SDA 8, SCL 9 | OLED, MPU6050 |
+| I2C2 | SDA 41, SCL 42 | The same, on a bus of its own |
+| D1 | 17, 18 | On/off parts, servo, DHT11, distance sensor (Trig, Echo). 10k pull-downs |
+| D2 | 14, 21 | Same as D1 |
+| D3 | 39, 40 | Same as D1 |
+| A1 | 1 | Analog sensors only (1k + 100nF filter) |
+| A2 | 2 | Same as A1 |
+| MIC | 4 SCK, 5 WS, 6 SD | I2S microphone (not in Studio yet) |
+| AMP | 15 BCLK, 16 LRC, 7 DIN | I2S speaker (not in Studio yet) |
+| MD | 10, 11, 12, 13 | Motor driver. Motor A is 10 and 12, motor B is 11 and 13 |
+
+On the board itself: USR light (47), NET light (48, kept for the Cloud state), BOOT button (0), RESET button, and Bluetooth and WiFi in the chip (ESP).
 
 ### 3.2 Modules and what the student can do
 
-| Module | Typical jack | Actions in Beginner |
+| Module | Jack | Actions in Beginner |
 |--------|--------------|---------------------|
-| Push button | D13 | Is pressed? (INPUT_PULLUP) |
-| Potentiometer | A1–A4 | Read knob 0–4095 (averaged) |
-| LED | D13 | On/Off, Brightness 0–255 PWM, Blink |
-| Relay (1 ch) | D13 | On/Off |
-| Servo | D13 | Set angle (ESP32Servo) |
-| L293D | MD | Motor A/B speed and direction, stop |
-| 4-ch relay | MD | Channel on/off, all off (active-low) |
-| Stepper | ST | Move steps at an RPM |
-| OLED | I2C | Show text, show number |
-| MQ-2 | A1–A4 | Read / print raw gas (heater needs ~1 min; not ppm) |
-| Microphone | A1–A4 | Read loudness |
-| HW-605 pulse | I2C | Read BPM (MAX30102 @ 100 kHz) |
-| MPU6050 motion | I2C | Tilt in degrees and shake 0–100 (plain `Wire`, address 0x68 or 0x69); the sensor Edge AI learns moves from |
-| Capacitive soil | A1–A4 | Moisture 0–100% |
-| DHT11 | A1 | Temp, humidity, print climate (sample every 2 s) |
-| HC-SR04 | D5 | Distance cm (invalid echo → −1) |
-| RFID RC522 | 3D | Read UID |
+| Push button | BOOT (on the board) | Is pressed? |
+| LED | USR (on the board) | On/Off, Brightness 0–255 PWM, Blink |
+| Relay (1 ch) | D1–D3 | On/Off |
+| Buzzer | D1–D3 | Beep, On/Off |
+| Servo | D1–D3 | Set angle |
+| Motor driver | MD | Motor A/B speed and direction, stop |
+| OLED | I2C1, I2C2 | Show text, show number |
+| MQ-2 | A1, A2 | Read / print raw gas (heater needs ~1 min; not ppm) |
+| Capacitive soil | A1, A2 | Moisture 0–100% |
+| DHT11 | D1–D3 | Temp, humidity, print climate (sample every 2 s) |
+| HC-SR04 | D1–D3 | Distance cm (invalid echo → −1) |
+| IR obstacle, light, flame | D1–D3 | Yes / no |
+| MPU6050 motion | I2C1, I2C2 | Tilt in degrees and shake 0–100; the sensor Edge AI learns moves from |
 | BLE (onboard) | ESP | Advertise name, send text |
-| HC-05 | UART | Send line, read line |
+| TinkerBit Cloud (onboard) | ESP | Readings, dashboard switches and sliders, alerts (section 4.6) |
 
 Control blocks (no jack): Wait, Repeat, If…then, Print text, Print variable.
 
+Twelve parts of the older kit are still in the catalog ([modules.js](src/beginner-studio/domain/modules.js)) but not offered, because they have no jack on this board or no module that was checked with it: potentiometer, analog microphone, heartbeat, PIR, reed switch, water level, pump, solenoid lock, 4-channel relay, stepper, RFID and HC-05. The ready-made projects that need them are hidden too: 49 of 97 are shown. Adding a part to `parts` in `board.js` brings both back.
+
 ### 3.3 Rules the software enforces
 
-These are the reasons a jack stays grey, or a sketch comment appears.
+These are the reasons a jack stays grey.
 
 | Rule | Why it exists | What the app does |
 |------|---------------|-------------------|
-| D13 and 3D cannot be used together | Both use GPIO 33 (D13 signal and RFID RST) | The second jack is blocked. Hint: unplug the other first. |
-| D5 is ultrasonic only | Dual pins; driving Echo as an output heats the module | Digital modules cannot take D5. Code keeps Echo as INPUT. |
-| A4 is BOOT (GPIO 0) | LOW at reset enters download mode | Dropdown says **A4 (BOOT)**. Code comments warn before `pinMode`. |
-| DHT prefers A1 | GPIO 33 is a poor DHT data pin on this ESP32 | Auto-assign tries A1, A2, A3, then D13. Fail text says plug into A1. |
-| RFID SPI is not on D5 | Ultrasonic already owns 25/26 | SCK=16, MOSI=23; SS/RST/MISO on 3D. |
-| UART is USB serial | HC-05 RX/TX are U0RXD/U0TXD | Arduino: send/receive use `Serial` at 9600. MicroPython: the program moves the line to 9600 and turns off Ctrl-C (`kbd_intr(-1)`), so the monitor opens at 9600 and Upload gets back in through safe mode. Do not open a second monitor. |
-| I2C is shared | OLED, HW-605 and MPU6050 are all 3.3 V I2C | They may share the I2C jacks; `Wire.begin` runs once. Pulse init uses 100 kHz, not 400 kHz. A missing MPU6050 is retried every 5 s and reads shake −1. |
-| Soil is capacitive | Dry ≈ high ADC, wet ≈ low | Map raw ~3200→0%, ~1200→100%. Raw ≈ 0 is a cable fail. |
-| MQ-2 / mic / pot noise | Single ADC reads swing | Average 12–16 samples with a short delay. |
-| Analog is ADC2 | WiFi/BLE steal ADC2 | Comments: turn the radio off for stable reads. |
-| 4-ch relay is active-low | Floating LOW turns channels on at power-up | Setup writes HIGH to 17/5/18/19 (off). ON drives LOW. MicroPython: `boot.py` does it on every boot, before `main.py`. |
-| A2, A3, ST are strapping pins | Wrong level at reset can change boot | Jacks are flagged; A4 is the strongest warning. |
-| Copies only on shared jacks | Parts with their own jack, I2C address or radio cannot be doubled | One-wire and analog parts (D13, A1–A4) can be added again: the copy keeps a number for life (`conn.n`), is named "LED 2" and reads into `name2` variables. Others say "already on the board". See [partCopies.js](src/beginner-studio/domain/partCopies.js). |
+| A1 and A2 take analog sensors only | Their filter is too slow for the DHT11, a servo or an echo | Other parts go to D1–D3; the hint says so. |
+| One LED and one button | They are the USR light and the BOOT button. The LED module has not been checked with this board yet, and the pull-down on D1–D3 would make a button read as pressed all the time | They snap into place without a cable. A second one is "already on the board". |
+| Two I2C jacks | I2C1 and I2C2 are separate buses | Each part gets a bus of its own while there is one; after that they share. The buses run at 100 kHz, because the board pulls them up to about 4.7 V and the modules pull them back down. |
+| Motor pins are interleaved | The module's wiring is A1, B1, A2, B2 | `board.py` has the right pairs. All four pins rest LOW, so the motors coast. |
+| Only what was checked | An older I2C module would put 4.7 V on the chip's pins | A part is not offered until it is in `parts` in `board.js`. |
+| Soil is capacitive | Dry ≈ high ADC, wet ≈ low | Map raw ~3200→0%, ~1200→100%. Raw ≈ 0 is a cable fail. The new module still has to be measured. |
+| MQ-2 noise | Single ADC reads swing | Average 16 samples with a short delay. |
+| Copies only on shared jacks | I2C addresses, MD, radios and the board's own parts are there once | Parts for D1–D3, A1 and A2 can be added again: the copy keeps a number for life (`conn.n`), is named "Relay Module 2" and reads into `name2` variables. Others say "already on the board". See [partCopies.js](src/beginner-studio/domain/partCopies.js). |
 
-LED default pin is **D13 = GPIO 33**. Brightness uses `analogWrite` on that same pin.
+No jack uses a strapping pin or shares a wire with another, and A1 and A2 are on ADC1, so WiFi does not switch them off.
+
+### 3.4 The older board (Advanced only)
+
+The Maker ESP32 (classic ESP32, CH340 or CP210x USB chip) has other jacks: ST, D13, 3D, D5, MD, I2C, A1–A4 and UART. Its pins are in [pin-map.js](static/extensions/makerEsp32/pin-map.js), which only the locked Advanced mode uses. Beginner Studio worked with it until 2026-12-23. Now it refuses that board, and moves projects saved for it (section 4.3).
 
 ---
 
@@ -251,9 +255,8 @@ flowchart LR
   auth --> beginner[Beginner Studio]
   auth --> ide[Advanced IDE]
   auth --> iot[IoT Dashboard]
-  beginner -- "MicroPython (default)" --> repl[Web Serial raw REPL]
+  beginner -- "MicroPython" --> repl[Web Serial raw REPL]
   repl --> board[TinkerBit firmware]
-  beginner -. "?board=arduino" .-> compile[Compile server]
   ide --> compile
   compile --> flash[Web Serial flash]
   iot --> cloud[iot-api + Mosquitto]
@@ -315,7 +318,7 @@ flowchart LR
   select --> jack[Compatible jack]
   jack --> conn[connections]
   palette[Palette] --> tree[program tree]
-  conn --> gen["generatePython (default) or generateArduino"]
+  conn --> gen[generatePython]
   tree --> gen
   gen --> code[Live code panel]
   code --> up[Upload]
@@ -323,37 +326,33 @@ flowchart LR
 
 | File | Role |
 |------|------|
-| [modules.js](src/beginner-studio/domain/modules.js) | Catalog, actions, includes |
-| [boards/](src/beginner-studio/domain/boards/index.js) | One file per board with everything that differs between boards: jacks, GPIO, conflicts, the parts that work, hint words, chip, firmware, drawing. The board's id is saved with each project; a project without one is for the Maker ESP32. The drawings come from `module-test/components/` (`node module-test/tools/export-studio-art.mjs`); the ESP32-S3's positions are provisional |
-| [switchBoard.js](src/beginner-studio/domain/switchBoard.js) | Moves a project to another board: which parts stay, get a new jack, or are unplugged with their blocks. Remembers the last board used |
-| [ports.js](src/beginner-studio/domain/ports.js) | What fits where on the project's board, `pickPortForModule`, hints, where each jack is on screen |
+| [modules.js](src/beginner-studio/domain/modules.js) | Catalog: parts and their blocks |
+| [board.js](src/beginner-studio/domain/board.js) | Everything about the board: jacks, GPIO, the parts that work, hint words, chip, firmware, drawing. The drawing comes from `module-test/components/` (`node module-test/tools/export-studio-art.mjs`); its positions were measured from a picture of the board and are all in [s3-layout.js](module-test/components/s3-layout.js) |
+| [autosave.js](src/beginner-studio/domain/autosave.js) | Saves the project in the browser (`tb_beginner_project:<account>`), with the board's id. A project without that id, or with `maker-esp32`, is for the older board: it is moved, and kept as it was under `tb_beginner_project_old:<account>`. Nothing in Studio opens that copy yet. Signing out with "This is a shared computer" ticked removes both |
+| [olderBoard.js](src/beginner-studio/domain/olderBoard.js) | Moves a project of the older board: which parts stay, get another jack, or are taken out with their blocks. [MovedProjectDialog.jsx](src/beginner-studio/components/layout/MovedProjectDialog.jsx) tells the student |
+| [ports.js](src/beginner-studio/domain/ports.js) | What fits where, `pickPortForModule`, hints, where each jack is on screen |
 | [tree.js](src/beginner-studio/domain/tree.js) | Append, nest, delete blocks |
-| [boardLanguage.js](src/beginner-studio/domain/boardLanguage.js) | MicroPython (default) or Arduino; `?board=arduino` / `?board=micropython`, remembered per browser |
-| [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | MicroPython `main.py` for the `tinkerbit` library (section 4.8) |
-| [codegen.js](src/beginner-studio/domain/codegen.js) | Arduino sketch: includes, setup, loop, helpers |
-| [templates.js](src/beginner-studio/domain/templates.js) | Named projects → connections + program, for the parts and jacks the board has |
-| [useGeneratedCode.js](src/beginner-studio/hooks/useGeneratedCode.js) | Memoized program text in the active language |
+| [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | MicroPython `main.py` for the `tinkerbit` library (section 4.8). `StudioContext` keeps the text up to date as `generatedCode` |
+| [templates.js](src/beginner-studio/domain/templates.js) | Named projects → connections + program. Those that need a part the board does not take are left out |
 | [BoardCanvas.jsx](src/beginner-studio/components/build/BoardCanvas.jsx) | SVG board, ports, cables |
-| [useBoardUpload.js](src/beginner-studio/hooks/useBoardUpload.js) | Connect; Upload (MicroPython over the REPL, or compile and flash for Arduino); Update board |
-| [useSerialMonitor.js](src/beginner-studio/hooks/useSerialMonitor.js) | Monitor at 115200 for MicroPython (9600 with an HC-05) or 9600 for Arduino; Start restarts the board |
+| [useBoardUpload.js](src/beginner-studio/hooks/useBoardUpload.js) | Connect (refuses another board); Upload over the REPL; Update board |
+| [useSerialMonitor.js](src/beginner-studio/hooks/useSerialMonitor.js) | Board messages, drawn at most ten times a second (the board's own USB is much faster than a page can draw); Start restarts the board |
 
-**MicroPython (default).** `main.py` imports `tinkerbit`, creates one object per wired part by jack name (`led = tinkerbit.Led("D13")`), prints `TinkerBit Beginner ready`, runs the setup lines, then loops over the program tree in `while True:`. GPIO numbers live only in the library's `board.py`. Details in section 4.8.
-
-**Arduino (`?board=arduino`).** Every generated sketch starts with `Serial.begin(9600)`, a short delay, and `TinkerBit Beginner ready`. Setup then configures only the modules that are actually wired. Loop is the program tree. Helpers (DHT bit-bang, `readAnalogAvg`, `soilRawToPercent`, `getDistanceTrigEcho`, RFID, BLE) are included only when needed.
+`main.py` imports `tinkerbit`, creates one object per wired part by jack name (`servo = tinkerbit.Servo("D1")`), prints `TinkerBit Beginner ready`, runs the setup lines, then loops over the program tree in `while True:`. GPIO numbers live only in the library's `board.py`. Details in section 4.8.
 
 ### 4.4 Advanced IDE internals
 
-The IDE shell is [src/containers/gui.jsx](src/containers/gui.jsx) (OpenBlock VM + Blockly). Maker ESP32 is a static extension:
+The IDE shell is [src/containers/gui.jsx](src/containers/gui.jsx) (OpenBlock VM + Blockly). The older board, the Maker ESP32, is a static extension:
 
 | File | Role |
 |------|------|
-| [pin-map.js](static/extensions/makerEsp32/pin-map.js) | Same GPIO numbers as Beginner |
+| [pin-map.js](static/extensions/makerEsp32/pin-map.js) | Its GPIO numbers |
 | [blocks.js](static/extensions/makerEsp32/blocks.js) | Block shapes |
 | [toolbox.js](static/extensions/makerEsp32/toolbox.js) | Digital, Analog, Motors, Stepper, I2C, Kit Sensors, Kit Outputs, Kit Radio, Blynk |
-| [generator.js](static/extensions/makerEsp32/generator.js) | C++ per block; kit helpers copied from Beginner |
+| [generator.js](static/extensions/makerEsp32/generator.js) | C++ per block, with the kit helpers |
 | [translations.js](static/extensions/makerEsp32/translations.js) | Labels |
 
-Sensor blocks read the same active level as Beginner (IR, reed and flame are LOW when triggered; PIR and LDR are HIGH). Pump, lock and buzzer blocks write LOW in setup so a relay does not click on at boot. The MPU6050 blocks add the same raw-Wire driver Beginner uses. [maker-esp32-extension.test.js](test/unit/maker-esp32-extension.test.js) checks that every toolbox block has a shape, a label and a generator.
+IR, reed and flame are LOW when triggered; PIR and LDR are HIGH. Pump, lock and buzzer blocks write LOW in setup so a relay does not click on at boot. The MPU6050 blocks add a small driver of their own on `Wire`. [maker-esp32-extension.test.js](test/unit/maker-esp32-extension.test.js) checks that every toolbox block has a shape, a label and a generator.
 
 Unlike Beginner, the IDE does not stop two blocks from using pins that share a GPIO (D13 and the RFID reset are both GPIO 33).
 
@@ -361,11 +360,11 @@ Kit blocks force `Serial.begin(9600)`. Blynk blocks force `Serial.begin(115200)`
 
 ### 4.5 Compile and flash
 
-Used by the Advanced IDE (locked) and by Beginner with `?board=arduino`. Beginner's default MicroPython upload, the Edge AI recorder included, skips this path entirely (section 4.8).
+Used by the Advanced IDE (locked). Beginner skips this path (section 4.8). It shares only the serial port code and, for Update board, `esptool-flash.js`.
 
 ```mermaid
 flowchart LR
-  ui["Advanced, or Beginner with ?board=arduino"] --> client[compile-client.js]
+  ui[Advanced IDE] --> client[compile-client.js]
   client --> rewrite["/api/compile"]
   rewrite --> api[compile-api]
   api --> cli[arduino-cli]
@@ -392,13 +391,13 @@ ESP32 boot ([esptool-flash.js](src/lib/web-serial/esptool-flash.js)), in order:
 3. USB-JTAG reset  
 4. Manual BOOT (log: hold the button; 60 s timeout)
 
-Flash baud stays **115200**. Faster rates fail on common CP210x chips. Progress near 5% is bootloader connect, not compile.
+Flash baud stays **115200**. Faster rates fail on common CP210x chips; the ESP32-S3's own USB ignores the number and is much faster. Progress near 5% is bootloader connect, not compile.
 
-[web-serial-port.js](src/lib/web-serial/web-serial-port.js) retries `open()` after a delay (Windows often fails if reopen is instant). It also follows a board that leaves USB and comes back: RST does that on the ESP32-S3, which has its own USB. [errors.js](src/lib/web-serial/errors.js) maps “port busy”, “insecure origin”, and “failed to connect” into short sentences.
+[web-serial-port.js](src/lib/web-serial/web-serial-port.js) retries `open()` after a delay (Windows often fails if reopen is instant). It also follows a board that leaves USB and comes back: RESET does that on the ESP32-S3, which has its own USB. [errors.js](src/lib/web-serial/errors.js) maps “port busy”, “insecure origin”, and “failed to connect” into short sentences.
 
 **Server.** [services/compile-api/server.js](services/compile-api/server.js) listens on localhost. `GET /health` → `{ ok: true }`. `POST /api/compile` accepts only the three FQBNs and a sketch up to 128 KB. It writes a temp sketch, runs `arduino-cli`, deletes the folder. Uno → HEX. ESP32 → flash images plus a cleared OTA-data region so the new app boots. Blynk headers add the Blynk library path if that folder exists on the machine. Sensor libraries (ESP32Servo, SSD1306, MFRC522, MAX3010x) must already be installed there.
 
-> **Transport.** Vercel rewrites `/api/compile` to `https://api.tinkerbit.io/api/compile`, so sketches (Arduino Cloud sketches carry the WiFi password and device key) are encrypted all the way to the EC2 host. MicroPython Cloud projects never send these to any server: they go to the board's `/config.json` over USB. `/devices/*` and `/extensions/*` are public static files and still go to `http://13.127.144.30`.
+> **Transport.** Vercel rewrites `/api/compile` to `https://api.tinkerbit.io/api/compile`, so sketches are encrypted all the way to the EC2 host. Beginner's Cloud projects never send the WiFi password or device key to any server: they go to the board's `/config.json` over USB. `/devices/*` and `/extensions/*` are public static files and still go to `http://13.127.144.30`.
 
 ### 4.6 TinkerBit Cloud (IoT)
 
@@ -406,7 +405,7 @@ Students add the onboard **TinkerBit Cloud** part in Beginner Studio. The board 
 
 ```mermaid
 flowchart LR
-  board["ESP32 (MicroPython or Arduino)"] -- "MQTT TLS 8883 (or WSS 443)" --> mosq[Mosquitto + dynamic security]
+  board[TinkerBit ESP32-S3] -- "MQTT TLS 8883 (or WSS 443)" --> mosq[Mosquitto + dynamic security]
   mosq -- "internal 1883" --> api[iot-api Node service]
   api --> db[(SQLite)]
   browser["/iot and Studio"] -- "/api/iot/* via Vercel" --> nginx[nginx api.tinkerbit.io]
@@ -418,8 +417,7 @@ flowchart LR
 |-------|-------|-------|
 | Broker | [services/iot-api/deploy/mosquitto.conf](services/iot-api/deploy/mosquitto.conf) | One login and ACL `tb/<id>/#` per board; anonymous off; 4 KB packets |
 | Service | [services/iot-api/](services/iot-api/) | HTTP API, live WebSocket, ingest, alert rules, rollups, backups. Runbook in its [readme](services/iot-api/readme.md) |
-| Firmware (Arduino) | [cloudFirmware.js](src/beginner-studio/domain/cloudFirmware.js) | `esp-mqtt` on its own FreeRTOS task; ISRG roots; falls back to WSS on 443 behind strict firewalls; failsafe values when offline |
-| Firmware (MicroPython) | [cloud.py](firmware/micropython/lib/tinkerbit/cloud.py), [tbcloud.c](firmware/micropython/firmware/cmodules/tbcloud/tbcloud.c), `micropythonCloudConfig` in [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | WiFi from Python; MQTT over TLS in the `tbcloud` C module (esp-mqtt on its own task, ISRG roots, WSS fallback remembered on the board). Same topics, telemetry, controls, alerts and checklist lines as the Arduino firmware. Settings come from `/config.json`. Needs the TinkerBit firmware |
+| Firmware | [cloud.py](firmware/micropython/lib/tinkerbit/cloud.py), [tbcloud.c](firmware/micropython/firmware/cmodules/tbcloud/tbcloud.c), `micropythonCloudConfig` in [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | WiFi from Python; MQTT over TLS in the `tbcloud` C module (esp-mqtt on its own task, ISRG roots, WSS fallback on 443 behind strict firewalls, remembered on the board). Failsafe values when offline. Settings come from `/config.json`. Needs the TinkerBit firmware |
 | Studio Cloud page | [CloudView.jsx](src/beginner-studio/components/cloud/CloudView.jsx), [useCloudSetup.js](src/beginner-studio/hooks/useCloudSetup.js), [cloudSecrets.js](src/beginner-studio/domain/cloudSecrets.js) | Opened by the top-bar "Cloud" button (asks to add the Cloud part first). One checklist: the project's Cloud board, WiFi, then upload and go live; each step shows a tick and a Change link once done. When set up, a live card beside it shows the board's readings and the controls the program uses, plus a QR code to the phone. Dashboards, alerts and board settings are only in TinkerBit Cloud (`/iot`), never inside Studio |
 | Project's board | [BoardStep.jsx](src/beginner-studio/components/cloud/BoardStep.jsx) | Each project gets its own board, named after the project, made when the student presses Next. Using a board they already have is behind "Use a board I already have". A project keeps the board it used last |
 | Control names | `nameControl` in [useCloudSetup.js](src/beginner-studio/hooks/useCloudSetup.js), [cloudPanel.js](src/beginner-studio/domain/cloudPanel.js) | "Names on your phone": the student names each dashboard switch and slider the program uses ("Pump" for Dashboard switch 1). Names are saved in the project's Cloud link (`cloud.labels`) and follow the project to another board. Studio sends them, with part names for readings, as the board's `labels` (`PATCH /devices/:id`); `/iot` shows them on tiles, settings and alert messages through `labelFor`. Tiles keep plain titles, so a rename shows at once |
@@ -430,9 +428,9 @@ flowchart LR
 
 Rules the software enforces:
 
-- **A1–A4 are off while Cloud is on.** WiFi takes over the ESP32's ADC2, which those jacks use. The shelf, jacks, 3D board and upload all refuse parts that need them; Cloud templates use D13, D5, MD and I2C only.
+- **Every jack keeps working while Cloud is on.** A1 and A2 are on ADC1, which WiFi leaves alone.
 - **Cloud and BLE cannot be in the same project** (radio and flash budget).
-- **Secrets never sit in the code panel.** The preview shows `********`; real values are put in only inside the Upload handler and masked in compile logs. The device key stays in this browser's localStorage (per account); the WiFi password stays in sessionStorage unless "remember on this computer" is ticked. The server never sees the WiFi password. In MicroPython mode both go into `/config.json`, written over USB at Upload and never shown or logged; uploading a project without Cloud removes an earlier project's `/config.json`.
+- **Secrets never sit in the program.** The WiFi password and the device key go into `/config.json`, written over USB at Upload and never shown or logged; uploading a project without Cloud removes an earlier project's `/config.json`. The device key stays in this browser's localStorage (per account); the WiFi password stays in sessionStorage unless "remember on this computer" is ticked. The server never sees the WiFi password.
 - **Unsaved dashboard edits are never lost silently.** Switching boards, leaving TinkerBit Cloud from the top bar, or starting an upload asks first (`canLeave` in [router.js](src/iot/router.js)).
 - **Telemetry** sends only the variables of input parts that the program actually reads, at most every 5 s. Dashboard controls arrive instantly (retained MQTT state with versions and acks).
 
@@ -442,11 +440,11 @@ Local development: `cd services/iot-api && npm run dev` (see its readme), then `
 
 Students teach the board to tell 2–4 things apart by recording examples, then use "If the AI thinks it is …" blocks. The model runs on the ESP32 itself; no server and no internet are involved. Two kinds: **Motion** (moves made with the MPU6050) and **Sensors** (moments the wired sensors notice together, such as an empty room or someone at the door).
 
-**It runs on MicroPython (the default) and on Arduino (`?board=arduino`).** On MicroPython:
+How it runs:
 
 - [tbai.py](firmware/micropython/tbai.py) on the board does the capture and the answering. Upload writes it to `/lib/tbai.py`, because it is not frozen into the firmware yet.
 - [aiPython.js](src/beginner-studio/domain/ai/aiPython.js) writes the AI lines into `main.py` and the recorder, and makes `/ai_model.bin`.
-- The browser, the board and the Arduino code use the same steps. A shared fixture ([knn_cases.json](firmware/micropython/tests/fixtures/knn_cases.json)) is checked by jest and by pytest on the simulated board, so the browser's "Try it" and the board give the same answers.
+- The browser and the board use the same steps. A shared fixture ([knn_cases.json](firmware/micropython/tests/fixtures/knn_cases.json)) is checked by jest and by pytest on the simulated board, so the browser's "Try it" and the board give the same answers.
 
 | Piece | Where | Notes |
 |-------|-------|-------|
@@ -454,45 +452,43 @@ Students teach the board to tell 2–4 things apart by recording examples, then 
 | Rules and limits | [aiKinds.js](src/beginner-studio/domain/ai/aiKinds.js) | Kinds, which readings Sensors uses (in a fixed sorted order), name checks, `aiProblem()` (the one next step, shown in the top bar and on Upload), Cloud keys `ai_<name>` |
 | Saved state | [aiState.js](src/beginner-studio/domain/ai/aiState.js), [autosave.js](src/beginner-studio/domain/autosave.js), [useAiActions.js](src/beginner-studio/hooks/useAiActions.js) | `ai: {kind, things, samples, sig}` is saved with the project (autosave v1 with an optional field, so older tabs ignore it). One recording is one undo step; undo is paused while recording |
 | Model | [knn.js](src/beginner-studio/domain/ai/knn.js) | 3 nearest neighbours on standardised features; a tie goes to the nearest. "Not sure" past 3× the usual same-thing gap. The check leaves out each example's whole recording, so near-copies do not count |
-| Recorder | [useAiRecorder.js](src/beginner-studio/hooks/useAiRecorder.js), [aiLine.js](src/beginner-studio/domain/ai/aiLine.js) | "Put the recorder on the board" uploads a program that prints `TBAI1,…` lines: a hello every 2 s with the kind, parts signature and feature count; one `F` line per example; a movement level; `E,no_sensor`. MicroPython: `tbai.record()` as `main.py`, no compile, at 115200 (9600 with an HC-05). Arduino: a sketch at 9600. Record collects 10 examples and stops by itself; leaving the page or losing the board keeps what it got |
-| Board code | [tbai.py](firmware/micropython/tbai.py) (MicroPython), [aiFirmware.js](src/beginner-studio/domain/ai/aiFirmware.js) and [motionSensor.js](src/beginner-studio/domain/motionSensor.js) (Arduino) | Motion: 100 readings a second, a move starts when it jolts past a line and is kept for 1 s (200 ms from just before); 24 features (average, spread, lowest, highest of 6 axes). Sensors: 5 readings over about 1 s, averaged; Studio writes the read function for the parts on the board. `tbai.Model.classify()` and `aiClassify()` repeat the browser's steps |
-| Blocks | [condition.js](src/beginner-studio/domain/condition.js), [pycodegen.js](src/beginner-studio/domain/pycodegen.js), [codegen.js](src/beginner-studio/domain/codegen.js) | "If the AI thinks it is" offers the things, Nothing (Motion only) and Not sure. The loop asks once per pass (`aiAnswer = ai.ask()`): Motion waits up to 2 s for a move, Sensors reads for about 1 s. An If about a removed thing becomes `if False:` and blocks Upload |
+| Recorder | [useAiRecorder.js](src/beginner-studio/hooks/useAiRecorder.js), [aiLine.js](src/beginner-studio/domain/ai/aiLine.js) | "Put the recorder on the board" uploads a program that prints `TBAI1,…` lines: a hello every 2 s with the kind, parts signature and feature count; one `F` line per example; a movement level; `E,no_sensor`. It is `tbai.record()` as `main.py`. Record collects 10 examples and stops by itself; leaving the page or losing the board keeps what it got |
+| Board code | [tbai.py](firmware/micropython/tbai.py) | Motion: 100 readings a second, a move starts when it jolts past a line and is kept for 1 s (200 ms from just before); 24 features (average, spread, lowest, highest of 6 axes). Sensors: 5 readings over about 1 s, averaged; Studio writes the read function for the parts on the board. `tbai.Model.classify()` repeats the browser's steps |
+| Blocks | [condition.js](src/beginner-studio/domain/condition.js), [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | "If the AI thinks it is" offers the things, Nothing (Motion only) and Not sure. The loop asks once per pass (`aiAnswer = ai.ask()`): Motion waits up to 2 s for a move, Sensors reads for about 1 s. An If about a removed thing becomes `if False:` and blocks Upload |
 
 Rules the software enforces:
 
-- **The learned examples never sit in the program on MicroPython.** Upload writes them to `/ai_model.bin`: a 16-byte header, then float32 means, scales and standardised examples, then one label byte per example (about 15 KB for 4 things × 40 examples). A project without AI blocks removes an earlier one. The board loads the file into `array("f")`, not lists, to save RAM. (Arduino puts them into the sketch on Upload and Copy; its code panel shows a stand-in.)
-- **Examples recorded with other parts cannot be mixed in.** Each recording carries the parts signature; when the parts change, the page asks to clear the old examples and Upload refuses until they are recorded again. MicroPython signatures end in `+py`, so examples from the Arduino recorder are recorded again rather than mixed in.
+- **The learned examples never sit in the program.** Upload writes them to `/ai_model.bin`: a 16-byte header, then float32 means, scales and standardised examples, then one label byte per example (about 15 KB for 4 things × 40 examples). A project without AI blocks removes an earlier one. The board loads the file into `array("f")`, not lists, to save RAM.
+- **Examples recorded with other parts cannot be mixed in.** Each recording carries the parts signature; when the parts change, the page asks to clear the old examples and Upload refuses until they are recorded again. Signatures end in `+py`, so examples from the Arduino recorder of the past are recorded again too.
 - **Upload checks the AI first** (2 things, 10 examples each, matching parts) and offers "Open Edge AI" instead of uploading a program that cannot answer.
 - **Cloud** gets one 0/1 reading per thing (`ai_wave` …), titled "AI: Wave" on the dashboard.
 
-Templates: Magic Wand (motion, light and buzzer), Room Mood (sensors, light), Phone AI Alert (motion and Cloud). They come with the things named; the examples are recorded by the student.
+Templates: Magic Wand (motion, light and buzzer) and Phone AI Alert (motion and Cloud). They come with the things named; the examples are recorded by the student. Room Mood waits for a sensor the board does not take yet.
 
-### 4.8 MicroPython on the board (Beginner default)
+### 4.8 MicroPython on the board (Beginner)
 
-Beginner Studio writes MicroPython by default. Upload sends the program to the board over USB through the MicroPython raw REPL. There is no compile step and no server in the path, so uploads take seconds and keep working offline once the page has loaded. The board runs the **TinkerBit firmware**: MicroPython 1.24.1 for the classic ESP32, with the `tinkerbit` kit library and two C modules built in.
+Beginner Studio writes MicroPython. Upload sends the program to the board over USB through the MicroPython raw REPL. There is no compile step and no server in the path, so uploads take seconds and keep working offline once the page has loaded. The board runs the **TinkerBit firmware**: MicroPython 1.24.1 for the ESP32-S3, with the `tinkerbit` kit library and two C modules built in.
 
 ```mermaid
 flowchart LR
   tree[Wiring + program tree] --> py[generatePython]
   py --> panel[Code panel]
   py --> up[uploadMicroPython]
-  up -- "raw REPL at 115200, base64 file writes" --> fs["/main.py, /boot.py, /config.json"]
+  up -- "raw REPL, base64 file writes" --> fs["/main.py, /boot.py, /config.json"]
   fs --> run[Soft reset runs main.py]
   menu[Update board] -- "esptool, SHA-256 checked" --> fw[TinkerBit firmware]
 ```
 
-**Which language.** [boardLanguage.js](src/beginner-studio/domain/boardLanguage.js): MicroPython is the default. `?board=arduino` switches this browser to Arduino (remembered in `localStorage` as `tb.boardLanguage`), and `?board=micropython` switches back. In Arduino mode Upload compiles and flashes (section 4.5), which replaces the firmware, so going back to MicroPython needs Update board. A MicroPython project never falls back to Arduino on its own. A board with no Arduino support (the ESP32-S3) always gets MicroPython.
-
 | Piece | Where | Notes |
 |-------|-------|-------|
 | Code generator | [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | One object per wired part by jack name, values, setup lines, then `while True:` with the program tree. Each action prints a line (`LED: ON`). Programs that ask the Edge AI import `tbai` (section 4.7). `micropythonGaps()` lists what is not ported; today nothing is |
-| Kit library | [firmware/micropython/lib/tinkerbit/](firmware/micropython/lib/tinkerbit/) | `VERSION` 0.3.0, `API` 2. `board.py` is the only file with GPIO numbers and jack rules; the ESP32-S3 board has its own in `firmware/micropython/firmware/boards/TINKERBIT_S3/`. One cached object per jack, jack-ownership checks with friendly errors, friendly units, `stop_all()`. RFID (`rc522.py`), heartbeat (`max30102.py`), BLE (`ble.py`) and Cloud (`cloud.py`) included |
-| Firmware build | [firmware/micropython/firmware/](firmware/micropython/firmware/) | `build.sh` builds MicroPython 1.24.1 `ESP32_GENERIC` in Docker (`build.sh s3` builds the TinkerBit ESP32-S3). `manifest.py` freezes the library in; `frozen/_boot.py` holds serial safe mode; C modules `tbsys` and `tbcloud`. The image is 1,781,600 bytes, with 15 % of the app partition free |
-| Bundled firmware | [static/firmware/](static/firmware/) | `tinkerbit-esp32-v1.24.1.bin` and `tinkerbit-esp32s3-v1.24.1.bin`, served with the site |
-| Board check | [boardInfo.js](src/beginner-studio/micropython/boardInfo.js) | A `TB_INFO` line: language, MicroPython version, chip, firmware (`tinkerbit` or `stock`), library API and version. Refuses a chip that is not the one on the project's board, and names the board that is plugged in, so Studio can offer to switch the project. A board that only prints the ESP32 boot text is reported as Arduino |
+| Kit library | [firmware/micropython/lib/tinkerbit/](firmware/micropython/lib/tinkerbit/) | `VERSION` 0.3.0, `API` 2. `board.py` is the only file with GPIO numbers and jack rules. One cached object per jack, jack-ownership checks with friendly errors, friendly units, `stop_all()`. BLE (`ble.py`) and Cloud (`cloud.py`) included. The classes for parts without a jack on this board (RFID, heartbeat, HC-05, stepper, 4-channel relay) stay and say that they do not work with it |
+| Firmware build | [firmware/micropython/firmware/](firmware/micropython/firmware/) | `build.sh` builds MicroPython 1.24.1 for our own board definition, [TINKERBIT_S3](firmware/micropython/firmware/boards/TINKERBIT_S3/), in Docker: 16 MB flash, 8 MB PSRAM, and the chip's USB Serial/JTAG as the console. `manifest.py` freezes the library in; `frozen/_boot.py` holds serial safe mode; C modules `tbsys` and `tbcloud`. The image is 1,741,952 bytes, with 17 % of the app partition free |
+| Bundled firmware | [static/firmware/](static/firmware/) | `tinkerbit-esp32s3-v1.24.1.bin`, served with the site |
+| Board check | [boardInfo.js](src/beginner-studio/micropython/boardInfo.js) | A `TB_INFO` line: language, MicroPython version, chip, firmware (`tinkerbit` or `stock`), library API and version. Any chip but the ESP32-S3 is refused. A board with another USB id is refused already when it is picked. A board that only prints the ESP32 boot text is reported as Arduino |
 | Raw REPL link | [replLink.js](src/beginner-studio/micropython/replLink.js) | Ctrl-C, then the raw REPL; file writes as base64 in commands of about 2 KB, to `<name>.tmp` then renamed; hard reset ([restart-board.js](src/lib/web-serial/restart-board.js)); safe-mode recovery; soft reset into `main.py` |
-| Upload | [upload.js](src/beginner-studio/micropython/upload.js), [libraryFiles.js](src/beginner-studio/micropython/libraryFiles.js) | Steps below. The library is the same for every board except `board.py`. A hash stamp in `/tb_lib.txt` decides when the library files are written again |
-| Update board | [installFirmware.js](src/beginner-studio/micropython/installFirmware.js), [UpdateBoardDialog.jsx](src/beginner-studio/components/layout/UpdateBoardDialog.jsx) | Account menu → Update board. Shows what the board runs. Reads the chip first, then fetches that board's bundled `.bin` (its file, SHA-256 and flash address are in `domain/boards`), checks its SHA-256, chip and partition table, and flashes it with [esptool-flash.js](src/lib/web-serial/esptool-flash.js) (the same four reset strategies as Arduino uploads). The ESP32-S3 is restarted with its watchdog afterwards, because RTS leaves it in install mode when BOOT was held. The only place the firmware is installed |
+| Upload | [upload.js](src/beginner-studio/micropython/upload.js), [libraryFiles.js](src/beginner-studio/micropython/libraryFiles.js) | Steps below. A hash stamp in `/tb_lib.txt` decides when the library files are written again |
+| Update board | [installFirmware.js](src/beginner-studio/micropython/installFirmware.js), [UpdateBoardDialog.jsx](src/beginner-studio/components/layout/UpdateBoardDialog.jsx) | Account menu → Update board. Shows what the board runs. Fetches the bundled `.bin` (its file and SHA-256 are in `board.js`), checks its SHA-256, chip and partition table, reads the chip that is plugged in, and flashes it at `0x0` with [esptool-flash.js](src/lib/web-serial/esptool-flash.js). The board is restarted with its watchdog afterwards, because RTS leaves it in install mode when BOOT was held. The only place the firmware is installed |
 
 **Upload, in order** ([upload.js](src/beginner-studio/micropython/upload.js)):
 
@@ -505,32 +501,35 @@ flowchart LR
 
 **On the board:**
 
-- **Power-up safety.** `boot.py` drives the active-low relay pins HIGH, and drives LOW the pumps, locks and buzzers the last program used (the library lists them in `/tb_boot.json`), before `main.py` starts. Measured at about 0.8 s after reset; the pins float as inputs before that.
-- **Serial safe mode.** For 300 ms after every boot the board listens for `TB_SAFE`. If it arrives, `main.py` is skipped and the board answers `TB_SAFE_OK`. On the TinkerBit firmware this check lives in frozen `_boot.py`, so a student's files cannot break it; on stock MicroPython it is in `boot.py`. The page sends `TB_SAFE` for 2.5 s after a hard reset; a 500 ms burst failed 10 of 10 times on real boot timing. Safe mode does not use the BOOT button, because GPIO 0 is also the A4 jack.
-- **HC-05.** The program moves UART0 to 9600 and turns off Ctrl-C, so the monitor and the Cloud checklist open at 9600 (`micropythonBaud`), and Upload gets in through safe mode. HC-05 modules set to 38400 are not handled.
+- **Power-up safety.** `boot.py` drives the motor pins LOW, and also LOW the buzzers the last program used (the library lists them in `/tb_boot.json`), before `main.py` starts. The pins float as inputs before that.
+- **Serial safe mode.** For 300 ms after every boot the board listens for `TB_SAFE`. If it arrives, `main.py` is skipped and the board answers `TB_SAFE_OK`. On the TinkerBit firmware this check lives in frozen `_boot.py`, so a student's files cannot break it; on stock MicroPython it is in `boot.py`. The page sends `TB_SAFE` for 2.5 s after a hard reset; a 500 ms burst failed 10 of 10 times on real boot timing. Safe mode does not use the BOOT button, because that is the kit's push button.
+- **Its own USB.** The chip is the USB device, so RESET and a pulled cable make the port disappear and come back. [web-serial-port.js](src/lib/web-serial/web-serial-port.js) follows it. Windows passes RTS on only together with the next DTR, so a restart sets DTR again after each RTS ([restart-board.js](src/lib/web-serial/restart-board.js)).
 - **Cloud after a soft reset.** A soft reset does not stop FreeRTOS tasks, so frozen `_boot.py` ends the last program's Cloud connection (`tbcloud.stop()`).
 
 **Differences a teacher notices:**
 
 - The code panel shows Python, and Copy copies it.
 - There is no Stop button: Upload stops the last program first, and the monitor's Start restarts the board.
-- Cloud settings go to the board over USB, not to the compile server.
+- Cloud settings go to the board over USB, not to a server.
 
-**Status.** Measured so far on one CH340 board, driven from a Python host rather than Chrome ([RESULTS.md](firmware/micropython/RESULTS.md)):
+**Status.** Measured on one real board on 2026-12-23, from Chrome 159 on Windows 11 ([RESULTS.md](firmware/micropython/RESULTS.md)):
 
-- Opening the port with DTR/RTS low does not reset the board.
-- Safe mode recovered 10 of 10 times.
-- A 3 KB upload takes 0.5–1.2 s, and 25 KB takes 3.7–3.8 s.
-- About 154 KB of Python heap is free after loading the library (measured with library 0.1.0).
+- 100 uploads in a row, 10 of them ended by a hard reset: 100 of 100, 0.7 s each at the raw REPL. From Studio an upload takes about 2.5 s.
+- Safe mode recovered 10 of 10 times. Opening the port does not reset the board.
+- Update board takes 18 s.
+- 8.3 MB of Python heap is free.
+- RESET, a pulled cable and a board stuck in install mode all work.
 
-Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (check 2), HC-05 upload-only mode (check 4), any CP210x board, and runs through the Chrome page. The migration notes are in [MIGRATION_EDGE_CASES.md](firmware/micropython/MIGRATION_EDGE_CASES.md).
+Still open: the jacks with real modules, Cloud (memory and 24-hour stability), Edge AI, and macOS, ChromeOS and Linux. The migration notes are in [MIGRATION_EDGE_CASES.md](firmware/micropython/MIGRATION_EDGE_CASES.md).
 
 **Tests.**
 
 - Studio unit tests in [test/unit/beginner-studio/](test/unit/beginner-studio/):
+  - `board.test.jsx`: the board file against `board.py`, what goes where, the ready-made projects
+  - `older-project.test.jsx`: projects of the older board
   - `micropython-codegen.test.js`
   - `micropython-repl.test.js`
-  - `micropython-coming-soon.test.jsx`
+  - `board-returns.test.jsx`: RESET, a pulled cable, another board
   - `update-board.test.jsx`
   - `serial-monitor-restart.test.jsx`
   - `ai-python.test.js`
@@ -538,7 +537,7 @@ Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (ch
 - How to run them:
   - Studio: `npm run test:beginner`. It runs the files one at a time; on Windows, parallel jest workers fail to start.
   - Board: `python -m pytest tests -q` in `firmware/micropython/`. It needs `node` for the template programs.
-  - [beginner-micropython.yml](.github/workflows/beginner-micropython.yml) runs both on every push to `main`. A manual run can also build the firmware.
+  - [beginner-micropython.yml](.github/workflows/beginner-micropython.yml) runs both on every push to `main`. It builds the firmware on every push to `esp32-s3`, and on a manual run.
 
 ---
 
@@ -549,36 +548,31 @@ Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (ch
 | What you see | Likely cause | What the app / you should do |
 |--------------|--------------|------------------------------|
 | Failed to open serial port | Arduino IDE monitor, another tab, or a stuck handle | Close other serial apps. Stop the in-app monitor. Unplug/replug. Connect retries the open. |
-| Update board or an Arduino upload stuck at 5% | Chip not in download mode (laptop USB) | Hold BOOT. App tries four reset strategies, then tells you to hold BOOT. |
-| "This board does not have MicroPython" | New kit with the Arduino demo, or the board was last used in Advanced or Arduino mode | Account menu → Update board (once per board). |
+| Update board stuck at 5% | Chip not in download mode | Hold BOOT, press RESET once, let go of BOOT, then Update board again. |
+| "This board needs MicroPython first" | New board, or one with an Arduino program | Account menu → Update board (once per board). |
+| "This is another board" | Not a TinkerBit ESP32-S3, for example the older Maker ESP32 | Plug in the TinkerBit board. Nothing was written to the other one. |
 | "Older TinkerBit firmware" / "newer TinkerBit firmware than this page" | The firmware's library API differs from the page's | Update board, or reload the page. |
 | "Cloud needs the TinkerBit firmware" | Plain MicroPython on the board | Update board. |
-| Monitor silent after plugging in | Some laptops start the board in its flashing mode on plug-in | Start restarts the board; if still silent after 4 s, press RST once. |
-| Serial empty or garbage | Baud mismatch | Beginner MicroPython = 115200 (9600 with an HC-05). Arduino kit sketches = 9600. Blynk = 115200. Press Start again after an upload. |
-| DHT 255 / NaN | Polled too fast or on GPIO 33 | Bit-bang + 2 s wait + retries. Prefer A1. |
+| Nothing runs after RESET or plugging in | BOOT was held, so the board waits for an install | Press RESET on its own. |
+| Advanced: serial empty or garbage | Baud mismatch | Kit sketches = 9600. Blynk = 115200. |
+| DHT11 shows nothing | Polled too fast, or the module's pull-up is missing | 2 s wait and retries. See the module list in [ESP32_S3_PLAN.md](docs/ESP32_S3_PLAN.md). |
 | Soil always 0% | Wrong jack or dead ADC | Percent map; raw printed; fail if raw ≈ 0. |
 | MQ-2 jumps around | Single ADC sample | Average 16 samples. Heater needs about a minute. |
-| Relays click at power-on | Active-low board | Setup drives MD pins HIGH (off). |
-| HW-605 not found | I2C at 400 kHz or bad cable | Init at 100 kHz on SDA 21 / SCL 22. |
-| Ultrasonic heats up | Echo driven as OUTPUT | D5 reserved; Echo pin stays INPUT. |
-| Board never runs after reset with something on A4 | GPIO 0 held LOW | Use another jack; label says BOOT. |
-| RFID and LED fight | Shared GPIO 33 | D13 and 3D are exclusive. |
+| Board resets when WiFi starts | 3.3 V dips: the schematic shows only 100nF at the regulator | Another USB port; then 10–22 µF across 3.3 V and GND ([ESP32_S3_PLAN.md](docs/ESP32_S3_PLAN.md)). |
 | Cloud board never goes online | 5 GHz-only WiFi, login-page WiFi, eduroam, or wrong password | Serial monitor explains the WiFi reason code. Use 2.4 GHz or a phone hotspot. |
 | Cloud board "keeps reconnecting" warning | Brown-out on USB power, or two boards flashed with the same key | Check cable/power; make a new key for one board. |
 | Cloud board paused | It sent data too fast (flooding) | Add a Wait block, upload, press "Turn back on" in Settings. |
-| MPU6050 not found | Cable not fully in I2C, or a module at another address | Setup tries 0x68 and 0x69 and says so in Board messages; it retries every 5 s. Edge AI shows "cannot find the motion sensor". |
+| MPU6050 not found | Cable not fully in I2C1 or I2C2, or a module at another address | The library tries 0x68 and 0x69 and says so in Board messages; it retries every 5 s. Edge AI shows "cannot find the motion sensor". |
 | Edge AI always says Not sure | Moves done differently from the recordings, or parts changed | Record more examples the way it will be used; the check on the Edge AI page shows which things get mixed up. |
 
 ### 5.2 Technical limits
 
-- MicroPython uploads run at 115200 over the raw REPL: a 25 KB file takes about 3.7 s. The firmware's library API (2) must match the page.  
-- TinkerBit firmware: 1.78 MB, with 15 % of the app partition left for growth.  
-- Arduino compile: payload max 128 KB; compile timeout 3 minutes.  
-- Only Uno, ESP32, and ESP32-S3 FQBNs.  
+- The firmware's library API (2) must match the page.  
+- TinkerBit firmware: 1.74 MB, with 17 % of the app partition left for growth.  
+- Advanced's Arduino compile: payload max 128 KB; compile timeout 3 minutes; only Uno, ESP32, and ESP32-S3 FQBNs.  
 - Projects are not saved to the cloud. TinkerBit Cloud stores board data only.  
 - Cloud: 2.4 GHz WPA2-Personal or open WiFi only (no captive portals or Enterprise); readings every 5 s at most; 6 controls per board (`switch1..4`, `slider1..2`).  
 - Upload needs a secure context (HTTPS or localhost) and a Chromium browser.  
-- HC-05 and the USB serial monitor cannot be used as two independent ports; they are the same UART.
 - Edge AI: 2–4 things, 10–40 examples each, names up to 16 letters. The recorder replaces the student's program until the next Upload. Sound is not a kind yet.
 
 ### 5.3 Repository map
@@ -594,7 +588,8 @@ Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (ch
 | Maker kit Blockly | [static/extensions/makerEsp32/](static/extensions/makerEsp32/) |
 | Browser flash | [src/lib/web-serial/](src/lib/web-serial/) |
 | MicroPython upload, board check, Update board | [src/beginner-studio/micropython/](src/beginner-studio/micropython/) |
-| Boards: jacks, pins, parts, firmware | [src/beginner-studio/domain/boards/](src/beginner-studio/domain/boards/) |
+| The board: jacks, pins, parts, firmware | [src/beginner-studio/domain/board.js](src/beginner-studio/domain/board.js) |
+| Its drawing | [module-test/components/](module-test/components/) |
 | MicroPython code generator | [src/beginner-studio/domain/pycodegen.js](src/beginner-studio/domain/pycodegen.js) |
 | TinkerBit library, firmware build, simulator, hardware results | [firmware/micropython/](firmware/micropython/) |
 | CI for Beginner and the board code | [.github/workflows/beginner-micropython.yml](.github/workflows/beginner-micropython.yml) |
@@ -602,7 +597,7 @@ Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (ch
 | Sketch compile | [services/compile-api/server.js](services/compile-api/server.js) |
 | Cloud service, broker, deploy | [services/iot-api/](services/iot-api/) |
 | IoT Dashboard (full page) | [src/iot/](src/iot/) |
-| Cloud firmware | [cloudFirmware.js](src/beginner-studio/domain/cloudFirmware.js) (Arduino), [cloud.py](firmware/micropython/lib/tinkerbit/cloud.py) + [tbcloud](firmware/micropython/firmware/cmodules/tbcloud/) (MicroPython) |
+| Cloud firmware | [cloud.py](firmware/micropython/lib/tinkerbit/cloud.py) + [tbcloud](firmware/micropython/firmware/cmodules/tbcloud/) |
 | Edge AI (model, recorder, firmware) | [src/beginner-studio/domain/ai/](src/beginner-studio/domain/ai/), [src/beginner-studio/components/ai/](src/beginner-studio/components/ai/) |
 
 This file is the product document for TinkerBit: what it offers, how a person uses it, how the kit is wired, how programs reach the board (MicroPython upload, or compile and flash), and what we already do when hardware or USB does not behave.

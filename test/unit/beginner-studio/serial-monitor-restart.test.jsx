@@ -58,7 +58,7 @@ let now;
 let draws;
 
 const Harness = () => {
-    result = useSerialMonitor({connected: true, baudRate: 9600});
+    result = useSerialMonitor({connected: true});
     draws++;
     return null;
 };
@@ -131,7 +131,7 @@ describe('Serial monitor Start restarts the board', () => {
 
     test('the boot log right after the reset is left out; the program lines show', async () => {
         await startMonitor();
-        boardSays('ets Jul 29 2019 12:21:46\r\nrst:0x1 (POWERON_RESET)');
+        boardSays('ESP-ROM:esp32s3-20210327\r\nrst:0x15 (USB_UART_CHIP_RESET)');
         expect(result.lines).toBe('');
         await tick(500);
         boardSays('TinkerBit Beginner ready\r\n');
@@ -162,12 +162,12 @@ describe('Serial monitor Start restarts the board', () => {
         expect(result.lines).toBe('next\n');
     });
 
-    test('a silent board gets the press-RST hint, which goes away when it prints', async () => {
+    test('a silent board gets the press-RESET hint, which goes away when it prints', async () => {
         await startMonitor();
         await tick(3900);
         expect(result.hint).toBe('');
         await tick(200);
-        expect(result.hint).toMatch(/press RST on the board once/);
+        expect(result.hint).toMatch(/press RESET on the board once/);
         boardSays('hello\r\n');
         expect(result.hint).toBe('');
     });
@@ -218,7 +218,7 @@ describe('Serial monitor Start restarts the board', () => {
     });
 });
 
-test('the panel shows the press-RST hint when the board stays silent', async () => {
+test('the panel shows the press-RESET hint when the board stays silent', async () => {
     act(() => {
         ReactDOM.render(<SerialMonitorPanel connected />, root);
     });
@@ -227,7 +227,7 @@ test('the panel shows the press-RST hint when the board stays silent', async () 
     await flush();
     await tick(100);
     expect(root.textContent).toMatch(/Listening/);
-    expect(root.textContent).not.toMatch(/press RST/);
+    expect(root.textContent).not.toMatch(/press RESET/);
     await tick(4200);
-    expect(root.textContent).toMatch(/press RST on the board once/);
+    expect(root.textContent).toMatch(/press RESET on the board once/);
 });

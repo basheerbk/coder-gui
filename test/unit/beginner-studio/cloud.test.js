@@ -4,25 +4,16 @@ import {
     validateWifi
 } from '../../../src/beginner-studio/domain/cloud';
 import {buildSensorOptions, defaultIfParams} from '../../../src/beginner-studio/domain/condition';
-import {moduleById} from '../../../src/beginner-studio/domain/modules';
-import {
-    compatibilityHint,
-    fitsWithCloud,
-    isPortCompatible,
-    pickPortForModule,
-    portById,
-    portUiState,
-    usedPortMap
-} from '../../../src/beginner-studio/domain/ports';
+import {portById} from '../../../src/beginner-studio/domain/ports';
 import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 
 const TOKEN = `tbd_${'A'.repeat(43)}`;
 const CLOUD = {deviceId: 'd_abcdefgh23', intervalSec: 10};
-const conn = (id, moduleId, portId) => ({id, moduleId, portId, pin: (portById(portId) || {}).pin});
+const conn = (id, moduleId, portId) => ({id, moduleId, portId, pin: portById(portId).pin});
 
 const cloudConn = conn('c_cloud', 'cloud', 'ONBOARD');
-const ultraConn = conn('c_ultra', 'ultra', 'D5');
-const ledConn = conn('c_led', 'led', 'D13');
+const ultraConn = conn('c_ultra', 'ultra', 'D1');
+const ledConn = conn('c_led', 'led', 'USR');
 
 const program = [
     {uid: 'b1', type: 'read_distance', cid: 'c_ultra', params: {}},
@@ -48,40 +39,10 @@ describe('validateWifi', () => {
     });
 });
 
-describe('A1–A4 lock while Cloud is wired', () => {
-    const soil = moduleById('soil');
-    const led = moduleById('led');
-    const dht = moduleById('dht');
-
-    test('locked jacks reject every part and explain why', () => {
-        expect(isPortCompatible(portById('A1'), soil, {}, false)).toBe(true);
-        expect(isPortCompatible(portById('A1'), soil, {}, true)).toBe(false);
-        expect(isPortCompatible(portById('A2'), led, {}, true)).toBe(false);
-        expect(compatibilityHint(portById('A3'), led, true)).toMatch(/A1–A4 are off while Cloud is on/);
-    });
-
-    test('auto-wiring skips A1–A4 and analog-only parts have nowhere to go', () => {
-        expect(pickPortForModule(dht, {}, false)).toBe('A1');
-        expect(pickPortForModule(dht, {}, true)).toBe('D13');
-        expect(pickPortForModule(soil, {}, true)).toBeFalsy();
-        expect(fitsWithCloud(soil)).toBe(false);
-        ['pot', 'mq2', 'mic'].forEach(id => expect(fitsWithCloud(moduleById(id))).toBe(false));
-        expect(fitsWithCloud(led)).toBe(true);
-    });
-
-    test('jack UI state marks locked jacks', () => {
-        const used = usedPortMap([cloudConn]);
-        const state = portUiState(portById('A4'), used, null);
-        expect(state.cloudLocked).toBe(true);
-        expect(state.dimmed).toBe(true);
-        expect(portUiState(portById('D13'), used, null).cloudLocked).toBe(false);
-        expect(portUiState(portById('A4'), usedPortMap([]), null).cloudLocked).toBe(false);
-    });
-
-    test('adding Cloud is refused while A1–A4 or BLE are in use', () => {
-        expect(cloudAddProblem([conn('c1', 'soil', 'A1')])).toMatch(/Unplug Capacitive Soil Moisture from A1 first/);
-        expect(cloudAddProblem([conn('c1', 'ble', 'ONBOARD')])).toMatch(/Bluetooth/);
-        expect(cloudAddProblem([ledConn, ultraConn])).toBeNull();
+describe('adding Cloud', () => {
+    test('every part can stay, also in A1 and A2; only Bluetooth has to go first', () => {
+        expect(cloudAddProblem([ledConn, ultraConn, conn('c1', 'soil', 'A1'), conn('c2', 'mq2', 'A2')])).toBeNull();
+        expect(cloudAddProblem([ledConn, conn('c1', 'ble', 'ONBOARD')])).toMatch(/Bluetooth/);
     });
 });
 
@@ -94,8 +55,9 @@ describe('upload gating', () => {
         expect(cloudUploadProblem(wired, null, secrets)).toMatch(/pick or create a device/);
         expect(cloudUploadProblem(wired, CLOUD, {ssid: 'Lab', token: 'nope'})).toMatch(/device key/);
         expect(cloudUploadProblem(wired, CLOUD, {ssid: '', token: TOKEN})).toMatch(/WiFi name/);
-        expect(cloudUploadProblem(wired.concat([conn('c2', 'pot', 'A2')]), CLOUD, secrets)).toMatch(/Unplug Potentiometer/);
+        expect(cloudUploadProblem(wired.concat([conn('c2', 'ble', 'ONBOARD')]), CLOUD, secrets)).toMatch(/Remove Bluetooth/);
         expect(cloudUploadProblem(wired, CLOUD, secrets)).toBeNull();
+        expect(cloudUploadProblem(wired.concat([conn('c2', 'soil', 'A2')]), CLOUD, secrets)).toBeNull();
     });
 });
 

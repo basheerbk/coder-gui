@@ -1,4 +1,4 @@
-import {BOOT_TIP, friendlyUpload} from '../../../src/beginner-studio/domain/friendlyUpload';
+import {RESTART_TIP, friendlyUpload} from '../../../src/beginner-studio/domain/friendlyUpload';
 import {normalizeWebSerialError} from '../../../src/lib/web-serial/errors';
 
 const base = {phase: 'idle', message: '', connected: false, supported: true};
@@ -28,8 +28,8 @@ describe('friendlyUpload', () => {
         expect(noPort.tip).toBe('');
 
         const boot = at('error', normalizeWebSerialError(new Error('Failed to connect with the device')));
-        expect(boot.text).toMatch(/Hold the BOOT button/);
-        expect(boot.tip).not.toBe('');
+        expect(boot.text).toMatch(/^Hold BOOT on the board, press RESET once, then let go of BOOT\./);
+        expect(boot.tip).toMatch(/another USB port or cable/);
     });
 
     test('a download without internet is not blamed on the BOOT button', () => {
@@ -37,10 +37,10 @@ describe('friendlyUpload', () => {
         expect(at('error', msg).text).toMatch(/Cannot reach TinkerBit/);
     });
 
-    test('unknown errors get the generic message and the BOOT tip', () => {
+    test('unknown errors get the generic message and the tip to press RESET', () => {
         const r = at('error', 'esptool exploded 0x42');
         expect(r.text).toBe('Something went wrong. Check the USB cable and try again.');
-        expect(r.tip).toBe(BOOT_TIP);
+        expect(r.tip).toBe(RESTART_TIP);
     });
 
     test('unsupported browser', () => {

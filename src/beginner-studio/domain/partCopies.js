@@ -1,5 +1,5 @@
 import {moduleById} from './modules';
-import {boardPorts, neededKind} from './ports';
+import {PORTS, neededKind} from './ports';
 
 /**
  * A student can plug in more than one of a part when it goes into the on/off or analog jacks.
@@ -12,10 +12,10 @@ import {boardPorts, neededKind} from './ports';
 // parts have one jack, and some parts are on the board itself.
 const REPEATS = ['digital', 'analog', 'ultra'];
 
-// Can the open project's board have more than one of this part?
+// Can the board have more than one of this part?
 const canRepeat = mod => {
     const kind = neededKind(mod);
-    return REPEATS.indexOf(kind) !== -1 && boardPorts().filter(port => port.takes.indexOf(kind) !== -1).length > 1;
+    return REPEATS.indexOf(kind) !== -1 && PORTS.filter(port => port.takes.indexOf(kind) !== -1).length > 1;
 };
 
 const copyNo = conn => (conn && Number.isInteger(conn.n) && conn.n > 1 ? conn.n : 1);

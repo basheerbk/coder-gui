@@ -1,4 +1,4 @@
-import {CLOUD_LOCKED_PORTS, cloudUploadProblem} from '../../../src/beginner-studio/domain/cloud';
+import {cloudUploadProblem} from '../../../src/beginner-studio/domain/cloud';
 import {telemetryReadings, usedCloudControls} from '../../../src/beginner-studio/domain/cloudReadings';
 import {
     forgetAll,
@@ -40,21 +40,19 @@ const installStorage = () => {
 };
 
 describe('cloud templates', () => {
-    test('every Cloud template builds and keeps A1–A4 free', () => {
-        CLOUD_SPECS.forEach(spec => {
-            const tpl = templateById(spec.id);
-            expect(tpl).toBeTruthy();
+    // The others need parts that the board does not take yet.
+    const shown = CLOUD_SPECS.map(spec => templateById(spec.id)).filter(Boolean);
+
+    test('the ones with parts for the board are there, with Cloud in them', () => {
+        expect(shown.map(tpl => tpl.id)).toEqual(['cloud-lamp', 'cloud-doorbell', 'cloud-parking', 'cloud-fan']);
+        shown.forEach(tpl => {
             expect(tpl.cloud).toBe(true);
-            tpl.connections.forEach(c => {
-                expect(CLOUD_LOCKED_PORTS).not.toContain(c.portId);
-            });
             expect(tpl.connections.some(c => c.moduleId === 'cloud' && c.portId === 'ONBOARD')).toBe(true);
         });
     });
 
     test('templates become Cloud programs with every block in them', () => {
-        CLOUD_SPECS.forEach(spec => {
-            const tpl = templateById(spec.id);
+        shown.forEach(tpl => {
             const code = generatePython(tpl.connections, tpl.program);
             expect(code).toContain('cloud.begin()');
             expect(code).not.toMatch(/unknown block|not on the board/);
@@ -62,14 +60,22 @@ describe('cloud templates', () => {
     });
 
     test('dashboard controls and readings are detected from the program', () => {
-        expect(usedCloudControls(templateById('cloud-relays').program))
-            .toEqual(['switch1', 'switch2', 'switch3', 'switch4']);
+        const ifSwitch = n => ({
+            uid: `if${n}`,
+            type: 'if_then',
+            params: {sensor: `cloudSwitch${n}`, op: 'is', value: 0},
+            children: [],
+            elseChildren: []
+        });
+        expect(usedCloudControls([4, 2, 1, 2].map(ifSwitch))).toEqual(['switch1', 'switch2', 'switch4']);
+        expect(usedCloudControls(templateById('cloud-lamp').program)).toEqual(['switch1']);
         expect(usedCloudControls(templateById('cloud-fan').program)).toEqual(['slider1']);
         expect(usedCloudControls(templateById('cloud-doorbell').program)).toEqual([]);
         const parking = templateById('cloud-parking');
         expect(telemetryReadings(parking.connections, parking.program).map(r => r.key)).toEqual(['distance']);
-        const heart = templateById('cloud-heart');
-        expect(telemetryReadings(heart.connections, heart.program).map(r => r.key)).toEqual(['heartRate']);
+        const garden = templateById('smart-garden');
+        const withCloud = garden.connections.concat([{id: 'c', moduleId: 'cloud', portId: 'ONBOARD', pin: '-'}]);
+        expect(telemetryReadings(withCloud, garden.program).map(r => r.key)).toEqual(['soilMoisture']);
     });
 
     test('doorbell sends an alert from the button', () => {

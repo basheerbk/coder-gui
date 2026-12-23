@@ -34,7 +34,7 @@ export default {
     id: 'drv8833',
     name: 'Motor Driver DRV8833',
     category: 'output',
-    defaultPort: 'STEPPER1',
+    defaultPort: 'MD',
     spec: {
         w: W,
         h: H,

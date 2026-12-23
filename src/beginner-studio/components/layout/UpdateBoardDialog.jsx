@@ -1,9 +1,9 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {friendlyUpload} from '../../domain/friendlyUpload';
-import {FIRMWARE_API, boardOf, firmwareOutOfDate, hasTinkerBitFirmware} from '../../micropython/boardInfo';
+import {FIRMWARE_API, firmwareOutOfDate, hasTinkerBitFirmware} from '../../micropython/boardInfo';
 
 const boardText = info => {
     if (!info) {
@@ -25,7 +25,7 @@ const boardText = info => {
         return 'This board runs an Arduino program. Update it to use MicroPython projects.';
     }
     if (info.waiting) {
-        return 'This board is waiting for new firmware. To keep the program on it, press RST on the board ' +
+        return 'This board is waiting for new firmware. To keep the program on it, press RESET on the board ' +
             'once, without holding BOOT.';
     }
     return 'The board did not answer. Update it to set it up for MicroPython.';
@@ -42,6 +42,8 @@ const UpdateBoardDialog = ({onClose}) => {
     const upload = useUpload();
     const {connected, supported, returns, boardInfo, update} = upload;
     const {checkBoard, updateBoard, clearUpdate, connectBoard} = upload;
+    // Connect board was pressed here, so an error from it belongs here too.
+    const [asked, setAsked] = useState(false);
     const closeRef = useRef(null);
     const installing = update.phase === 'installing';
     const checking = update.phase === 'checking';
@@ -53,7 +55,7 @@ const UpdateBoardDialog = ({onClose}) => {
         }
     }, [clearUpdate]);
 
-    // Again when the board comes back: RST or another cable can change what it says.
+    // Again when the board comes back: RESET or another cable can change what it says.
     useEffect(() => {
         if (connected) {
             checkBoard();
@@ -70,22 +72,27 @@ const UpdateBoardDialog = ({onClose}) => {
         return () => document.removeEventListener('keydown', onKey);
     }, [installing, onClose]);
 
-    const found = boardOf(boardInfo);
+    const connectHere = useCallback(() => {
+        setAsked(true);
+        connectBoard();
+    }, [connectBoard]);
+
     let status = boardText(boardInfo);
-    let tip = found ? `Your board: ${found.name}` : '';
+    let tip = '';
     let tone = K.sub;
     if (!supported) {
         status = 'Open this page in Chrome or Edge on a computer to update the board.';
-        tip = '';
     } else if (checking) {
         status = 'Checking your board…';
-        tip = '';
     } else if (installing) {
         status = friendlyUpload({phase: 'uploading', message: update.message, supported: true}).text;
-        tip = '';
+    } else if (!connected && asked && upload.phase === 'error') {
+        const friendly = friendlyUpload(upload);
+        status = friendly.text;
+        tip = friendly.tip;
+        tone = K.red;
     } else if (!connected) {
         status = 'Plug in your board with the USB cable, then press Connect board.';
-        tip = '';
     } else if (update.phase === 'done') {
         status = 'Your board is ready. Press Upload to send your program.';
         tone = K.green;
@@ -188,7 +195,7 @@ const UpdateBoardDialog = ({onClose}) => {
                     {supported && !connected && !installing && !checking ? (
                         <button
                             type="button"
-                            onClick={connectBoard}
+                            onClick={connectHere}
                             style={Object.assign({}, button, {border: 'none', background: K.accent, color: '#fff'})}
                         >
                             {'Connect board'}

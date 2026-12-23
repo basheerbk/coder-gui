@@ -1,6 +1,6 @@
 import {Group} from 'three';
 
-import {PCB_COLOR} from '../lib/pcb.js';
+import {CARD, STUB} from '../lib/board-data.js';
 import {
     DEFS,
     LEG,
@@ -12,66 +12,64 @@ import {
     buildPassive,
     buildPcb,
     buildUsb,
+    buttonPads,
     copper,
     holePads,
     ledPads,
     modulePads,
-    passiveNames,
     passivePads,
     silk,
-    viaPad
+    usbPads
 } from './board-parts.js';
-import {HUB_SCALE as S} from './hub-layout.js';
+import {HUB_SCALE as S} from './jack-layout.js';
 import {
     BOOT,
     BOTTOM_PINS,
+    COLORS,
     HOLES,
     LEDS,
     PASSIVES,
     PORT_DEFS,
     POWER,
+    PRINT,
     REGULATOR,
-    RST,
+    RESET,
     S3,
     S3_JACKS,
     S3_MODULE,
     SIDE_PINS,
-    STUBS,
     TRACES,
     USB
 } from './s3-layout.js';
 
 /*
- * The TinkerBit ESP32-S3 on the purple house PCB, drawn like the RJ11 Hub (esp32-board.js). Where
- * everything sits is in s3-layout.js, which is a guess until we have the real board's layout.
+ * The TinkerBit ESP32-S3: 10 RJ11 jacks and USB-C on a blue PCB. Where everything sits is in s3-layout.js.
  */
 
-/** The board's top: purple mask, raised copper, gold pads and white silkscreen. */
+/** The board's top: blue mask, raised copper, gold pads and white silkscreen. */
 const boardTopSvg = () => {
     const wires = Object.keys(TRACES).reduce((list, id) => list.concat(TRACES[id]), []);
-    let s = `${DEFS}<rect width="${S3.w}" height="${S3.h}" fill="${PCB_COLOR}"/>`;
-    s += copper(wires.concat(STUBS), 3) + copper([POWER], 6);
-    STUBS.forEach(line => {
-        s += viaPad(...line[line.length - 1]);
-    });
-    s += modulePads(S3_MODULE, SIDE_PINS, BOTTOM_PINS) + passivePads(PASSIVES) + ledPads(LEDS) + holePads(HOLES);
-    // U1's three legs and its tab
+    let s = `${DEFS}<rect width="${S3.w}" height="${S3.h}" fill="${COLORS.pcb}"/>`;
+    s += copper(wires, 2.4, COLORS) + copper(POWER, 6, COLORS);
+    s += modulePads(S3_MODULE, SIDE_PINS, BOTTOM_PINS) + passivePads(PASSIVES) + ledPads(LEDS) + holePads(HOLES) +
+        usbPads(USB) + buttonPads(BOOT) + buttonPads(RESET);
+    // U1's tab and its three legs
     const {x, y, w, d} = REGULATOR;
-    [6, 17, 28].forEach(at => {
-        s += `<rect x="${x + at - 2.5}" y="${y - 10}" width="5" height="12" fill="${LEG}"/>`;
+    s += `<rect x="${x + 14}" y="${y - 14}" width="28" height="16" fill="${LEG}"/>`;
+    [8, 28, 48].forEach(at => {
+        s += `<rect x="${x + at - 3.5}" y="${y + d - 2}" width="7" height="15" fill="${LEG}"/>`;
     });
-    s += `<rect x="${x + 11}" y="${y + d - 2}" width="12" height="7" fill="${LEG}"/>`;
-    // Each jack's name beside its back edge, clear of the traces
+    // Each jack's name beside its back edge, turned like on the board
     PORT_DEFS.forEach(jack => {
         const row = jack.y + (jack.d / 2);
-        s += jack.open === 'W' ? silk(jack.id, 157, row - 36, 12, 90) : silk(jack.id, S3.w - 157, row - 36, 12, -90);
+        s += jack.open === 'W' ? silk(jack.id, 120, row, 16, 90) : silk(jack.id, S3.w - 120, row, 16, -90);
     });
     LEDS.forEach(led => {
-        s += silk(led.ref, led.x, led.y - 14, 9);
+        s += silk(led.ref, led.x, led.y - 18, 13, -90, 'start');
     });
-    s += passiveNames(PASSIVES) + silk('U1', x + w + 8, y + (d / 2), 9, -90) +
-        silk('BOOT', BOOT.x + 11, BOOT.y - 9, 11) + silk('RST', RST.x + 11, RST.y - 9, 11) +
-        silk('USB1', USB.x + 28, USB.y - 8, 9) + silk('TinkerBit S3', S3.w / 2, 664, 18);
+    PRINT.forEach(print => {
+        s += silk(...print);
+    });
     return s;
 };
 
@@ -83,16 +81,50 @@ const CAN_TEXT = '<text x="14" y="38" font-family=\'"Chakra Petch", "Arial Narro
 const buildBoard = kit => {
     const group = new Group();
     group.scale.setScalar(S);
-    group.add(buildPcb(kit, S3, 's3-top', boardTopSvg()));
-    group.add(...buildModulePcb(kit, S3_MODULE, {key: 's3', side: SIDE_PINS, bottom: BOTTOM_PINS, can: CAN_TEXT}));
+    group.add(buildPcb(kit, S3, 's3-top', boardTopSvg(), COLORS));
+    group.add(...buildModulePcb(kit, S3_MODULE, {key: 's3', side: SIDE_PINS, bottom: BOTTOM_PINS, text: CAN_TEXT}));
     group.add(buildIc(kit, 's3-ic-u1', REGULATOR));
     PASSIVES.forEach(part => group.add(buildPassive(kit, part)));
     const leds = addLeds(kit, group, LEDS);
-    group.add(...buildButton(kit, BOOT.x, BOOT.y), ...buildButton(kit, RST.x, RST.y), ...buildUsb(kit, USB.x, USB.y));
+    group.add(...buildButton(kit, BOOT), ...buildButton(kit, RESET), ...buildUsb(kit, USB));
     return {group, leds};
 };
 
-/** The 10 RJ11 jacks with their colour stripes, in world units. */
-const buildPorts = (kit, theme = 'dark') => buildJacks(kit, S3_JACKS, theme);
+/** Port records in world units, shaped like the studio's (side, kind, pos.cableX/Y, pos.cardX/Y). */
+const PORTS = S3_JACKS.map(port => {
+    const [mx, my] = [port.pos.x, port.pos.y];
+    const card = {
+        left: [mx - STUB - CARD.w, my - (CARD.h / 2)],
+        right: [mx + STUB, my - (CARD.h / 2)]
+    }[port.side];
+    return {...port, pos: {...port.pos, cardX: card[0], cardY: card[1]}};
+});
 
-export {boardTopSvg, buildBoard, buildPorts};
+/** Each jack's traces in world units (for lighting up the active one). */
+const TRACE_POINTS = Object.keys(TRACES).reduce((all, id) => {
+    all[id] = TRACES[id].map(line => line.map(([x, y]) => [x * S, y * S]));
+    return all;
+}, {});
+
+/** The board with its jacks, in world coordinates. */
+const buildBoardScene = (kit, {theme = 'dark'} = {}) => {
+    const group = new Group();
+    group.name = 's3-board';
+    const board = buildBoard(kit);
+    group.add(board.group);
+    const ports = buildJacks(kit, PORTS, theme);
+    ports.forEach(p => group.add(p.jack));
+    group.userData.ports = ports;
+    group.userData.leds = board.leds;
+    return group;
+};
+
+export {PORTS, TRACE_POINTS, boardTopSvg, buildBoard, buildBoardScene};
+
+export default {
+    id: 's3-board',
+    name: 'TinkerBit ESP32-S3',
+    category: 'board',
+    kind: 'board',
+    buildScene: buildBoardScene
+};

@@ -1,5 +1,6 @@
-"""RFID (RC522), heartbeat (MAX30102) and Bluetooth LE in the tinkerbit library, on the simulated
-board. The beat detector is also checked against a second implementation with C integer types."""
+"""RFID (RC522, on the made-up board), heartbeat (MAX30102) and Bluetooth LE in the tinkerbit
+library, on the simulated board. The beat detector is also checked against a second implementation
+with C integer types."""
 import ctypes
 import importlib.util
 import math
@@ -22,14 +23,14 @@ def run_err(h, code):
 
 # ---------------- RFID ----------------
 
-def test_rfid_no_card(board):
-    b, h = board
-    assert run(h, "import tinkerbit\nr = tinkerbit.Rfid('3D')\nprint(repr(r.card()))").strip() == "''"
+def test_rfid_no_card(bench):
+    b, h = bench
+    assert run(h, "import tinkerbit\nr = tinkerbit.Rfid('SPI')\nprint(repr(r.card()))").strip() == "''"
 
 
-def test_rfid_reads_a_card_once_until_it_is_put_back(board):
-    b, h = board
-    run(h, "import tinkerbit\nr = tinkerbit.Rfid('3D')")
+def test_rfid_reads_a_card_once_until_it_is_put_back(bench):
+    b, h = bench
+    run(h, "import tinkerbit\nr = tinkerbit.Rfid('SPI')")
     b.spi_device.put_card(b"\xde\xad\x0b\xef")
     assert run(h, "print(r.card())").strip() == "dead0bef"
     # Halted: a card left on the reader is not read again (Arduino PICC_IsNewCardPresent).
@@ -39,17 +40,17 @@ def test_rfid_reads_a_card_once_until_it_is_put_back(board):
     assert run(h, "print(r.read())").strip() == "dead0bef"
 
 
-def test_rfid_seven_byte_uid(board):
-    b, h = board
+def test_rfid_seven_byte_uid(bench):
+    b, h = bench
     b.spi_device.put_card(bytes(range(1, 8)))
     assert run(h, "import tinkerbit\nprint(tinkerbit.Rfid().card())").strip() == "01020304050607"
     assert b.spi_device.selected == 1
 
 
-def test_rfid_missing_reader_says_so_once_and_is_found_later(board):
-    b, h = board
+def test_rfid_missing_reader_says_so_once_and_is_found_later(bench):
+    b, h = bench
     b.spi_device.version = 0x00
-    out = run(h, "import tinkerbit\ntinkerbit.FIND_AGAIN_MS = 0\nr = tinkerbit.Rfid('3D')\n"
+    out = run(h, "import tinkerbit\ntinkerbit.FIND_AGAIN_MS = 0\nr = tinkerbit.Rfid('SPI')\n"
                  "print(repr(r.card()))\nprint(repr(r.card()))")
     assert out.count("RFID reader not found - check the 3D cable.") == 1
     assert out.count("''") == 2
@@ -58,9 +59,9 @@ def test_rfid_missing_reader_says_so_once_and_is_found_later(board):
     assert run(h, "print(r.card())").strip() == "01020304"
 
 
-def test_rfid_cable_pulled_while_running(board):
-    b, h = board
-    run(h, "import tinkerbit\ntinkerbit.FIND_AGAIN_MS = 0\nr = tinkerbit.Rfid('3D')\nr.card()")
+def test_rfid_cable_pulled_while_running(bench):
+    b, h = bench
+    run(h, "import tinkerbit\ntinkerbit.FIND_AGAIN_MS = 0\nr = tinkerbit.Rfid('SPI')\nr.card()")
     b.spi_device = None
     assert run(h, "print(repr(r.card()))\nprint(r._dev)").split() == ["''", "None"]
 

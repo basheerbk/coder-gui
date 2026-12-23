@@ -1,7 +1,7 @@
 """tinkerbit.cloud wrapper against the simulated tbcloud module (Stage B)."""
 import json
 
-from conftest import gpio, read
+from conftest import BENCH, gpio, read
 
 CONFIG = {
     "wifi_ssid": "test-ssid",
@@ -15,8 +15,8 @@ CONFIG = {
 BEGIN = "from tinkerbit import cloud\ncloud.begin()\nprint(cloud.connected())\n"
 
 
-def stage_b(make_board, config=True):
-    b, h = make_board(firmware="stage_b")
+def stage_b(make_board, config=True, jack_map=None):
+    b, h = make_board(firmware="stage_b", jack_map=jack_map)
     h.read_until(">>> ")
     h.enter_raw()
     if config:
@@ -141,16 +141,24 @@ def test_cloud_before_begin(make_board):
     assert "Call cloud.begin() first." in err
 
 
-def test_cloud_locks_a_jacks(make_board):
+def test_analog_jacks_keep_working_with_cloud_on(make_board):
     b, h = stage_b(make_board)
-    out, err = h.exec_raw("import tinkerbit\nfrom tinkerbit import cloud\ncloud.begin()\ntinkerbit.Pot('A1')")
+    b.analog[gpio("A1")], b.analog[gpio("A2")] = 1000, 2000
+    out, err = h.exec_raw("import tinkerbit\nfrom tinkerbit import cloud\np = tinkerbit.Pot('A1')\ncloud.begin()\n"
+                          "print('read', p.read(), tinkerbit.Pot('A2').read())")
+    assert err == "" and "read 1000 2000" in out
+
+
+def test_cloud_locks_adc2_jacks(make_board):
+    b, h = stage_b(make_board, jack_map=BENCH)
+    out, err = h.exec_raw("import tinkerbit\nfrom tinkerbit import cloud\ncloud.begin()\ntinkerbit.Pot('WIFI')")
     assert "A ports are off while Cloud/WiFi is on" in err
 
 
-def test_cloud_refuses_when_a_jack_in_use(make_board):
-    b, h = stage_b(make_board)
-    out, err = h.exec_raw("import tinkerbit\nfrom tinkerbit import cloud\ntinkerbit.Pot('A2')\ncloud.begin()")
-    assert "Move the potentiometer from A2 to D13" in err
+def test_cloud_refuses_when_an_adc2_jack_is_in_use(make_board):
+    b, h = stage_b(make_board, jack_map=BENCH)
+    out, err = h.exec_raw("import tinkerbit\nfrom tinkerbit import cloud\ntinkerbit.Pot('WIFI')\ncloud.begin()")
+    assert "Move the potentiometer from WIFI to IO" in err
     assert not b.wifi_on
 
 

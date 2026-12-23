@@ -2,6 +2,8 @@
 
 Status: plan, not started. It replaces the current `services/compile-api` setup (one Node process running `arduino-cli` on the shared EC2 host `13.127.144.30`) with a pinned, sandboxed, queued compile service on its own host. The browser upload flow does not change.
 
+**Update 2026-12-23:** Beginner Studio no longer compiles anything, so this service matters only if the locked Advanced mode comes back. Beginner templates have no sketches any more.
+
 ## Why
 | Problem today | Where | Risk |
 |---|---|---|
@@ -65,7 +67,7 @@ Each phase ships and is tested on its own. Phases 0–1 change the current serve
   - moves the ESP32 image collection and `boot_app0` handling from `server.js` into `worker/collect.js` so the logic isn't duplicated.
 - [ ] Build-time warm-up: compile one sketch per board inside the image, so the core archives are cached in the image (the first real compile skips building the core).
 - [ ] Golden tests (`services/compile-worker/test/`):
-  - every Beginner template (`scripts/check-templates.js` can emit them) plus a Blynk and an Uno sketch compiles;
+  - sketches made in Advanced with every kit block, plus a Blynk and an Uno sketch, compile;
   - flash sizes stay within ±2% of the old server;
   - the `0x1000/0x8000/0xe000/0x10000` image set is present for ESP32.
 - [ ] CI builds the image and runs the golden tests on every change to `services/compile-worker` or `lock.json`.

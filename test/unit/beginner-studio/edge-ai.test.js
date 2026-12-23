@@ -30,7 +30,7 @@ const rng = seed => {
 };
 const cluster = (rand, center, spread, n) => Array.from({length: n}, () => center.map(c => c + ((rand() - 0.5) * spread)));
 
-const MOTION = [conn('mpu', 'mpu6050', 'I2C1'), conn('led', 'led', 'A1')];
+const MOTION = [conn('mpu', 'mpu6050', 'I2C1'), conn('led', 'led', 'USR')];
 const SIG = 'motion:mpu6050+py';
 const WAVE = new Array(24).fill(0).map((_, i) => i % 3);
 const CIRCLE = WAVE.map(v => v + 4);
@@ -69,10 +69,10 @@ describe('MPU6050 motion sensor', () => {
 describe('what the AI can learn from', () => {
     test('sensor readings come in a fixed order and skip parts that are not a moment', () => {
         const wires = [
-            conn('u', 'ultra', 'A1'),
-            conn('d', 'dht', 'A2'),
-            conn('b', 'btn', 'I2C1'),
-            conn('r', 'rfid', 'MD')
+            conn('u', 'ultra', 'D1'),
+            conn('d', 'dht', 'D2'),
+            conn('b', 'btn', 'BTN'),
+            conn('r', 'rfid', 'D3')
         ];
         const names = sensorInputs(wires).map(i => i.name);
         expect(names).toEqual(names.slice().sort());
@@ -303,7 +303,7 @@ describe('If the AI thinks it is', () => {
     });
 
     test('the recorder for a room reads every sensor the AI learns from', () => {
-        const room = [conn('u', 'ultra', 'A1'), conn('d', 'dht', 'A2'), conn('m', 'mic', 'MD')];
+        const room = [conn('u', 'ultra', 'D1'), conn('d', 'dht', 'D2'), conn('m', 'mic', 'A1')];
         const code = generatePythonRecorder('sensors', room);
         expect(code).toContain(`tbai.record(tbai.Sensors(_ai_read, 4), "${aiSignature('sensors', room)}")`);
         ['ultra.cm()', 'dht.temperature()', 'dht.humidity()', 'tbai.span(mic)'].forEach(read => expect(code).toContain(read));
@@ -313,7 +313,7 @@ describe('If the AI thinks it is', () => {
 
 describe('Edge AI projects', () => {
     test('come with the things to teach and If blocks that name them', () => {
-        ['ai-wand', 'ai-room', 'ai-phone'].forEach(id => {
+        ['ai-wand', 'ai-phone'].forEach(id => {
             const tpl = templateById(id);
             expect(tpl).not.toBeNull();
             const ai = cleanAi(tpl.ai);
@@ -322,6 +322,7 @@ describe('Edge AI projects', () => {
             expect(generatePython(tpl.connections, tpl.program, {ai})).not.toContain('if False:');
             expect(aiPythonUploadProblem(tpl.connections, tpl.program, ai)).toMatch(/Record 10 more examples/);
         });
-        expect(TEMPLATES.filter(t => t.ai)).toHaveLength(3);
+        // Smart room needs a sound and a motion sensor, which the board does not take yet.
+        expect(TEMPLATES.filter(t => t.ai)).toHaveLength(2);
     });
 });

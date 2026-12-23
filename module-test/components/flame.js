@@ -47,7 +47,7 @@ export default {
     id: 'flame',
     name: 'Flame Sensor',
     category: 'sensor',
-    defaultPort: 'A2',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

@@ -68,7 +68,7 @@ def test_the_motion_recorder_streams_moves(make_board):
     h.enter_raw()
     mpu = b.i2c_devices[0x68]
     mpu.accel = STILL
-    run_main(b, h, "import tinkerbit\nimport tbai\nm = tinkerbit.Motion('I2C')\n"
+    run_main(b, h, "import tinkerbit\nimport tbai\nm = tinkerbit.Motion('I2C1')\n"
                    "tbai.record(tbai.Motion(m), 'motion:mpu6050+py')\n")
     # Still: a level line every capture and no examples.
     out = wait_for(h, "TBAI1,L,0\r\n")
@@ -101,7 +101,7 @@ def test_the_recorder_says_when_the_motion_sensor_is_missing(make_board):
     h.read_until(">>> ")
     h.enter_raw()
     del b.i2c_devices[0x68]
-    run_main(b, h, "import tinkerbit\nimport tbai\nm = tinkerbit.Motion('I2C')\n"
+    run_main(b, h, "import tinkerbit\nimport tbai\nm = tinkerbit.Motion('I2C1')\n"
                    "tbai.record(tbai.Motion(m), 'motion:mpu6050+py')\n")
     out = wait_for(h, "TBAI1,E,no_sensor")
     out += stop(h)
@@ -133,7 +133,7 @@ def test_ask_names_a_move_and_says_nothing_when_still(make_board):
     h.enter_raw()
     mpu = b.i2c_devices[0x68]
     mpu.accel = STILL
-    main = ("import tinkerbit\nimport tbai\nm = tinkerbit.Motion('I2C')\n"
+    main = ("import tinkerbit\nimport tbai\nm = tinkerbit.Motion('I2C1')\n"
             "ai = tbai.Ai(tbai.Motion(m), ['Nothing', 'Wave', 'Circle'])\n"
             "while True:\n    print('answer', ai.ask())\n")
     run_main(b, h, main, {"/ai_model.bin": always_model(24, answer=2)})

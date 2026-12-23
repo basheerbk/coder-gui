@@ -48,7 +48,7 @@ export default {
     id: 'mq2',
     name: 'MQ-2 Gas Sensor',
     category: 'sensor',
-    defaultPort: 'A3',
+    defaultPort: 'A1',
     spec: {
         w: W,
         h: H,

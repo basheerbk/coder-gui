@@ -1,13 +1,13 @@
 import {MODULE_ART} from '../../../src/beginner-studio/assets/hub';
-import {lockedPortParts} from '../../../src/beginner-studio/domain/cloud';
-import {telemetryReadings} from '../../../src/beginner-studio/domain/cloudReadings';
 import {buildSensorOptions} from '../../../src/beginner-studio/domain/condition';
 import {moduleById} from '../../../src/beginner-studio/domain/modules';
-import {fitsWithCloud, pickPortForModule} from '../../../src/beginner-studio/domain/ports';
+import {pickPortForModule} from '../../../src/beginner-studio/domain/ports';
 import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 import {templateById} from '../../../src/beginner-studio/domain/templates';
 
-const NEW_PARTS = ['ir', 'pir', 'reed', 'ldr', 'flame', 'water', 'buzzer', 'pump', 'solenoid'];
+const READY = ['ir', 'ldr', 'flame', 'buzzer'];
+// No module of these was checked with the board yet.
+const WAITING = ['pir', 'reed', 'water', 'pump', 'solenoid'];
 const conn = (id, moduleId, portId) => ({id, moduleId, portId});
 const ifBlock = (sensor, children, elseChildren) => ({
     uid: 'if1',
@@ -18,20 +18,13 @@ const ifBlock = (sensor, children, elseChildren) => ({
 });
 
 describe('sensor kit parts', () => {
-    test('every new part is in the catalogue, has board art and a jack', () => {
-        NEW_PARTS.forEach(id => {
+    test('every part is in the catalogue with a picture; the ones that are ready have a jack', () => {
+        READY.concat(WAITING).forEach(id => {
             expect(moduleById(id)).not.toBeNull();
             expect(MODULE_ART[id]).toBeDefined();
-            expect(pickPortForModule(moduleById(id), {}, false)).toBe(id === 'water' ? 'A1' : 'D13');
         });
-    });
-
-    test('on/off parts work with Cloud; the water sensor needs an A port', () => {
-        NEW_PARTS.filter(id => id !== 'water').forEach(id => {
-            expect(fitsWithCloud(moduleById(id))).toBe(true);
-        });
-        expect(fitsWithCloud(moduleById('water'))).toBe(false);
-        expect(pickPortForModule(moduleById('water'), {}, false)).toBe('A1');
+        READY.forEach(id => expect([id, pickPortForModule(moduleById(id), {})]).toEqual([id, 'D1']));
+        WAITING.forEach(id => expect([id, pickPortForModule(moduleById(id), {})]).toEqual([id, null]));
     });
 
     test('old aliases now open the real parts', () => {
@@ -49,8 +42,8 @@ describe('sensor kit parts', () => {
         };
         Object.keys(parts).forEach(id => {
             const [name, value] = parts[id];
-            const code = generatePython([conn('s1', id, 'A1')], [ifBlock(value)]);
-            expect(code).toContain(`${id} = tinkerbit.${name}("A1")`);
+            const code = generatePython([conn('s1', id, 'D1')], [ifBlock(value)]);
+            expect(code).toContain(`${id} = tinkerbit.${name}("D1")`);
             const asked = code.indexOf(`${value} = int(${id}.detected())`);
             expect(asked).toBeGreaterThan(-1);
             expect(asked).toBeLessThan(code.indexOf(`if ${value}:`));
@@ -58,12 +51,12 @@ describe('sensor kit parts', () => {
     });
 
     test('on/off sensors offer a yes/no condition with a friendly phrase', () => {
-        const [option] = buildSensorOptions([conn('s1', 'pir', 'A1')]);
+        const [option] = buildSensorOptions([conn('s1', 'pir', 'D1')]);
         expect(option).toMatchObject({id: 'motionSeen', boolean: true, label: 'Motion sensor', phrase: 'sees movement'});
     });
 
     test('the buzzer beeps for as long as the block says', () => {
-        const code = generatePython([conn('b1', 'buzzer', 'A1')], [{uid: 'bp', type: 'beep', cid: 'b1', params: {ms: 300}}]);
+        const code = generatePython([conn('b1', 'buzzer', 'D1')], [{uid: 'bp', type: 'beep', cid: 'b1', params: {ms: 300}}]);
         expect(code).toContain('    buzzer.on()\n    time.sleep_ms(300)\n    buzzer.off()\n');
     });
 
@@ -78,41 +71,30 @@ describe('sensor kit parts', () => {
 });
 
 describe('sensor kit projects', () => {
-    test('the door alarm sounds when the magnet moves away', () => {
-        const t = templateById('door-alarm');
-        const [check] = t.program;
-        expect(check.params.sensor).toBe('magnetNear');
-        expect(check.children.map(b => [b.type, b.params.on])).toEqual([['set_on', false]]);
-        expect(check.elseChildren.map(b => [b.type, b.params.on])).toEqual([['set_on', true]]);
-    });
-
-    test('the plant waterer pumps in short bursts', () => {
-        const t = templateById('plant-waterer');
-        const code = generatePython(t.connections, t.program);
-        expect(code).toContain('if soilMoisture < 40:');
-        expect(code).toContain('time.sleep_ms(2000)');
-        expect(code).toContain('time.sleep_ms(5000)');
-    });
-
-    test('Cloud projects with the new parts are valid and send their reading', () => {
-        ['cloud-motion', 'cloud-door', 'cloud-pump'].forEach(id => {
+    test('the night light is on while it is dark, the fire alarm sounds while it sees a flame', () => {
+        [['night-light', 'isDark', 'led'], ['fire-alarm', 'flameSeen', 'buzzer']].forEach(([id, sensor, part]) => {
             const t = templateById(id);
-            expect(t).not.toBeNull();
-            expect(lockedPortParts(t.connections)).toEqual([]);
+            const {cid} = t.program[0].children[0];
+            expect(t.connections.find(c => c.id === cid).moduleId).toBe(part);
+            expect(t.program[0].params.sensor).toBe(sensor);
+            expect(t.program[0].children.map(b => [b.type, b.params.on])).toEqual([['set_on', true]]);
+            expect(t.program[0].elseChildren.map(b => [b.type, b.params.on])).toEqual([['set_on', false]]);
         });
-        const motion = templateById('cloud-motion');
-        expect(telemetryReadings(motion.connections, motion.program).map(r => r.key)).toEqual(['motionSeen']);
-        const door = templateById('cloud-door');
-        expect(door.program[0].children).toEqual([]);
-        expect(door.program[0].elseChildren[0].type).toBe('cloud_alert');
     });
 
-    test('every new project builds', () => {
-        ['doorbell', 'motion-alarm', 'motion-lamp', 'hand-detector', 'hand-gate', 'door-alarm', 'night-light',
-            'fire-alarm', 'flood-alarm', 'water-meter', 'plant-waterer', 'card-lock', 'button-lock'].forEach(id => {
+    test('the smart garden pumps in short bursts', () => {
+        const t = templateById('smart-garden');
+        const code = generatePython(t.connections, t.program);
+        expect(code).toMatch(/if soilMoisture < 40:\n +relay\.on\(\)\n[^]*time\.sleep_ms\(2000\)\n +relay\.off\(\)/);
+    });
+
+    test('projects with the parts that are ready build; the others are not offered', () => {
+        ['doorbell', 'hand-detector', 'hand-gate', 'night-light', 'fire-alarm'].forEach(id => {
             const t = templateById(id);
             expect(t).not.toBeNull();
             expect(generatePython(t.connections, t.program)).not.toContain('unknown block');
         });
+        ['motion-alarm', 'door-alarm', 'flood-alarm', 'plant-waterer', 'button-lock', 'cloud-motion', 'cloud-door']
+            .forEach(id => expect([id, templateById(id)]).toEqual([id, null]));
     });
 });

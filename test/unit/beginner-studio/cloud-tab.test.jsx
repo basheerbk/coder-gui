@@ -32,7 +32,7 @@ describe('dashboard titles in the student\'s words', () => {
     });
 
     test('humidity gets its own name next to the temperature', () => {
-        const titleOf = keyTitles([{id: 'c1', moduleId: 'dht', portId: 'D13'}]);
+        const titleOf = keyTitles([{id: 'c1', moduleId: 'dht', portId: 'D1'}]);
         expect(titleOf('temperature')).toBe(moduleById('dht').name);
         expect(titleOf('humidity')).toBe(`${moduleById('dht').name} humidity`);
     });

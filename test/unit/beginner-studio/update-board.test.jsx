@@ -4,7 +4,7 @@ import {act} from 'react-dom/test-utils';
 
 import UpdateBoardDialog from '../../../src/beginner-studio/components/layout/UpdateBoardDialog.jsx';
 import {StudioProvider} from '../../../src/beginner-studio/context/StudioContext.jsx';
-import {FIRMWARE_API} from '../../../src/beginner-studio/micropython/boardInfo';
+import {FIRMWARE_API, WRONG_BOARD} from '../../../src/beginner-studio/micropython/boardInfo';
 
 let mockUpload;
 jest.mock('../../../src/beginner-studio/context/UploadContext.jsx', () => ({useUpload: () => mockUpload}));
@@ -108,18 +108,30 @@ describe('Update board dialog', () => {
         expect(status()).toMatch(/damaged/);
     });
 
-    test('it says which board is plugged in, whatever the project is for', () => {
-        const fw = {lang: 'micropython', mpy: '1.24.1', fw: 'tinkerbit', ver: '0.1.0', api: FIRMWARE_API};
-        render({boardInfo: Object.assign({machine: 'TinkerBit ESP32-S3 with ESP32S3'}, fw)});
-        expect(status()).toMatch(/up to date\.Your board: TinkerBit ESP32-S3$/);
-        render({boardInfo: Object.assign({machine: 'Generic ESP32 module with ESP32'}, fw)});
-        expect(status()).toMatch(/Your board: Maker ESP32$/);
+    test('another board that is picked here is refused here', () => {
+        const refused = {connected: false, phase: 'error', message: WRONG_BOARD};
+        // An error from before the dialog was opened is not about anything done in it.
+        render(refused);
+        expect(status()).toMatch(/^Plug in your board with the USB cable/);
+        click(button('Connect board'));
+        render(refused);
+        expect(status()).toBe('This is another board. Studio works only with the TinkerBit ESP32-S3.' +
+            'Plug in your TinkerBit board, then try again.');
+        expect(button('Connect board')).toBeTruthy();
+        expect(button('Update board')).toBeUndefined();
+        render({connected: true, boardInfo: {lang: 'unknown'}});
+        expect(status()).toMatch(/did not answer/);
     });
 
-    test('a board that started with BOOT held can keep its program, and is asked again after RST', () => {
+    test('a board that turns out to have another chip is refused too', () => {
+        render({update: {phase: 'error', message: WRONG_BOARD, progress: null}});
+        expect(status()).toMatch(/^This is another board\..*Plug in your TinkerBit board/);
+    });
+
+    test('a board that started with BOOT held can keep its program, and is asked again after RESET', () => {
         const checkBoard = jest.fn();
         render({boardInfo: {lang: 'unknown', waiting: true}, returns: 0, checkBoard});
-        expect(status()).toMatch(/waiting for new firmware.*press RST on the board once, without holding BOOT/);
+        expect(status()).toMatch(/waiting for new firmware.*press RESET on the board once, without holding BOOT/);
         expect(button('Update board').disabled).toBe(false);
         expect(checkBoard).toHaveBeenCalledTimes(1);
         render({boardInfo: {lang: 'unknown', waiting: true}, returns: 1, checkBoard});

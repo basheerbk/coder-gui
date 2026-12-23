@@ -18,7 +18,7 @@ let session = 0;
 
 // The page hears that the board left a moment after reading fails.
 const LEFT_MS = 200;
-// RST takes a board with its own USB (ESP32-S3) away for about half a second.
+// RESET takes a board with its own USB (ESP32-S3) away for about half a second.
 const COMES_BACK_MS = 3000;
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -100,7 +100,7 @@ const pump = async () => {
 };
 
 /**
- * Keep reading until the monitor stops. RST on an ESP32-S3 takes its USB port away: when the board
+ * Keep reading until the monitor stops. RESET on an ESP32-S3 takes its USB port away: when the board
  * is back, reading goes on. A board that stays away stops the monitor.
  */
 const follow = async () => {

@@ -33,7 +33,7 @@ const examples = (thing, at, n) => Array.from({length: n}, (_, i) => ({
     thing, take: `${thing}-1`, f: Array.from({length: 24}, (__, j) => at + (i * 0.01) + (j * 0.001))
 }));
 const motionAi = sig => ({kind: 'motion', things, samples: examples('w', 0, 10).concat(examples('c', 1, 10)), sig});
-const wand = [conn('mpu', 'mpu6050', 'I2C'), conn('led', 'led', 'D13')];
+const wand = [conn('mpu', 'mpu6050', 'I2C1'), conn('led', 'led', 'USR')];
 
 describe('what an example was recorded with', () => {
     test('the recorder marks its examples', () => {
@@ -64,7 +64,7 @@ describe('Edge AI in MicroPython programs', () => {
 
     test('a Sensors program reads every sensor in the order the AI learned them', () => {
         const parts = [
-            conn('u', 'ultra', 'D5'), conn('d', 'dht', 'A1'), conn('m', 'mpu6050', 'I2C'), conn('p', 'pir', 'D13')
+            conn('u', 'ultra', 'D1'), conn('d', 'dht', 'D2'), conn('m', 'mpu6050', 'I2C1'), conn('p', 'pir', 'D3')
         ];
         const ai = {kind: 'sensors', things, samples: [], sig: null};
         const code = generatePython(parts, [ifAi('w')], {ai});
@@ -87,7 +87,7 @@ describe('Edge AI in MicroPython programs', () => {
     });
 
     test('without the parts it learns from, the AI answers Not sure', () => {
-        const code = generatePython([conn('led', 'led', 'D13')], [ifAi('w')], {ai: motionAi(null)});
+        const code = generatePython([conn('led', 'led', 'USR')], [ifAi('w')], {ai: motionAi(null)});
         expect(code).toContain('ai = tbai.Ai(None, ["Nothing", "Wave", "Circle"])');
     });
 

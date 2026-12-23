@@ -39,7 +39,7 @@ const STAMP_PATH = '/tb_lib.txt';
 const NO_MICROPYTHON = 'This board does not have MicroPython. Choose Update board in the menu at the top right.';
 // A board in this state keeps its program: Update board would erase it for nothing.
 const WAITING = 'The board is waiting for new firmware, so it cannot run a program. ' +
-    'Press RST on the board once, without holding BOOT, then';
+    'Press RESET on the board once, without holding BOOT, then';
 const CLOUD_NEEDS_FIRMWARE = 'Cloud needs the TinkerBit firmware on the board. ' +
     'Choose Update board in the menu at the top right.';
 const OLDER_FIRMWARE = 'This board has an older TinkerBit firmware. Choose Update board in the menu at the top right.';
@@ -58,12 +58,12 @@ const encoder = new TextEncoder();
 const quiet = () => {};
 
 // Run task(link, info) on a board that answered as MicroPython; the link is always closed.
-const withMicroPython = async ({port, board, isAborted, onLog, freshFirmware}, task) => {
+const withMicroPython = async ({port, isAborted, onLog, freshFirmware}, task) => {
     const log = onLog || quiet;
     const link = new ReplLink(port, {isAborted});
     await link.start();
     try {
-        const info = await readBoardInfo(link, {board, freshFirmware, onLog: log});
+        const info = await readBoardInfo(link, {freshFirmware, onLog: log});
         log(`Board: ${describeBoard(info)}\r\n`);
         if (info.lang !== MICROPYTHON) {
             throw new NoMicroPythonError(info.waiting ? `${WAITING} Upload again.` : NO_MICROPYTHON, info);
@@ -127,7 +127,6 @@ const notReadyFor = (info, config) => {
  * @param {SerialPort} args.port open Web Serial port at 115200
  * @param {string} args.source main.py
  * @param {object} args.library tinkerbit library (libraryFiles.js)
- * @param {object} [args.board] the project's board (domain/boards)
  * @param {object} [args.config] Cloud settings for /config.json (WiFi, device key); without it
  *   an earlier project's /config.json is removed. Never logged.
  * @param {Uint8Array} [args.aiModel] /ai_model.bin for a program that asks the Edge AI; without
@@ -139,11 +138,11 @@ const notReadyFor = (info, config) => {
  *   info is the board info read first; programError is the error line when the program stopped
  *   right after starting; output is what it printed in that time
  */
-const uploadMicroPython = ({port, source, library, board, config, aiModel, onProgress, onLog, isAborted}) => {
+const uploadMicroPython = ({port, source, library, config, aiModel, onProgress, onLog, isAborted}) => {
     const progress = onProgress || quiet;
     const log = onLog || quiet;
     progress('Checking your board…', 5);
-    return withMicroPython({port, board, isAborted, onLog: log}, async (link, info) => {
+    return withMicroPython({port, isAborted, onLog: log}, async (link, info) => {
         const problem = notReadyFor(info, config);
         if (problem) {
             throw new NoMicroPythonError(problem, info);
@@ -185,8 +184,7 @@ const uploadMicroPython = ({port, source, library, board, config, aiModel, onPro
 };
 
 /**
- * Read the board info for Update board, which takes every board. A MicroPython program that was
- * stopped to ask is started again.
+ * Read the board info for Update board. A MicroPython program that was stopped to ask is started again.
  * @param {object} args {port, isAborted, onLog}
  * @returns {Promise<object>} board info: lang is micropython, arduino or unknown
  */
@@ -208,14 +206,14 @@ const checkBoard = async args => {
  * Second half of Update board, right after the firmware was flashed: wait for the first boot
  * (it formats a fresh disk), put the library files on and remove the old program and its Cloud
  * settings (flashing keeps the disk of a board that already had MicroPython).
- * @param {object} args {port, library, board, onProgress, onLog, isAborted}
+ * @param {object} args {port, library, onProgress, onLog, isAborted}
  * @returns {Promise<object>} board info
  */
-const installLibrary = async ({port, library, board, onProgress, onLog, isAborted}) => {
+const installLibrary = async ({port, library, onProgress, onLog, isAborted}) => {
     const progress = onProgress || quiet;
     const log = onLog || quiet;
     try {
-        return await withMicroPython({port, board, isAborted, onLog: log, freshFirmware: true}, async (link, info) => {
+        return await withMicroPython({port, isAborted, onLog: log, freshFirmware: true}, async (link, info) => {
             await writeLibrary(link, info, library, progress, log, 0, 100);
             const out = await link.run(removeFiles(['/main.py', CONFIG_PATH]));
             if (out.indexOf('TB_RM ') !== -1) {

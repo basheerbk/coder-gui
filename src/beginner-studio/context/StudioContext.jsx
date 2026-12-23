@@ -4,19 +4,14 @@ import useAiActions from '../hooks/useAiActions';
 import useAutosave from '../hooks/useAutosave';
 import useStudioActions from '../hooks/useStudioActions';
 import useUndoHistory from '../hooks/useUndoHistory';
+import {spreadConnections} from '../components/build/ModuleArt.jsx';
 import {loadProject} from '../domain/autosave';
-import {setActiveBoard} from '../domain/boards';
 import {generatePython} from '../domain/pycodegen';
-import {lastBoard} from '../domain/switchBoard';
 import {readStoredTheme, tokensFor} from '../domain/tokens';
 
 const StudioContext = createContext(null);
 
 const freshState = () => ({
-    // Which board the project is for: an id from domain/boards.
-    board: lastBoard(),
-    // {to: board id or null} while the student chooses another one: null picks it, an id asks to confirm.
-    boardPicker: null,
     connections: [],
     program: [],
     selectedModule: null,
@@ -38,13 +33,18 @@ const freshState = () => ({
     ai: null,
     // Edge AI is recording: undo waits until the examples are saved.
     aiBusy: false,
+    // {removed: part names} after a project of the older board was opened, until the student has seen it.
+    moved: null,
     theme: typeof window !== 'undefined' ? readStoredTheme() : 'dark'
 });
 
 /** Start from the account's autosaved project when there is one. */
 const initialState = email => {
     const saved = typeof window === 'undefined' ? null : loadProject(email);
-    return saved ? Object.assign(freshState(), saved) : freshState();
+    if (saved && saved.moved) {
+        saved.connections = spreadConnections(saved.connections);
+    }
+    return Object.assign(freshState(), saved);
 };
 
 /**
@@ -53,15 +53,13 @@ const initialState = email => {
 const StudioProvider = ({user, children}) => {
     const email = user && user.email ? user.email : null;
     const [state, setState] = useState(() => initialState(email));
-    // First of all: everything below reads the project's board.
-    setActiveBoard(state.board);
     const actions = useStudioActions(state, setState);
     const aiActions = useAiActions(setState);
     const history = useUndoHistory(state, setState);
     const autosave = useAutosave(state, email);
-    const {connections, program, ai, board} = state;
+    const {connections, program, ai} = state;
     // main.py. The WiFi password and device key are never in it: Upload sends them in a file of their own.
-    const generatedCode = useMemo(() => generatePython(connections, program, {ai}), [connections, program, ai, board]);
+    const generatedCode = useMemo(() => generatePython(connections, program, {ai}), [connections, program, ai]);
     const K = tokensFor(state.theme);
 
     const value = useMemo(() => Object.assign({}, state, actions, aiActions, history, autosave, {

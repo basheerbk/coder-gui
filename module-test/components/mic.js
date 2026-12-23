@@ -78,7 +78,7 @@ export default {
     id: 'mic',
     name: 'INMP441 Microphone',
     category: 'sensor',
-    defaultPort: 'A4',
+    defaultPort: 'MIC',
     spec: {
         w: W,
         h: H,

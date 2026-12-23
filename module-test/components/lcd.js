@@ -48,7 +48,7 @@ export default {
     id: 'lcd',
     name: 'LCD 16×2 (I²C)',
     category: 'output',
-    defaultPort: 'I2C',
+    defaultPort: 'I2C1',
     spec: {
         w: W,
         h: H,

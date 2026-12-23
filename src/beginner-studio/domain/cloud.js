@@ -1,6 +1,4 @@
-import {DEFAULT_BOARD, activeBoard} from './boards';
 import {moduleById} from './modules';
-import {isCloudOffJack, portById} from './ports';
 
 const CLOUD_DEFAULTS = {
     host: 'api.tinkerbit.io',
@@ -28,39 +26,10 @@ const hasBle = connections => (connections || []).some(c => {
     return Boolean(mod && mod.id === 'ble');
 });
 
-// The jacks WiFi switches off on the Maker ESP32.
-const CLOUD_LOCKED_PORTS = DEFAULT_BOARD.cloudOff.jacks;
-
-/** Parts plugged into jacks WiFi switches off (they block adding Cloud, or break a stale saved state). */
-const lockedPortParts = connections => (connections || [])
-    .filter(c => isCloudOffJack(c.portId))
-    .map(c => {
-        const mod = moduleById(c.moduleId);
-        const port = portById(c.portId);
-        return {
-            connection: c,
-            name: mod ? mod.name : c.moduleId,
-            port: port ? port.label : c.portId
-        };
-    });
-
-const unplugHint = parts => {
-    if (!parts.length) {
-        return null;
-    }
-    const first = parts[0];
-    const {words} = activeBoard().cloudOff;
-    const more = parts.length > 1 ? ` (and ${parts.length - 1} more on ${words})` : '';
-    return `Unplug ${first.name} from ${first.port} first${more} — ${words} switch off when Cloud is on`;
-};
-
 /** Why Cloud cannot be added right now, or null. */
-const cloudAddProblem = connections => {
-    if (hasBle(connections)) {
-        return 'Cloud and Bluetooth (BLE) cannot run together — remove Bluetooth first';
-    }
-    return unplugHint(lockedPortParts(connections));
-};
+const cloudAddProblem = connections => (hasBle(connections) ?
+    'Cloud and Bluetooth (BLE) cannot run together — remove Bluetooth first' :
+    null);
 
 // How long a text is in UTF-8, which is what WiFi counts.
 const byteCount = text => unescape(encodeURIComponent(text)).length;
@@ -101,10 +70,6 @@ const cloudUploadProblem = (connections, cloud, secrets) => {
     if (hasBle(connections)) {
         return 'Remove Bluetooth (BLE): it cannot run together with Cloud';
     }
-    const locked = lockedPortParts(connections);
-    if (locked.length) {
-        return unplugHint(locked);
-    }
     if (!cloud || !cloud.deviceId) {
         return 'Set up Cloud first: pick or create a device';
     }
@@ -124,7 +89,6 @@ const cloudUploadProblem = (connections, cloud, secrets) => {
 export {
     CLOUD_CONTROL_OPTIONS,
     CLOUD_DEFAULTS,
-    CLOUD_LOCKED_PORTS,
     CLOUD_SLIDERS,
     CLOUD_SWITCHES,
     DEVICE_ID_RE,
@@ -134,7 +98,5 @@ export {
     cloudUploadProblem,
     hasBle,
     hasCloud,
-    lockedPortParts,
-    unplugHint,
     validateWifi
 };

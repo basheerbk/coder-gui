@@ -1,10 +1,10 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {isWebSerialSupported} from '../../lib/web-serial/supported-browsers';
-import {activeBoard, boardByUsb} from '../domain/boards';
-import {boardOf} from '../micropython/boardInfo';
+import board from '../domain/board';
+import {WRONG_BOARD} from '../micropython/boardInfo';
 
-// RST takes a board with its own USB (ESP32-S3) off USB for about half a second. Only a board that
+// RESET takes a board with its own USB (ESP32-S3) off USB for about half a second. Only a board that
 // stays away longer is gone.
 const GONE_MS = 1500;
 
@@ -24,8 +24,6 @@ const useBoardUpload = () => {
     const [connected, setConnected] = useState(false);
     const [portLabel, setPortLabel] = useState('');
     const [boardInfo, setBoardInfo] = useState(null);
-    // Which board (domain/boards) is on USB: what its port looks like, until it says so itself.
-    const [pluggedIn, setPluggedIn] = useState(null);
     // How often the board came back by itself, for whoever shows what it runs.
     const [returns, setReturns] = useState(0);
     // What a MicroPython program printed while the upload still held the port.
@@ -44,14 +42,6 @@ const useBoardUpload = () => {
             setConnected(false);
             setPortLabel('');
             return false;
-        }
-    }, []);
-
-    const learnBoard = useCallback(info => {
-        setBoardInfo(info || null);
-        const found = boardOf(info);
-        if (found) {
-            setPluggedIn(found);
         }
     }, []);
 
@@ -85,7 +75,7 @@ const useBoardUpload = () => {
             return false;
         }
         setPhase('connecting');
-        setMessage(`Pick your ${activeBoard().name}…`);
+        setMessage(`Pick your ${board.name}…`);
         setLog('');
         try {
             // Release any Beginner serial-monitor locks before opening the port.
@@ -98,8 +88,12 @@ const useBoardUpload = () => {
                 // ignore
             }
             const portMod = await import('../../lib/web-serial/web-serial-port');
-            const {port} = await portMod.requestAndOpenPort(115200);
-            setPluggedIn(boardByUsb(port.getInfo().usbVendorId));
+            const {port} = await portMod.requestAndOpenPort(board.baud);
+            const {usbVendorId} = port.getInfo();
+            if (usbVendorId && usbVendorId !== board.usbVendorId) {
+                await portMod.closePort();
+                throw new Error(WRONG_BOARD);
+            }
             watchPort(portMod);
             await refreshConnection();
             setPhase('idle');
@@ -122,8 +116,6 @@ const useBoardUpload = () => {
     // config is the Cloud settings file (WiFi, device key) for a Cloud project, else null.
     // aiModel is /ai_model.bin (Uint8Array) for a program that asks the Edge AI, else null.
     const uploadPython = useCallback(async (source, config, aiModel) => {
-        // The project's board now: another project may be opened while this one uploads.
-        const board = activeBoard();
         if (!source || !String(source).trim()) {
             setPhase('error');
             setMessage('No code to upload yet.');
@@ -158,24 +150,23 @@ const useBoardUpload = () => {
 
         const mon = await import('../../lib/web-serial/serial-monitor');
         try {
-            const [{uploadMicroPython}, {default: libraryFilesFor}] = await Promise.all([
+            const [{uploadMicroPython}, {default: library}] = await Promise.all([
                 import('../micropython/upload'),
                 import('../micropython/libraryFiles')
             ]);
             await mon.notifyFlashStarting();
-            await portMod.openExistingPort(115200);
+            await portMod.openExistingPort(board.baud);
             const result = await uploadMicroPython({
                 port: portMod.getPort(),
                 source,
-                board,
-                library: libraryFilesFor(board),
+                library,
                 config: config || null,
                 aiModel: aiModel || null,
                 onProgress,
                 onLog,
                 isAborted: uploadState.isAbortRequested
             });
-            learnBoard(result.info);
+            setBoardInfo(result.info);
             setStartOutput(result.output || '');
             if (result.programError) {
                 setPhase('error');
@@ -188,10 +179,7 @@ const useBoardUpload = () => {
             setPhase('error');
             setMessage(plainError((err && err.message) || 'Upload failed'));
             if (err && err.info) {
-                learnBoard(err.info);
-            }
-            if (err && typeof err.board !== 'undefined') {
-                setPluggedIn(err.board);
+                setBoardInfo(err.info);
             }
             if (err && err.traceback) {
                 setLog(prev => `${prev}${err.traceback}\n`);
@@ -201,7 +189,7 @@ const useBoardUpload = () => {
             mon.notifyFlashComplete();
             await refreshConnection();
         }
-    }, [haveBoard, refreshConnection, learnBoard]);
+    }, [haveBoard, refreshConnection]);
 
     // Update board keeps its own status, so the Upload button does not show Done for it.
     const runOnBoard = useCallback(async (step, task) => {
@@ -221,7 +209,7 @@ const useBoardUpload = () => {
         const mon = await import('../../lib/web-serial/serial-monitor');
         try {
             await mon.notifyFlashStarting();
-            await portMod.openExistingPort(115200);
+            await portMod.openExistingPort(board.baud);
             return await task(portMod, uploadState);
         } catch (err) {
             setUpdate({phase: 'error', message: plainError((err && err.message) || 'Update failed'), progress: null});
@@ -239,20 +227,20 @@ const useBoardUpload = () => {
     const checkBoard = useCallback(() => runOnBoard('checking', async portMod => {
         const {checkBoard: readBoard} = await import('../micropython/upload');
         const info = await readBoard({port: portMod.getPort(), onLog: appendLog});
-        learnBoard(info);
+        setBoardInfo(info);
         setUpdate({phase: 'idle', message: '', progress: null});
         return info;
-    }), [runOnBoard, appendLog, learnBoard]);
+    }), [runOnBoard, appendLog]);
 
-    // Flash the bundled TinkerBit firmware for the board that is plugged in, then its boot.py. Erases
-    // the board's program and Cloud settings.
+    // Flash the bundled TinkerBit firmware, then its boot.py. Erases the board's program and Cloud
+    // settings.
     const updateBoard = useCallback(() => runOnBoard('installing', async (portMod, uploadState) => {
         const step = (text, pct) => setUpdate(prev => ({
             phase: 'installing',
             message: text,
             progress: typeof pct === 'number' ? pct : prev.progress
         }));
-        const [{installLibrary}, firmware, {default: libraryFilesFor}] = await Promise.all([
+        const [{installLibrary}, {installFirmware}, {default: library}] = await Promise.all([
             import('../micropython/upload'),
             import('../micropython/installFirmware'),
             import('../micropython/libraryFiles')
@@ -260,7 +248,7 @@ const useBoardUpload = () => {
         setLog('');
         step('MicroPython: getting the firmware…', 0);
         const port = portMod.getPort();
-        const board = await firmware.installFirmware(
+        await installFirmware(
             port,
             (text, pct) => step(`MicroPython: ${text}`, typeof pct === 'number' ? Math.round(pct * 0.9) : pct),
             appendLog
@@ -269,19 +257,18 @@ const useBoardUpload = () => {
             throw new Error('The firmware is on the board, but the board did not come back. ' +
                 'Unplug it, plug it back in, then press Update board again.');
         }
-        await portMod.reopenPort(115200);
+        await portMod.reopenPort(board.baud);
         const info = await installLibrary({
             port: portMod.getPort(),
-            board,
-            library: libraryFilesFor(board),
+            library,
             onProgress: (text, pct) => step(text, 90 + Math.round(pct / 10)),
             onLog: appendLog,
             isAborted: uploadState.isAbortRequested
         });
-        learnBoard(info);
+        setBoardInfo(info);
         setUpdate({phase: 'done', message: '', progress: 100});
         return info;
-    }), [runOnBoard, appendLog, learnBoard]);
+    }), [runOnBoard, appendLog]);
 
     const clearUpdate = useCallback(() => setUpdate({phase: 'idle', message: '', progress: null}), []);
 
@@ -304,7 +291,6 @@ const useBoardUpload = () => {
         busy: phase === 'uploading' || phase === 'connecting' ||
             update.phase === 'checking' || update.phase === 'installing',
         boardInfo,
-        pluggedIn,
         startOutput,
         update,
         checkBoard,

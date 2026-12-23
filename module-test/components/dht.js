@@ -10,7 +10,7 @@ export default {
     id: 'dht',
     name: 'DHT11 Temp & Humid',
     category: 'sensor',
-    defaultPort: 'D13',
+    defaultPort: 'D1',
     spec: {w: 112, h: 56, jackY: 28, label: 'DHT11', labelAt: [76, 53]},
     build (kit, g) {
         resistor(kit, g, 36, 4);

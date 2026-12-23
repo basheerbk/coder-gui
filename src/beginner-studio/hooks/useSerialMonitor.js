@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import restartBoard, {RESET_HOLD_MS} from '../../lib/web-serial/restart-board';
 import {isWebSerialSupported} from '../../lib/web-serial/supported-browsers';
+import board from '../domain/board';
 
 // The ROM prints its boot log right after reset, and it means nothing to a student. The program's
 // first line comes about 1 s later.
@@ -11,16 +12,15 @@ const BOOT_LOG_MS = 400;
 const DRAW_MS = 100;
 // Silence this long after Start suggests the board is not running the program.
 const QUIET_HINT_MS = 4000;
-const QUIET_HINT = 'No messages from the board yet. If your program prints, press RST on the board once: ' +
-    'some laptops start the board in its flashing mode when it is plugged in.';
+const QUIET_HINT = 'No messages from the board yet. If your program prints, press RESET on the board once.';
 
 /**
  * Beginner Studio serial monitor — reuses Advanced IDE Web Serial monitor helpers.
  * Start restarts the board, so the student sees the program from its first line.
- * @param {object} options {connected, baudRate}
+ * @param {object} options {connected}
  * @returns {object} monitor state and actions
  */
-const useSerialMonitor = ({connected, baudRate}) => {
+const useSerialMonitor = ({connected}) => {
     const [lines, setLines] = useState('');
     const [monitoring, setMonitoring] = useState(false);
     const [error, setError] = useState('');
@@ -178,7 +178,7 @@ const useSerialMonitor = ({connected, baudRate}) => {
             }
             const mon = await import('../../lib/web-serial/serial-monitor');
             muteUntilRef.current = Date.now() + RESET_HOLD_MS + BOOT_LOG_MS + 1000;
-            await mon.startSerialMonitor(baudRate);
+            await mon.startSerialMonitor(board.baud);
             setMonitoring(true);
             const restarted = await restartBoard(portMod.getPort());
             muteUntilRef.current = restarted ? Date.now() + BOOT_LOG_MS : 0;
@@ -199,7 +199,7 @@ const useSerialMonitor = ({connected, baudRate}) => {
         } finally {
             startingRef.current = false;
         }
-    }, [baudRate, clearQuietTimer]);
+    }, [clearQuietTimer]);
 
     const stop = useCallback(async () => {
         clearQuietTimer();
@@ -234,7 +234,6 @@ const useSerialMonitor = ({connected, baudRate}) => {
         monitoring,
         error,
         hint,
-        baudRate,
         supported: isWebSerialSupported(),
         canStart: Boolean(connected) && !monitoring,
         bottomRef,

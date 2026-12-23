@@ -37,7 +37,7 @@ export default {
     id: 'mpu6050',
     name: 'MPU6050 Motion Sensor',
     category: 'sensor',
-    defaultPort: 'I2C',
+    defaultPort: 'I2C1',
     spec: {
         w: W,
         h: H,

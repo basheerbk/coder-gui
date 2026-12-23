@@ -8,7 +8,7 @@ from conftest import library_files, read
 def test_power_on_boots_to_friendly_repl_and_creates_boot_py(make_board):
     b, h = make_board()
     out = h.read_until(">>> ").decode()
-    assert "rst:0x1 (POWERON_RESET)" in out
+    assert "ESP-ROM:esp32s3" in out
     assert "MicroPython v1.24.1" in out
     assert "/boot.py" in b.files()
 
@@ -130,7 +130,7 @@ def test_hard_reset_through_rts(make_board):
     h.read_until(">>> ")
     h.clear()
     h.hard_reset()
-    assert "POWERON_RESET" in h.read_until(">>> ").decode()
+    assert "USB_UART_CHIP_RESET" in h.read_until(">>> ").decode()
     assert b.boots == 2
 
 
@@ -183,27 +183,6 @@ def test_without_safe_mode_stuck_main_ignores_ctrl_a(make_board):
     assert "raw REPL" not in h.text()
     # Ctrl-C still works for a plain loop.
     h.enter_raw()
-
-
-def test_uart0_baud_change_garbles_and_survives_soft_reset(make_board):
-    b, h = make_board()
-    h.read_until(">>> ")
-    h.enter_raw()
-    h.write(b"import machine\nmachine.UART(0, baudrate=9600)\nprint('at9600')\x04")
-    time.sleep(0.3)
-    assert "at9600" not in h.text()
-    b.set_host_baud(9600)
-    h.clear()
-    h.write(b"\x02")
-    h.read_until(b">>> ")
-    h.write(b"\x04")
-    h.read_until(b"MPY: soft reboot\r\n")
-    h.read_until(b">>> ")
-    assert b.uart_baud == 9600
-    h.hard_reset()
-    b.set_host_baud(115200)
-    h.read_until(">>> ")
-    assert b.uart_baud == 115200
 
 
 def test_stage_b_has_native_modules_and_frozen_library(make_board):

@@ -5,6 +5,11 @@ to the compile server and instead uploads Python to a board running MicroPython.
 on the current Beginner code (`codegen.js`, `cloudFirmware.js`, `aiFirmware.js`, the
 upload and monitor hooks) and on the measurements in [RESULTS.md](RESULTS.md).
 
+Written in November 2026 for the older Maker ESP32, before the move. The move is done, and since
+2026-12-23 Studio works only with the TinkerBit ESP32-S3 (no Arduino code, no HC-05, RFID or stepper
+jack, analog jacks that keep working with WiFi). Points about those parts and about two USB chips are
+history; [ARCHITECTURE.md](../../ARCHITECTURE.md) section 4.8 says how it works now.
+
 Labels:
 
 - **Blocker**: must be solved before Beginner can drop the Arduino path.
@@ -25,7 +30,7 @@ Labels:
 3. **Going back to Arduino from MicroPython.** The compile server's ESP32 images must
    include the bootloader and partition table, not just the app, or the board keeps the
    MicroPython layout. *Watch:* test one Arduino upload over a MicroPython board.
-4. **Wrong chip or flash.** The image is for the classic ESP32 with 4 MB flash. A kit
+4. **Wrong chip or flash.** *Done: only the ESP32-S3 is accepted.* The image was for the classic ESP32 with 4 MB flash. A kit
    board with 2 MB flash, an S3 or a C3 must be refused before flashing (read the chip and
    flash ID first, the way esptool's `flash-id` did on COM19). *Must handle.*
 5. **Install interrupted** (cable pulled, laptop sleeps). The ROM bootloader survives, so
@@ -43,7 +48,7 @@ Labels:
 7. **Stock firmware cannot run Cloud.** Cloud needs the custom Stage B build (C MQTT
    module). Shipping stock MicroPython plus `/lib` is fine for everything else, but then
    Cloud projects need a second firmware. *Done:* one TinkerBit firmware for everyone,
-   `static/firmware/tinkerbit-esp32-v1.24.1.bin`, checked against its SHA-256 and served
+   `static/firmware/tinkerbit-esp32s3-v1.24.1.bin`, checked against its SHA-256 and served
    from our own origin. "Update board" in the Studio menu installs it; Upload never
    does. A board on stock MicroPython runs everything except Cloud, which asks for
    Update board. Service-worker caching for offline use is still open (section 8).

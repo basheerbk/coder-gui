@@ -1,34 +1,20 @@
 """Fake MicroPython modules for the CPython board simulator.
 
 Each Board builds a fresh set at every soft reset (MicroPython clears sys.modules then too).
-Behaviour follows MicroPython v1.24.1 on a classic ESP32 or an ESP32-S3 (board.chip) closely
-enough for the protocol and library tests; electrical behaviour is not modelled.
+Behaviour follows MicroPython v1.24.1 on an ESP32-S3 closely enough for the protocol and library
+tests; electrical behaviour is not modelled.
 """
 import errno
 import os as _os
 import types
 
-# Chip facts used by the fake machine module.
-#   pwm: (channels, timers) of the LEDC; each different frequency needs its own timer.
-CHIPS = {
-    "esp32": types.SimpleNamespace(
-        valid=set(range(0, 6)) | set(range(12, 20)) | {21, 22, 23, 25, 26, 27} | set(range(32, 40)),
-        input_only=set(range(34, 40)),
-        adc1=set(range(32, 40)),
-        adc2={0, 2, 4, 12, 13, 14, 15, 25, 26, 27},
-        pwm=(16, 8),
-        machine="Generic ESP32 module with ESP32",
-    ),
-    # N16R8: no pins at 22-25, flash on 26-32, octal PSRAM on 33-37, USB on 19 and 20.
-    "esp32s3": types.SimpleNamespace(
-        valid=set(range(0, 19)) | {21} | set(range(38, 49)),
-        input_only=set(),
-        adc1=set(range(1, 11)),
-        adc2=set(range(11, 21)),
-        pwm=(8, 4),
-        machine="TinkerBit ESP32-S3 with ESP32S3",
-    ),
-}
+# ESP32-S3-WROOM-1 N16R8: no pins at 22-25, flash on 26-32, octal PSRAM on 33-37, USB on 19 and 20.
+VALID_PINS = set(range(0, 19)) | {21} | set(range(38, 49))
+ADC1_PINS = set(range(1, 11))
+ADC2_PINS = set(range(11, 21))
+# The LEDC has one speed mode; each different frequency needs its own timer.
+PWM_CHANNELS, PWM_TIMERS = 8, 4
+MACHINE = "TinkerBit ESP32-S3 with ESP32S3"
 
 PWRON_RESET, HARD_RESET, WDT_RESET, DEEPSLEEP_RESET, SOFT_RESET = 1, 2, 3, 4, 5
 
@@ -46,7 +32,6 @@ def _oserror(code):
 
 def build(board):
     """Return {module name: module} for one soft-reset session of `board`."""
-    chip = CHIPS[board.chip]
     mods = {}
 
     # ---------------- time ----------------
@@ -91,7 +76,7 @@ def build(board):
         def __init__(self, id, mode=-1, pull=-1, *, value=None, drive=None):
             if isinstance(id, Pin):
                 id = id.id
-            if id not in chip.valid:
+            if id not in VALID_PINS:
                 raise ValueError("invalid pin")
             self.id = id
             self.init(mode, pull, value=value)
@@ -99,8 +84,6 @@ def build(board):
         def init(self, mode=-1, pull=-1, *, value=None, drive=None):
             st = board.pins.setdefault(self.id, {"mode": None, "pull": None, "value": 0})
             if mode != -1 and mode is not None:
-                if mode in (Pin.OUT, Pin.OPEN_DRAIN) and self.id in chip.input_only:
-                    raise ValueError("pin can only be input")
                 st["mode"] = "out" if mode in (Pin.OUT, Pin.OPEN_DRAIN) else "in"
             if pull != -1:
                 st["pull"] = {Pin.PULL_UP: "up", Pin.PULL_DOWN: "down"}.get(pull)
@@ -135,10 +118,7 @@ def build(board):
         def __repr__(self):
             return "Pin(%d)" % self.id
 
-    # LEDC: the ESP32 has 16 channels and 8 timers (4 per speed mode), the S3 has one speed
-    # mode, so half of both. Approximates ports/esp32/machine_pwm.c.
-    PWM_CHANNELS, PWM_TIMERS = chip.pwm
-
+    # Approximates ports/esp32/machine_pwm.c.
     class PWM:
         def __init__(self, dest, freq=None, duty=None, duty_u16=None, duty_ns=None):
             self.pin = dest if isinstance(dest, Pin) else Pin(dest)
@@ -193,7 +173,7 @@ def build(board):
 
         def __init__(self, pin, *, atten=None):
             gpio = pin.id if isinstance(pin, Pin) else int(pin)
-            if gpio not in chip.adc1 and gpio not in chip.adc2:
+            if gpio not in ADC1_PINS and gpio not in ADC2_PINS:
                 raise ValueError("invalid Pin for ADC")
             self.gpio = gpio
 
@@ -204,7 +184,7 @@ def build(board):
             pass
 
         def read_u16(self):
-            if self.gpio in chip.adc2 and board.wifi_on:
+            if self.gpio in ADC2_PINS and board.wifi_on:
                 # ESP-IDF adc2_get_raw() times out while the WiFi driver owns ADC2.
                 raise OSError("ESP_ERR_TIMEOUT")
             return (board.analog.get(self.gpio, 2048) << 4) & 0xFFFF
@@ -263,9 +243,6 @@ def build(board):
                      sck=None, mosi=None, miso=None):
             if id not in (1, 2):
                 raise ValueError("SPI(%d) doesn't exist" % id)
-            for p in (sck, mosi):
-                if p is not None and (p.id if isinstance(p, Pin) else p) in chip.input_only:
-                    raise ValueError("pin can only be input")
             self.baudrate = baudrate
 
         def _xfer(self, data):
@@ -295,19 +272,12 @@ def build(board):
 
         def init(self, baudrate=None, **kw):
             if baudrate:
-                if self.id == 0:
-                    board.set_uart_baud(baudrate)
-                else:
-                    board.uarts[self.id] = baudrate
+                board.uarts[self.id] = baudrate
 
         def write(self, buf):
-            if self.id == 0:
-                board.out_raw(bytes(buf))
             return len(buf)
 
         def read(self, n=-1):
-            # UART0 RX belongs to the REPL interrupt handler (ports/esp32/uart.c), so the
-            # driver buffer behind this object never sees data.
             return None
 
         def any(self):
@@ -646,14 +616,14 @@ def build(board):
         getcwd=lambda: board.cwd,
         chdir=_wrap(chdir),
         sync=lambda: None,
-        uname=lambda: ("esp32", "esp32", "1.24.1", "v1.24.1 on 2024-11-29", chip.machine),
+        uname=lambda: ("esp32", "esp32", "1.24.1", "v1.24.1 on 2024-11-29", MACHINE),
         urandom=_os.urandom,
         dupterm=lambda *a: None,
         sep="/",
     )
 
     # ---------------- sys ----------------
-    impl = types.SimpleNamespace(name="micropython", version=(1, 24, 1, ""), _machine=chip.machine, _mpy=10502)
+    impl = types.SimpleNamespace(name="micropython", version=(1, 24, 1, ""), _machine=MACHINE, _mpy=10502)
 
     def sys_exit(code=0):
         raise SystemExit(code)

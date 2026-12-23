@@ -51,7 +51,7 @@ export default {
     id: 'ir',
     name: 'IR Sensor',
     category: 'sensor',
-    defaultPort: 'D13',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

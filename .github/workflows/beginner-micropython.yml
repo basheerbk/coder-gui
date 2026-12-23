@@ -62,13 +62,7 @@ jobs:
         run: python3 .github/scripts/show_failure.py "$RUNNER_TEMP/pytest.log" '^E |^(FAILED|ERROR) ' 0
 
   firmware:
-    name: Build the TinkerBit firmware (${{ matrix.board }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {board: esp32, chip: esp32, size: size.txt}
-          - {board: s3, chip: esp32s3, size: size-esp32s3.txt}
+    name: Build the TinkerBit firmware
     if: inputs.build_firmware || github.ref == 'refs/heads/esp32-s3'
     runs-on: ubuntu-latest
     steps:
@@ -77,7 +71,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          bash firmware/micropython/firmware/build.sh ${{ matrix.board }} 2>&1 | tee "$RUNNER_TEMP/build.log"
+          bash firmware/micropython/firmware/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Show why it failed
         if: failure()
         run: python3 .github/scripts/show_failure.py "$RUNNER_TEMP/build.log" 'error:|CMake Error|Error |undefined reference|FAILED:|No such file|overflow|will not fit' 3
@@ -85,12 +79,12 @@ jobs:
         shell: bash
         run: |
           cd firmware/micropython/firmware/build
-          sha256sum tinkerbit-stage-b-${{ matrix.chip }}.bin | tee SHA256SUMS
-          echo "::notice title=Firmware ${{ matrix.board }}::$(stat -c %s tinkerbit-stage-b-${{ matrix.chip }}.bin) bytes, SHA-256 $(cut -d' ' -f1 SHA256SUMS)"
+          sha256sum tinkerbit-stage-b-esp32s3.bin | tee SHA256SUMS
+          echo "::notice title=Firmware::$(stat -c %s tinkerbit-stage-b-esp32s3.bin) bytes, SHA-256 $(cut -d' ' -f1 SHA256SUMS)"
       - uses: actions/upload-artifact@v4
         with:
-          name: tinkerbit-firmware-${{ matrix.board }}
+          name: tinkerbit-firmware-s3
           path: |
-            firmware/micropython/firmware/build/tinkerbit-stage-b-${{ matrix.chip }}.bin
-            firmware/micropython/firmware/build/${{ matrix.size }}
+            firmware/micropython/firmware/build/tinkerbit-stage-b-esp32s3.bin
+            firmware/micropython/firmware/build/size-esp32s3.txt
             firmware/micropython/firmware/build/SHA256SUMS

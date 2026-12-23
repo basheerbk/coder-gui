@@ -14,7 +14,7 @@ jest.mock('../../../src/beginner-studio/hooks/useAiRecorder', () => jest.fn());
 jest.mock('../../../src/iot/hooks', () => ({useWidth: () => 1200}));
 
 const K = new Proxy({}, {get: () => '#888888'});
-const MPU = {id: 'mpu', moduleId: 'mpu6050', portId: 'I2C', pin: '21'};
+const MPU = {id: 'mpu', moduleId: 'mpu6050', portId: 'I2C1', pin: '8'};
 const SIG = 'motion:mpu6050+py';
 const WAVE = new Array(24).fill(0).map((_, i) => i % 3);
 const CIRCLE = WAVE.map(v => v + 4);
@@ -119,7 +119,7 @@ describe('Edge AI page', () => {
         render({studio: {ai: twoThings(), connections: []}});
         click(button('Plug it in for me'));
         expect(studio.selectModule).toHaveBeenCalledWith('mpu6050');
-        expect(studio.connectToPort).toHaveBeenCalledWith('I2C');
+        expect(studio.connectToPort).toHaveBeenCalledWith('I2C1');
     });
 
     test('puts the recorder on a connected board, and only listens while it is free', () => {

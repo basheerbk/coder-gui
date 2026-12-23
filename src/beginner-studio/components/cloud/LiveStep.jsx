@@ -86,8 +86,8 @@ const LiveStep = ({w}) => {
         },
         timeout: {
             title: 'This is taking longer than usual',
-            text: 'Is the board still plugged in? Press its RST button to restart it. Check the WiFi name and password, ' +
-                'and use a 2.4 GHz WiFi or a phone hotspot.',
+            text: 'Is the board still plugged in? Press its RESET button to restart it. Check the WiFi name and ' +
+                'password, and use a 2.4 GHz WiFi or a phone hotspot.',
             action: <Button K={K} onClick={w.fixWifi}>Check WiFi</Button>
         }
     }[progress.problem];

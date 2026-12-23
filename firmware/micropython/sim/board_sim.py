@@ -1,20 +1,16 @@
-"""TinkerBit ESP32 board simulator (CPython).
+"""TinkerBit ESP32-S3 board simulator (CPython).
 
 Models what the test page talks to over USB serial:
-  * the ESP32 auto-reset circuit (EN low iff RTS and not DTR, IO0 low iff DTR and not RTS),
-    ROM boot text and download mode;
+  * resets over USB (EN low iff RTS and not DTR, IO0 low iff DTR and not RTS), as the chip's USB
+    Serial/JTAG does them, ROM boot text and download mode;
   * the MicroPython v1.24.1 boot sequence from ports/esp32/main.c: frozen _boot.py, boot.py,
     then main.py only in friendly-REPL mode when boot.py finished without an exception;
   * the friendly REPL, raw REPL and raw-paste protocol from shared/runtime/pyexec.c,
     including the 128-byte flow-control window (violations are counted);
-  * the REPL UART receive interrupt (ports/esp32/uart.c): the interrupt character raises
-    KeyboardInterrupt in running code, everything else goes to a 260-byte stdin ring buffer;
-  * UART0 baud changes (machine.UART(0, baudrate=...)) that survive soft reset, and garbled
-    bytes when host and board baud rates differ;
+  * the REPL's receive interrupt: the interrupt character raises KeyboardInterrupt in running
+    code, everything else goes to a 260-byte stdin ring buffer;
   * flash as a host folder.
-chip="esp32s3" is the TinkerBit ESP32-S3: other GPIO, ADC and PWM facts, its own jack map, and
-native USB in place of a UART, so no baud rate can garble bytes. A hard reset still goes through
-RTS (the USB Serial/JTAG does the same as the reset circuit). USB re-enumeration is not modelled.
+USB has no baud rate to get wrong. USB going away and coming back after a reset is not modelled.
 Python code runs in CPython with fake machine/network/dht/... modules (sim/mocks.py).
 """
 import builtins
@@ -37,8 +33,6 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTO = os.path.dirname(HERE)
 LIB_DIR = os.path.join(PROTO, "lib")
-# Boards whose jack map is not lib/tinkerbit/board.py: the folder that holds theirs.
-JACK_MAPS = {"esp32s3": os.path.join(PROTO, "firmware", "boards", "TINKERBIT_S3")}
 FROZEN_BOOT = os.path.join(PROTO, "firmware", "frozen", "_boot.py")
 
 CTRL_A, CTRL_B, CTRL_C, CTRL_D, CTRL_E = 1, 2, 3, 4, 5
@@ -48,19 +42,17 @@ PASTE_WINDOW = 128
 CLOUD_KEYS = ("switch1", "switch2", "switch3", "switch4", "slider1", "slider2")
 
 ROM_BOOT = (
-    "ets Jul 29 2019 12:21:46\r\n\r\n"
-    "rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)\r\n"
-    "configsip: 0, SPIWP:0xee\r\n"
-    "clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00\r\n"
-    "mode:DIO, clock div:2\r\nload:0x3fff0030,len:4728\r\nload:0x40078000,len:14876\r\n"
-    "ho 0 tail 12 room 4\r\nload:0x40080400,len:3368\r\nentry 0x400805cc\r\n"
+    "ESP-ROM:esp32s3-20210327\r\nBuild:Mar 27 2021\r\n"
+    "rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)\r\n"
+    "SPIWP:0xee\r\nmode:DIO, clock div:1\r\n"
+    "load:0x3fce3808,len:0x44c\r\nload:0x403c9700,len:0xbd8\r\nentry 0x403c98d0\r\n"
 )
 ROM_DOWNLOAD = (
-    "ets Jul 29 2019 12:21:46\r\n\r\n"
-    "rst:0x1 (POWERON_RESET),boot:0x3 (DOWNLOAD_BOOT(UART0/UART1/SDIO_REI_REO_V2))\r\n"
+    "ESP-ROM:esp32s3-20210327\r\nBuild:Mar 27 2021\r\n"
+    "rst:0x15 (USB_UART_CHIP_RESET),boot:0x0 (DOWNLOAD(USB/UART0))\r\n"
     "waiting for download\r\n"
 )
-BANNER = 'MicroPython v1.24.1 on 2024-11-29; Generic ESP32 module with ESP32\r\nType "help()" for more information.\r\n'
+BANNER = 'MicroPython v1.24.1 on 2024-11-29; TinkerBit ESP32-S3 with ESP32S3\r\nType "help()" for more information.\r\n'
 DEFAULT_BOOT_PY = (
     "# This file is executed on every boot (including wake-boot from deepsleep)\n"
     "#import esp\n#esp.osdebug(None)\n#import webrepl\n#webrepl.start()\n"
@@ -112,18 +104,18 @@ class _Stdout:
 
 
 class Board:
-    def __init__(self, flash_dir, firmware="stage_a", on_output=None, boot_ms=700, uid=b"\x24\x6f\x28\xa1\xb2\xc3", chip="esp32"):
+    def __init__(self, flash_dir, firmware="stage_a", on_output=None, boot_ms=700, uid=b"\x24\x6f\x28\xa1\xb2\xc3",
+                 jack_map=None):
+        """jack_map: folder whose tinkerbit/board.py takes the library's place in the firmware (stage_b)."""
         if firmware not in ("stage_a", "stage_b", "none"):
             raise ValueError(firmware)
-        if chip not in mocks.CHIPS:
-            raise ValueError(chip)
-        self.chip = chip
         self.flash_dir = os.path.abspath(flash_dir)
         os.makedirs(self.flash_dir, exist_ok=True)
         self.firmware = firmware
         self.on_output = on_output or (lambda b: None)
         self.boot_ms = boot_ms
         self.uid = uid
+        self.jack_map = jack_map
         self._fresh = not os.listdir(self.flash_dir)
 
         self._lock = threading.RLock()
@@ -136,8 +128,6 @@ class Board:
         self.rts = False
         self.in_reset = False
         self.boot_held = False  # BOOT was held at power-on: every start waits for a download
-        self.host_baud = 115200
-        self.uart_baud = 115200
         self.interrupt_char = -1
         self.mode = "friendly"
         self.paste_credit = None
@@ -208,10 +198,7 @@ class Board:
         with self._lock:
             if self.in_reset or self._thread is None:
                 return
-            garbled = self._garbled()
             for b in data:
-                if garbled:
-                    b = _garble(b)
                 if self.paste_credit is not None and b not in (CTRL_C, CTRL_D):
                     if self.paste_credit <= 0:
                         self.paste_violations += 1
@@ -221,8 +208,8 @@ class Board:
                     _async_raise(self._thread.ident, KeyboardInterrupt)
                     continue
                 if len(self._rx) >= STDIN_RINGBUF:
-                    # The real wire (11.5 KB/s) is slower than a board that is reading, so
-                    # wait for the reader; a board that stays busy loses the bytes.
+                    # A real board that is reading keeps up with the host, so wait for the
+                    # reader; a board that stays busy loses the bytes.
                     self._rx_cv.notify_all()
                     deadline = time.monotonic() + self.overflow_wait
                     while len(self._rx) >= STDIN_RINGBUF and time.monotonic() < deadline and not self.in_reset:
@@ -247,14 +234,6 @@ class Board:
             elif not en_low and self.in_reset:
                 self.in_reset = False
                 self._start(mocks.PWRON_RESET, download=self.dtr and not self.rts)
-
-    def _garbled(self):
-        """UART only: native USB has no baud rate to get wrong."""
-        return self.chip == "esp32" and self.host_baud != self.uart_baud
-
-    def set_host_baud(self, baud):
-        with self._lock:
-            self.host_baud = int(baud)
 
     # ================= threads =================
     def _start(self, cause, download=False):
@@ -317,8 +296,6 @@ class Board:
     def out_raw(self, data):
         with self._lock:
             self.check()
-            if self._garbled():
-                data = bytes(_garble(b) for b in data)
             self.on_output(bytes(data))
 
     def out_text(self, s):
@@ -345,10 +322,6 @@ class Board:
     def set_interrupt_char(self, c):
         with self._lock:
             self.interrupt_char = c
-
-    def set_uart_baud(self, baud):
-        with self._lock:
-            self.uart_baud = int(baud)
 
     def set_raw_mode(self):
         self.mode = "raw"
@@ -483,9 +456,8 @@ class Board:
         m.__dict__["__builtins__"] = self._builtins
         if pkgdir:
             m.__path__ = [pkgdir]
-            if full == "tinkerbit" and pkgdir.startswith(LIB_DIR) and self.chip in JACK_MAPS:
-                # Frozen into this board's firmware by its own manifest.py.
-                m.__path__.insert(0, os.path.join(JACK_MAPS[self.chip], "tinkerbit"))
+            if self.jack_map and full == "tinkerbit" and pkgdir.startswith(LIB_DIR):
+                m.__path__.insert(0, os.path.join(self.jack_map, "tinkerbit"))
             m.__package__ = full
         else:
             m.__package__ = full.rpartition(".")[0]
@@ -603,7 +575,6 @@ class Board:
         self._tls.gen = gen
         try:
             with self._lock:
-                self.uart_baud = 115200
                 self.interrupt_char = -1
                 self._rx.clear()
             self.boot_epoch = time.monotonic()
@@ -972,13 +943,6 @@ def _needs_more(src):
         return codeop.compile_command(src, "<stdin>", "single") is None
     except (SyntaxError, ValueError, OverflowError):
         return False
-
-
-def _garble(b):
-    # Bytes read at the wrong baud rate come out as different bytes; never as the
-    # REPL control characters, so a mismatch cannot accidentally drive the REPL.
-    g = ((b * 37) ^ 0xA5) & 0xFF
-    return g | 0x80 if g < 0x20 else g
 
 
 class OledDevice:

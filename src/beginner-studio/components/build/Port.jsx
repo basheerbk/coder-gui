@@ -43,40 +43,36 @@ const PortLabel = ({port, cx, cy, color, K, opacity = 1}) => {
     );
 };
 
-/** Where a port's label chip goes: on the jack's housing or the ESP32's shield can, or below a small part. */
-const labelCenter = (port, pos) => {
+/** How far a plug reaches in over its jack (Rj11Cable's tab, with a little air). */
+const PLUG = 20;
+
+/**
+ * Where a port's label chip goes: on the jack's housing or the ESP32's shield can, or below a small part.
+ * plugged: a plug lies over the jack's mouth, so the chip sits next to it instead of under it.
+ */
+const labelCenter = (port, pos, plugged = false) => {
     const fp = pos.footprint;
     const cx = fp.x + (fp.w / 2);
     if (port.kind === 'onboard') {
         return {cx, cy: fp.y + fp.d + (fp.w > labelWidth(port) ? -16 : 14)};
     }
-    return {cx, cy: fp.y + (fp.d / 2)};
+    const cy = fp.y + (fp.d / 2);
+    if (plugged) {
+        const inward = PLUG + (labelWidth(port) / 2);
+        return {cx: pos.open === 'W' ? fp.x + inward : fp.x + fp.w - inward, cy};
+    }
+    return {cx, cy};
 };
 
-const portTitle = (port, {occupied, compatible, dimmed, cloudLocked, moduleDef}) => {
-    if (cloudLocked) {
-        return `${port.label} is off while Cloud is on`;
-    }
+const portTitle = (port, {occupied, compatible, dimmed, moduleDef}) => {
     if (occupied) {
         return `${port.label} is in use`;
     }
     if (compatible) {
         return moduleDef ? `Plug the ${moduleDef.name} into ${port.label}` : `Plug into ${port.label}`;
     }
-    if (dimmed) {
-        return compatibilityHint(port, moduleDef, false);
-    }
-    return compatibilityHint(port, null, false);
+    return compatibilityHint(port, dimmed ? moduleDef : null);
 };
-
-/** Small padlock badge centred on (cx, cy) for jacks switched off by Cloud. */
-const LockBadge = ({cx, cy, K}) => (
-    <g transform={`translate(${cx - 8}, ${cy - 8})`} style={{pointerEvents: 'none'}}>
-        <circle cx={8} cy={8} r={8.5} fill={K.panel} stroke={K.orange} strokeWidth={1.2} />
-        <rect x={4.5} y={7.5} width={7} height={5.5} rx={1.2} fill={K.orange} />
-        <path d="M5.8 7.5V6a2.2 2.2 0 014.4 0v1.5" fill="none" stroke={K.orange} strokeWidth={1.4} />
-    </g>
-);
 
 /** RJ11 housing seen from above, D deep × Wd across, mouth at x = 0, in its own units. */
 const JackArt = ({gid, D, Wd, color, occupied}) => {
@@ -149,38 +145,23 @@ const jackTransform = ({footprint: fp, D, Wd, open}) => (
     `translate(${fp.x + (fp.w / 2)}, ${fp.y + (fp.d / 2)}) rotate(${OPEN_ROTATE[open] || 0}) translate(${-D / 2}, ${-Wd / 2})`
 );
 
-/** A hub jack with no studio port: drawn so the board looks complete, never interactive. */
-const SpareJack = ({jack}) => (
-    <g
-        transform={jackTransform(jack)}
-        opacity={0.85}
-        style={{pointerEvents: 'none'}}
-    >
-        <JackArt gid={`spare-${jack.id}`} D={jack.D} Wd={jack.Wd} color="#6b7280" />
-    </g>
-);
-
 const Port = ({
     port,
     pos,
     occupied,
     compatible,
     dimmed,
-    cloudLocked,
     flashing,
     onClick
 }) => {
     const {K, selectedModule} = useStudio();
     const color = portColor(port, K);
-    let opacity = occupied || compatible ? 1 : (dimmed ? 0.2 : 0.92);
-    if (cloudLocked) {
-        opacity = 0.35;
-    }
+    const opacity = occupied || compatible ? 1 : (dimmed ? 0.2 : 0.92);
     const moduleDef = selectedModule ? moduleById(selectedModule) : null;
-    const title = portTitle(port, {occupied, compatible, dimmed, cloudLocked, moduleDef});
+    const title = portTitle(port, {occupied, compatible, dimmed, moduleDef});
     const fp = pos.footprint;
     const onboard = port.kind === 'onboard';
-    const label = labelCenter(port, pos);
+    const label = labelCenter(port, pos, occupied);
     const handlers = {
         style: {cursor: compatible ? 'pointer' : (dimmed ? 'not-allowed' : 'grab')},
         onPointerDown: e => e.stopPropagation(),
@@ -253,12 +234,9 @@ const Port = ({
                 </g>
             </g>
             <PortLabel port={port} cx={label.cx} cy={label.cy} color={color} K={K} />
-            {cloudLocked ? (
-                <LockBadge cx={label.cx + (labelWidth(port) / 2) + 6} cy={label.cy} K={K} />
-            ) : null}
         </g>
     );
 };
 
-export {LockBadge, PortLabel, SpareJack, labelCenter, labelWidth, portTitle};
+export {PortLabel, labelCenter, labelWidth, portTitle};
 export default Port;

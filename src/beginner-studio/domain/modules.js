@@ -1,12 +1,8 @@
 import {K} from './tokens';
 
 /**
- * Beginner kit catalog — only modules in the physical kit.
- * Jack rules (see ports.js):
- *   OLED / HW-605 (MAX30102) → I2C (shared bus) | L293D / 4-ch relay → MD | Stepper → ST | HC-SR04 → D5
- *   RFID → 3D (SPI) | BLE → onboard (no RJ11) | HC-05 → UART RX=3 TX=1 | analogs → A1–A4
- *   One-wire on/off parts (IR, PIR, reed, LDR, flame, buzzer, pump, solenoid) → D13 or A1–A4
- *   Cloud → onboard WiFi; A1–A4 are locked while it is wired (ADC2 + WiFi) and it excludes BLE.
+ * Every part Studio knows, with its blocks. Which of them a student gets is `parts` in board.js, and
+ * where they go is in ports.js. The rest belong to the older kit and wait for a jack or a module.
  */
 const MODULES = [
     {

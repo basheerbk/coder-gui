@@ -7,32 +7,37 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PROTO, "sim"))
-# Loading board.py from lib/ must not leave __pycache__ next to the board files.
+# Loading a board.py must not leave __pycache__ next to it.
 sys.dont_write_bytecode = True
 
 from board_sim import Board  # noqa: E402
 from host import Host  # noqa: E402
 
 
-JACK_MAPS = {
-    "esp32": "lib/tinkerbit/board.py",
-    "esp32s3": "firmware/boards/TINKERBIT_S3/tinkerbit/board.py",
-}
+BOARD_PY = "lib/tinkerbit/board.py"
+# A made-up board with a jack of every sort the TinkerBit ESP32-S3 does not have.
+BENCH = os.path.join(HERE, "bench")
+BENCH_PY = "tests/bench/tinkerbit/board.py"
 
 
-def load_board_map(chip="esp32"):
-    spec = importlib.util.spec_from_file_location("tb_board_map_" + chip, os.path.join(PROTO, JACK_MAPS[chip]))
+def load_board_map(rel):
+    spec = importlib.util.spec_from_file_location("tb_board_map_%d" % len(rel), os.path.join(PROTO, rel))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-BOARD_MAP = load_board_map()
+BOARD_MAP = load_board_map(BOARD_PY)
+BENCH_MAP = load_board_map(BENCH_PY)
 
 
 def gpio(jack, role="sig"):
     """GPIO number of a jack, read from board.py (the only file allowed to hold them)."""
     return BOARD_MAP.pin(jack, role)
+
+
+def bench_gpio(jack, role="sig"):
+    return BENCH_MAP.pin(jack, role)
 
 
 def read(rel):
@@ -43,9 +48,9 @@ def read(rel):
 LIBRARY_MODULES = ("__init__", "board", "rc522", "max30102", "ble")
 
 
-def library_files(with_main=True, chip="esp32"):
+def library_files(with_main=True, board_py=BOARD_PY):
     files = {"/lib/tinkerbit/%s.py" % m: read("lib/tinkerbit/%s.py" % m) for m in LIBRARY_MODULES}
-    files["/lib/tinkerbit/board.py"] = read(JACK_MAPS[chip])
+    files["/lib/tinkerbit/board.py"] = read(board_py)
     files.update({
         "/lib/ssd1306.py": read("lib/ssd1306.py"),
         # Edge AI is not frozen into the firmware yet: Studio writes it as a file.
@@ -77,8 +82,8 @@ def always_model(nf, answer=1, things=2):
 def make_board(tmp_path):
     boards = []
 
-    def make(firmware="stage_a", boot_ms=50, power=True, chip="esp32"):
-        b = Board(str(tmp_path / ("flash%d" % len(boards))), firmware=firmware, boot_ms=boot_ms, chip=chip)
+    def make(firmware="stage_a", boot_ms=50, power=True, jack_map=None):
+        b = Board(str(tmp_path / ("flash%d" % len(boards))), firmware=firmware, boot_ms=boot_ms, jack_map=jack_map)
         h = Host(b)
         boards.append(b)
         if power:
@@ -90,11 +95,21 @@ def make_board(tmp_path):
         b.shutdown()
 
 
-@pytest.fixture
-def board(make_board):
-    """Stage A board with the TinkerBit library installed, sitting in the raw REPL."""
+def _with_library(make_board, board_py):
     b, h = make_board()
     h.read_until(">>> ")
     h.enter_raw()
-    h.install_files(library_files(with_main=False))
+    h.install_files(library_files(with_main=False, board_py=board_py))
     return b, h
+
+
+@pytest.fixture
+def board(make_board):
+    """Stage A board with the TinkerBit library installed, sitting in the raw REPL."""
+    return _with_library(make_board, BOARD_PY)
+
+
+@pytest.fixture
+def bench(make_board):
+    """The same for the made-up board."""
+    return _with_library(make_board, BENCH_PY)

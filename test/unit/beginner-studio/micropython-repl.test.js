@@ -20,33 +20,35 @@ const {CONFIG_PATH, NoMicroPythonError, STAMP_PATH, checkBoard, installLibrary, 
     require('../../../src/beginner-studio/micropython/upload');
 const {firmwareImages, forgetBundledFirmware, installFirmware} =
     require('../../../src/beginner-studio/micropython/installFirmware');
-const {BOARDS, boardById} = require('../../../src/beginner-studio/domain/boards');
-const {FIRMWARE_API} = require('../../../src/beginner-studio/micropython/boardInfo');
+const {default: studioBoard} = require('../../../src/beginner-studio/domain/board');
+const {FIRMWARE_API, WRONG_BOARD} = require('../../../src/beginner-studio/micropython/boardInfo');
 const {friendlyUpload} = require('../../../src/beginner-studio/domain/friendlyUpload');
 
 if (!global.crypto || !global.crypto.subtle) {
     global.crypto = webcrypto;
 }
 
-const ROM_TEXT = 'ets Jul 29 2019 12:21:46\r\n\r\nrst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)\r\n';
-const ROM_WAITING_TEXT = 'ESP-ROM:esp32s3-20210327\r\nBuild:Mar 27 2021\r\n' +
-    'rst:0x15 (USB_UART_CHIP_RESET),boot:0x0 (DOWNLOAD(USB/UART0))\r\nwaiting for download\r\n';
+const ROM_HELLO = 'ESP-ROM:esp32s3-20210327\r\nBuild:Mar 27 2021\r\nrst:0x15 (USB_UART_CHIP_RESET),';
+const ROM_TEXT = `${ROM_HELLO}boot:0x8 (SPI_FAST_FLASH_BOOT)\r\n`;
+const ROM_WAITING_TEXT = `${ROM_HELLO}boot:0x0 (DOWNLOAD(USB/UART0))\r\nwaiting for download\r\n`;
 
 /**
- * A MicroPython board behind a Web Serial port: friendly and raw REPL, files, soft reset,
- * and boot.py's TB_SAFE answer after a hard reset. `micropython: false` is an Arduino board;
- * `rom: false` is a board that prints nothing after a reset; `fw: 'tinkerbit'` has the TinkerBit
- * firmware with library API `api`. `ownUsb` is an ESP32-S3 on Windows: RTS reaches the chip only
- * together with the next DTR. `waiting` is a board that started with BOOT held, which the signals
- * cannot change on an ESP32-S3. `chipName` is what esptool finds.
+ * A TinkerBit ESP32-S3 with MicroPython behind a Web Serial port: friendly and raw REPL, files, soft
+ * reset, and boot.py's TB_SAFE answer after a hard reset. `micropython: false` is a board with an
+ * Arduino program; `rom: false` is a board that prints nothing after a reset; `fw: 'tinkerbit'` has the
+ * TinkerBit firmware with library API `api`. On Windows RTS reaches the chip only together with the
+ * next DTR; elsewhere (`rtsAtOnce`) it does so by itself. `waiting` is a board that started with BOOT
+ * held, which the signals cannot change. `machine` is what MicroPython calls the board and `chipName`
+ * what esptool finds.
  */
 class FakeBoard {
-    constructor ({micropython = true, deaf = false, rom = true, machine = 'Generic ESP32 module with ESP32',
-        files = {}, fw = 'stock', api = FIRMWARE_API, ownUsb = false, waiting = false, chipName = 'ESP32'} = {}) {
+    constructor ({micropython = true, deaf = false, rom = true, machine = 'TinkerBit ESP32-S3 with ESP32S3',
+        files = {}, fw = 'stock', api = FIRMWARE_API, rtsAtOnce = false, waiting = false,
+        chipName = 'ESP32-S3'} = {}) {
         this.micropython = micropython;
         this.deaf = deaf;
         this.rom = rom;
-        this.ownUsb = ownUsb;
+        this.rtsAtOnce = rtsAtOnce;
         this.waiting = waiting;
         this.chipName = chipName;
         this.machine = machine;
@@ -70,7 +72,7 @@ class FakeBoard {
     }
 
     getInfo () {
-        return this.ownUsb ? {usbVendorId: 0x303A, usbProductId: 0x1001} : {usbVendorId: 0x1A86, usbProductId: 0x7523};
+        return {usbVendorId: 0x303A, usbProductId: 0x1001};
     }
 
     reader () {
@@ -117,7 +119,7 @@ class FakeBoard {
         }
         if ('requestToSend' in s) {
             this.rts = s.requestToSend;
-            this.chip.rts = this.ownUsb ? this.chip.rts : this.rts;
+            this.chip.rts = this.rtsAtOnce ? this.rts : this.chip.rts;
         }
         if (wasReset && !this.chip.rts) {
             this.boot();
@@ -150,7 +152,7 @@ class FakeBoard {
         this.fw = 'tinkerbit';
         this.api = FIRMWARE_API;
         this.mode = 'friendly';
-        this.emit('MicroPython v1.24.1 on 2024-11-29; Generic ESP32 module with ESP32\r\n>>> ');
+        this.emit('MicroPython v1.24.1 on 2024-11-29; TinkerBit ESP32-S3 with ESP32S3\r\n>>> ');
     }
 
     receive (data) {
@@ -193,7 +195,7 @@ class FakeBoard {
         }
         if (ch === '\x02') {
             this.mode = 'friendly';
-            this.emit('\r\nMicroPython v1.24.1 on 2024-11-29; ESP32\r\nType "help()" for more information.\r\n>>> ');
+            this.emit('\r\nMicroPython v1.24.1 on 2024-11-29; ESP32S3\r\nType "help()" for more information.\r\n>>> ');
         } else if (ch === '\x01' || ch === '\x03') {
             this.code = '';
         } else if (ch === '\x04') {
@@ -272,7 +274,7 @@ class FakeBoard {
         }
         if (main.indexOf('raise') >= 0) {
             this.emit('Traceback (most recent call last):\r\n  File "main.py", line 3, in <module>\r\n' +
-                'TinkerBitError: D13 is already used by Led\r\nMicroPython v1.24.1\r\n>>> ');
+                'TinkerBitError: D1 is already used by Servo\r\nMicroPython v1.24.1\r\n>>> ');
             this.mode = 'friendly';
         }
     }
@@ -373,7 +375,7 @@ describe('MicroPython upload over the raw REPL', () => {
     test('a program that stops at once reports its error line', async () => {
         const board = new FakeBoard({files: {[STAMP_PATH]: 'studio-test1'}});
         const result = await upload(board, {source: 'raise TinkerBitError("x")\n'});
-        expect(result.programError).toBe('TinkerBitError: D13 is already used by Led');
+        expect(result.programError).toBe('TinkerBitError: D1 is already used by Servo');
     });
 
     test('a board that ignores Ctrl-C is reset into safe mode', async () => {
@@ -385,8 +387,8 @@ describe('MicroPython upload over the raw REPL', () => {
         expect(board.files['/main.py']).toContain('while True:');
     }, 15000);
 
-    test('an ESP32-S3 on Windows is reset into safe mode too', async () => {
-        const board = new FakeBoard({deaf: true, ownUsb: true, files: {[STAMP_PATH]: 'studio-test1'}});
+    test('also where RTS reaches the board by itself (macOS, Linux)', async () => {
+        const board = new FakeBoard({deaf: true, rtsAtOnce: true, files: {[STAMP_PATH]: 'studio-test1'}});
         await upload(board);
         expect(board.files['/main.py']).toContain('while True:');
     }, 15000);
@@ -397,7 +399,7 @@ describe('MicroPython upload over the raw REPL', () => {
         expect(err).toBeInstanceOf(NoMicroPythonError);
         expect(err.info).toEqual({lang: 'unknown', waiting: true});
         const friendly = friendlyUpload({phase: 'error', message: err.message, connected: true, supported: true});
-        expect(friendly.text).toMatch(/Press RST on the board once, without holding BOOT, then Upload again/);
+        expect(friendly.text).toMatch(/Press RESET on the board once, without holding BOOT, then Upload again/);
         expect(friendly.tip).toBe('');
         expect(board.files['/main.py']).toBe('print(1)\n');
     }, 15000);
@@ -527,14 +529,14 @@ describe('TinkerBit firmware and Cloud settings', () => {
         expect(Number(/^API = (\d+)$/m.exec(fs.readFileSync(initPath, 'utf8'))[1])).toBe(FIRMWARE_API);
     });
 
-    BOARDS.forEach(board => test(`${board.name}: the firmware file is the one the Studio checks for`, () => {
-        const {url, sha256, address} = board.firmware;
+    test('the firmware file is the one the Studio checks for', () => {
+        const {url, sha256} = studioBoard.firmware;
         const bin = fs.readFileSync(path.join(__dirname, '../../..', url));
         expect(createHash('sha256')
             .update(bin)
             .digest('hex')).toBe(sha256);
-        expect(firmwareImages(new Uint8Array(bin), board).map(i => i.address)).toEqual([address, 0xe000, 0x10000]);
-    }));
+        expect(firmwareImages(new Uint8Array(bin)).map(i => i.address)).toEqual([0, 0xe000, 0x10000]);
+    });
 });
 
 describe('Update board installs MicroPython; Upload never does', () => {
@@ -552,10 +554,14 @@ describe('Update board installs MicroPython; Upload never does', () => {
     };
     let written;
     const updateBoard = async (port, logs = []) => {
-        const board = await installFirmware(port, null, text => logs.push(text));
-        return installLibrary({port, board, library, onLog: text => logs.push(text)});
+        await installFirmware(port, null, text => logs.push(text));
+        return installLibrary({port, library, onLog: text => logs.push(text)});
     };
-    const S3_BOARD = {ownUsb: true, chipName: 'ESP32-S3', machine: 'TinkerBit ESP32-S3 with ESP32S3'};
+    // The older board Studio was for, and a chip it never knew.
+    const OTHERS = [
+        {chipName: 'ESP32', machine: 'Generic ESP32 module with ESP32'},
+        {chipName: 'ESP32-C3', machine: 'ESP32C3 module with ESP32C3'}
+    ];
 
     beforeEach(() => {
         forgetBundledFirmware();
@@ -581,7 +587,7 @@ describe('Update board installs MicroPython; Upload never does', () => {
         expect(flashEspImagesOnPort).not.toHaveBeenCalled();
         expect(global.fetch).not.toHaveBeenCalled();
         expect(logs.join(''))
-            .toMatch(/Board: MicroPython 1\.24\.1 on Generic ESP32 module with ESP32, library studio-test1/);
+            .toMatch(/Board: MicroPython 1\.24\.1 on TinkerBit ESP32-S3 with ESP32S3, library studio-test1/);
     });
 
     test('Upload on an Arduino board points to Update board and flashes nothing', async () => {
@@ -614,7 +620,8 @@ describe('Update board installs MicroPython; Upload never does', () => {
         const board = new FakeBoard({micropython: false});
         const info = await updateBoard(board);
         expect(flashEspImagesOnPort).toHaveBeenCalledTimes(1);
-        expect(written.map(i => i.address)).toEqual([0x1000, 0xe000, 0x10000]);
+        expect(global.fetch.mock.calls).toEqual([[studioBoard.firmware.url]]);
+        expect(written.map(i => i.address)).toEqual([0, 0xe000, 0x10000]);
         expect(info).toEqual(firmwareInfo(board, 'fw-test1'));
         expect(board.files[STAMP_PATH]).toBe('fw-test1');
         expect(board.files['/boot.py']).toBe('import tinkerbit\n');
@@ -638,44 +645,41 @@ describe('Update board installs MicroPython; Upload never does', () => {
         expect(logs.join('')).not.toContain(CLOUD_CONFIG.wifi_password);
     }, 20000);
 
-    test('the chip picks the firmware, whatever board the project is for', async () => {
-        const s3 = boardById('tinkerbit-s3');
-        const board = new FakeBoard(Object.assign({deaf: true, waiting: true}, S3_BOARD));
+    test('a board that started with BOOT held gets the firmware and runs again', async () => {
+        const board = new FakeBoard({deaf: true, waiting: true});
         expect(await checkBoard({port: board})).toEqual({lang: 'unknown', waiting: true});
         const logs = [];
         const info = await updateBoard(board, logs);
-        expect(global.fetch.mock.calls).toEqual([[s3.firmware.url]]);
         expect(written.map(i => i.address)).toEqual([0, 0xe000, 0x10000]);
-        expect(logs.join('')).toContain('for the TinkerBit ESP32-S3');
+        expect(logs.join('')).toContain('Installing TinkerBit firmware (MicroPython 1.24.1)');
         expect(info).toEqual(firmwareInfo(board, 'fw-test1'));
         expect(await checkBoard({port: board})).toEqual(firmwareInfo(board, 'fw-test1'));
     }, 20000);
 
-    test('an ESP32-S3 behind a USB-serial chip gets its firmware too, once the chip is known', async () => {
-        await updateBoard(new FakeBoard(Object.assign({}, S3_BOARD, {ownUsb: false})));
-        expect(global.fetch.mock.calls).toEqual(BOARDS.map(board => [board.firmware.url]));
-        expect(written.map(i => i.address)).toEqual([0, 0xe000, 0x10000]);
-    }, 20000);
+    OTHERS.forEach(({chipName, machine}) =>
+        test(`another board (${chipName}) is refused everywhere, and nothing is written to it`, async () => {
+            const board = new FakeBoard({chipName, machine, files: {'/main.py': 'print(1)\n'}});
+            const logs = [];
+            const onLog = text => logs.push(text);
+            const refusals = [
+                await failure(updateBoard(board, logs)),
+                await failure(checkBoard({port: board, onLog})),
+                await failure(upload(board, {onLog}))
+            ];
+            expect(refusals.map(err => err && err.message)).toEqual([WRONG_BOARD, WRONG_BOARD, WRONG_BOARD]);
+            expect(written).toBeNull();
+            expect(board.files).toEqual({'/main.py': 'print(1)\n'});
+            // "Details" says what the board really is.
+            expect(logs.join('')).toContain(`The chip on this board is ${chipName}\r\n`);
+            expect(logs.join('')).toContain(`This board says it is "${machine}"\r\n`);
+        }));
 
-    test('a chip Studio has no firmware for is refused, and nothing is written', async () => {
-        const board = new FakeBoard({ownUsb: true, chipName: 'ESP32-C3', machine: 'ESP32C3 module with ESP32C3'});
-        const err = await failure(updateBoard(board));
-        expect(err.message).toBe('This board is not a TinkerBit board (its chip is ESP32-C3).');
-        expect(written).toBeNull();
-        const asked = await failure(checkBoard({port: board}));
-        expect(asked.message).toBe('This board is not a TinkerBit board (it reports "ESP32C3 module with ESP32C3").');
-        [err, asked].forEach(({message}) => {
-            const friendly = friendlyUpload({phase: 'error', message, connected: true, supported: true});
-            expect(friendly).toEqual({tone: 'error', text: message, tip: ''});
+    test('the refusal says which board to plug in', () => {
+        expect(friendlyUpload({phase: 'error', message: WRONG_BOARD, connected: true, supported: true})).toEqual({
+            tone: 'error',
+            text: 'This is another board. Studio works only with the TinkerBit ESP32-S3.',
+            tip: 'Plug in your TinkerBit board, then try again.'
         });
-    });
-
-    test('Upload refuses a project for the other board and says which one is plugged in', async () => {
-        const board = new FakeBoard(Object.assign({files: {'/main.py': 'print(1)\n'}}, S3_BOARD));
-        const err = await failure(upload(board, {board: boardById('maker-esp32')}));
-        expect(err.message).toBe('This project is for the Maker ESP32, but a TinkerBit ESP32-S3 is plugged in.');
-        expect(err.board.id).toBe('tinkerbit-s3');
-        expect(board.files['/main.py']).toBe('print(1)\n');
     });
 
     test('a damaged or missing firmware download leaves the board alone', async () => {
@@ -700,41 +704,39 @@ describe('Update board installs MicroPython; Upload never does', () => {
 });
 
 describe('MicroPython firmware file', () => {
-    const fakeBin = () => {
+    const fakeBin = (chipId = 9) => {
         const bin = new Uint8Array(0x20000).fill(0xff);
-        bin[0] = 0xe9;
-        bin[12] = 0;
-        bin[13] = 0;
-        bin[0x7000] = 0xaa;
-        bin[0x7001] = 0x50;
-        bin[0xf000] = 0xe9;
-        bin[0xf00c] = 0;
-        bin[0xf00d] = 0;
+        // The bootloader at the start and the app at 0x10000 both name their chip.
+        [0, 0x10000].forEach(at => {
+            bin[at] = 0xe9;
+            bin[at + 12] = chipId;
+            bin[at + 13] = 0;
+        });
+        bin[0x8000] = 0xaa;
+        bin[0x8001] = 0x50;
         return bin;
     };
     const bytesOf = image => Buffer.from(image.data, 'base64');
 
-    test('is split at 0x1000, 0xe000 and 0x10000 with every byte kept', () => {
+    test('is split at 0xe000 and 0x10000 with every byte kept', () => {
         const bin = fakeBin();
         const images = firmwareImages(bin);
-        expect(images.map(i => i.address)).toEqual([0x1000, 0xe000, 0x10000]);
+        expect(images.map(i => i.address)).toEqual([0, 0xe000, 0x10000]);
         const joined = Buffer.concat(images.map(bytesOf));
         expect(joined.equals(Buffer.from(bin))).toBe(true);
         expect(bytesOf(images[2])[0]).toBe(0xe9);
     });
 
     test('anything else is refused with a reason', () => {
-        expect(() => firmwareImages(new Uint8Array(100))).toThrow(/not a MicroPython firmware/);
+        expect(() => firmwareImages(new Uint8Array(100))).toThrow('not a MicroPython firmware file for the ESP32-S3');
         const noTable = fakeBin();
-        noTable[0x7000] = 0xff;
+        noTable[0x8000] = 0xff;
         expect(() => firmwareImages(noTable)).toThrow(/partition table/);
-        const s3 = fakeBin();
-        s3[0xf00c] = 9;
-        expect(() => firmwareImages(s3)).toThrow(/different chip/);
-        const s3AtZero = new Uint8Array(0x20000).fill(0xff);
-        s3AtZero[0] = 0xe9;
-        s3AtZero[12] = 9;
-        expect(() => firmwareImages(s3AtZero)).toThrow(/different chip/);
+        // The older board's file, and one with an app for another chip.
+        expect(() => firmwareImages(fakeBin(0))).toThrow('for a different chip, not the ESP32-S3');
+        const mixed = fakeBin();
+        mixed[0x1000c] = 5;
+        expect(() => firmwareImages(mixed)).toThrow('for a different chip, not the ESP32-S3');
     });
 });
 
@@ -762,15 +764,13 @@ describe('raw REPL link', () => {
         expect(at('uploading', 'Checking your board…').text).toBe('Checking your board…');
         expect(at('error', 'The downloaded TinkerBit firmware is damaged. Reload the page.').text)
             .toMatch(/damaged/);
-        expect(at('error', 'This board is not a TinkerBit board (it reports "ESP32C3").').text)
-            .toMatch(/not a TinkerBit board/);
         expect(at('uploading', 'Sending your program…').text).toBe('Sending to your board…');
-        const crash = at('error', 'Your program stopped: TinkerBitError: D13 is already used by Led');
-        expect(crash.text).toMatch(/D13 is already used/);
+        const crash = at('error', 'Your program stopped: TinkerBitError: D1 is already used by Servo');
+        expect(crash.text).toMatch(/D1 is already used/);
         expect(crash.tip).not.toMatch(/BOOT/);
         expect(at('error', 'The board stopped answering. Check the USB cable, then Upload again.').text)
             .not.toMatch(/BOOT/);
-        expect(at('error', 'This firmware is for a different chip (for example ESP32-S3).').text)
+        expect(at('error', 'This MicroPython firmware is for a different chip, not the ESP32-S3.').text)
             .toMatch(/different chip/);
     });
 

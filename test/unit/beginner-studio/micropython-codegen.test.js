@@ -1,9 +1,9 @@
 import {
     PY_CLASS,
     generatePython,
-    micropythonBaud,
     micropythonCloudConfig
 } from '../../../src/beginner-studio/domain/pycodegen';
+import board from '../../../src/beginner-studio/domain/board';
 import {MODULES} from '../../../src/beginner-studio/domain/modules';
 import {TEMPLATES, templateById} from '../../../src/beginner-studio/domain/templates';
 
@@ -16,7 +16,7 @@ const ifBlock = (params, children, elseChildren) => ({
     elseChildren: elseChildren || []
 });
 const ledOn = {uid: 'l1', type: 'set_on', cid: 'c2', params: {on: true}};
-const JACKS = ['D13', '3D', 'D5', 'ST', 'MD', 'I2C', 'I2C1', 'A1', 'A2', 'A3', 'A4', 'UART', 'ESP'];
+const JACKS = board.ports.map(port => port.library || port.label);
 
 describe('MicroPython for every template', () => {
     test('every block is known and parts only name jacks', () => {
@@ -40,7 +40,7 @@ describe('MicroPython for every template', () => {
     test('button lamp reads the button, then checks it', () => {
         const t = templateById('button-lamp');
         const code = generatePython(t.connections, t.program);
-        expect(code).toContain('btn = tinkerbit.Button("');
+        expect(code).toContain('btn = tinkerbit.Button("BTN")');
         const read = code.indexOf('buttonState = int(btn.pressed())');
         expect(read).toBeGreaterThan(-1);
         expect(read).toBeLessThan(code.indexOf('if buttonState:'));
@@ -48,7 +48,7 @@ describe('MicroPython for every template', () => {
 });
 
 describe('MicroPython blocks', () => {
-    const wires = [conn('c1', 'btn', 'D13'), conn('c2', 'led', 'A1')];
+    const wires = [conn('c1', 'btn', 'BTN'), conn('c2', 'led', 'USR')];
 
     test('an empty program still loops', () => {
         expect(generatePython(wires, []))
@@ -62,50 +62,49 @@ describe('MicroPython blocks', () => {
     });
 
     test('comparisons, else and repeat', () => {
-        const pot = [conn('p1', 'pot', 'A2'), conn('c2', 'led', 'A1')];
+        const gas = [conn('g1', 'mq2', 'A2'), conn('c2', 'led', 'USR')];
         const program = [{
             uid: 'r',
             type: 'repeat',
             params: {count: 3},
-            children: [ifBlock({sensor: 'knobValue', op: '>=', value: 2000}, [ledOn], [
+            children: [ifBlock({sensor: 'gasLevel', op: '>=', value: 2000}, [ledOn], [
                 {uid: 'l2', type: 'set_on', cid: 'c2', params: {on: false}}
             ])]
         }];
-        const code = generatePython(pot, program);
+        const code = generatePython(gas, program);
         expect(code).toContain('for _ in range(3):');
-        expect(code).toContain('        knobValue = pot.read()');
-        expect(code).toContain('        if knobValue >= 2000:');
+        expect(code).toContain('        gasLevel = mq2.read()');
+        expect(code).toContain('        if gasLevel >= 2000:');
         expect(code).toContain('            led.on()');
         expect(code).toContain('        else:');
         expect(code).toContain('            led.off()');
     });
 
     test('a second copy of a part gets its own names', () => {
-        const two = [conn('c1', 'btn', 'D13'), conn('c3', 'btn', 'A2', {n: 2}), conn('c2', 'led', 'A1')];
-        const code = generatePython(two, [ifBlock({sensor: 'buttonState2', op: 'is', value: 0}, [ledOn])]);
-        expect(code).toContain('btn2 = tinkerbit.Button("A2")');
-        expect(code).toContain('buttonState2 = int(btn2.pressed())');
-        expect(code).toContain('print("Push Button 2: " + ("PRESSED" if buttonState2 else "open"))');
+        const two = [conn('c1', 'ir', 'D1'), conn('c3', 'ir', 'D3', {n: 2}), conn('c2', 'led', 'USR')];
+        const code = generatePython(two, [ifBlock({sensor: 'obstacleNear2', op: 'is', value: 0}, [ledOn])]);
+        expect(code).toContain('ir2 = tinkerbit.Obstacle("D3")');
+        expect(code).toContain('obstacleNear2 = int(ir2.detected())');
+        expect(code).toContain('if obstacleNear2:');
     });
 
-    test('jack names follow the library (ST, ESP)', () => {
-        const code = generatePython([conn('s1', 'stepper', 'STEPPER')], [
-            {uid: 's', type: 'stepper_move', cid: 's1', params: {steps: -50, rpm: 99}}
-        ]);
-        expect(code).toContain('stepper = tinkerbit.Stepper("ST")');
-        expect(code).toContain('stepper.move(-50, 60)');
+    test('jack names follow the library, not the words printed on the board', () => {
+        const code = generatePython(wires.concat([conn('b', 'ble', 'ONBOARD')]), []);
+        expect(code).toContain('btn = tinkerbit.Button("BTN")');
+        expect(code).toContain('ble = tinkerbit.Ble("ESP")');
+        expect(code).not.toMatch(/BOOT|ONBOARD/);
     });
 
     test('active-low sensors use detected()', () => {
-        const code = generatePython([conn('i1', 'ir', 'D13'), conn('c2', 'led', 'A1')], [
+        const code = generatePython([conn('i1', 'ir', 'D1'), conn('c2', 'led', 'USR')], [
             ifBlock({sensor: 'obstacleNear', op: 'is', value: 0}, [ledOn])
         ]);
-        expect(code).toContain('ir = tinkerbit.Obstacle("D13")');
+        expect(code).toContain('ir = tinkerbit.Obstacle("D1")');
         expect(code).toContain('obstacleNear = int(ir.detected())');
     });
 
     test('floats print with two decimals', () => {
-        const code = generatePython([conn('d1', 'dht', 'A1')], [
+        const code = generatePython([conn('d1', 'dht', 'D1')], [
             {uid: 'v', type: 'serial_var', params: {varName: 'temperature'}}
         ]);
         expect(code).toContain('temperature = 0.0');
@@ -113,11 +112,11 @@ describe('MicroPython blocks', () => {
     });
 
     test('a value can drive brightness', () => {
-        const code = generatePython([conn('p1', 'pot', 'A2'), conn('c2', 'led', 'A1')], [
-            {uid: 'b', type: 'set_brightness', cid: 'c2', params: {brightnessVar: 'knobValue'}}
+        const code = generatePython([conn('g1', 'mq2', 'A2'), conn('c2', 'led', 'USR')], [
+            {uid: 'b', type: 'set_brightness', cid: 'c2', params: {brightnessVar: 'gasLevel'}}
         ]);
-        expect(code).toContain('knobValue = pot.read()');
-        expect(code).toContain('led.brightness(min(4095, max(0, int(knobValue))) * 255 // 4095)');
+        expect(code).toContain('gasLevel = mq2.read()');
+        expect(code).toContain('led.brightness(min(4095, max(0, int(gasLevel))) * 255 // 4095)');
     });
 
     test('text from the student is a safe Python string', () => {
@@ -134,7 +133,7 @@ describe('MicroPython blocks', () => {
     });
 
     test('hand-typed conditions of old projects carry over only when they are plain comparisons', () => {
-        const ir = [conn('c1', 'btn', 'D13'), conn('i1', 'ir', 'A2'), conn('c2', 'led', 'A1')];
+        const ir = [conn('c1', 'btn', 'BTN'), conn('i1', 'ir', 'D2'), conn('c2', 'led', 'USR')];
         const ok = generatePython(ir, [ifBlock({condition: 'buttonState && !obstacleNear || false'}, [ledOn])]);
         expect(ok).toContain('if buttonState and not obstacleNear or False:');
         const bad = generatePython(ir, [ifBlock({condition: '__import__("os").remove("main.py")'}, [ledOn])]);
@@ -143,7 +142,7 @@ describe('MicroPython blocks', () => {
     });
 
     test('an If about a thing the AI does not know any more is never true', () => {
-        const wired = [conn('r', 'rfid', '3D'), conn('c2', 'led', 'A1')];
+        const wired = [conn('r', 'rfid', 'D1'), conn('c2', 'led', 'USR')];
         const program = [
             ifBlock({sensor: 'rfidUid', op: 'is', value: 0}, [ledOn]),
             ifBlock({sensor: 'aiAnswer', op: 'is', value: 'gone'}, [ledOn])
@@ -155,12 +154,36 @@ describe('MicroPython blocks', () => {
     });
 });
 
-describe('MicroPython RFID, heartbeat, Bluetooth and HC-05', () => {
+describe('MicroPython Bluetooth', () => {
+    test('it advertises its first name from the start and sends at most 20 characters', () => {
+        const code = generatePython([conn('b', 'ble', 'ONBOARD')], [
+            {uid: 'a', type: 'ble_advertise', cid: 'b', params: {name: 'Desk "Lamp"'}},
+            {uid: 's', type: 'ble_send', cid: 'b', params: {text: 'This text is longer than twenty'}}
+        ]);
+        expect(code).toContain('ble = tinkerbit.Ble("ESP")');
+        expect(code.indexOf('ble.advertise("Desk \\"Lamp\\"")')).toBeLessThan(code.indexOf('while True:'));
+        expect(code).toContain('    ble.advertise("Desk \\"Lamp\\"")\n    print("BLE advertising: Desk \\"Lamp\\"")');
+        expect(code).toContain('    ble.send("This text is longer ")');
+        expect(generatePython([conn('b', 'ble', 'ONBOARD')], [])).toContain('ble.advertise("TinkerBit")');
+    });
+});
+
+// Studio does not offer these yet: the board has no jack for them, or no module was checked with it.
+// How their programs look stays tested; the jacks here only stand in.
+describe('MicroPython for parts that wait for a jack', () => {
+    test('the stepper moves by steps, at a speed it can do', () => {
+        const code = generatePython([conn('s1', 'stepper', 'MD')], [
+            {uid: 's', type: 'stepper_move', cid: 's1', params: {steps: -50, rpm: 99}}
+        ]);
+        expect(code).toContain('stepper = tinkerbit.Stepper("MD")');
+        expect(code).toContain('stepper.move(-50, 60)');
+    });
+
     test('a card is read before the If that looks for it, and cleared when there is none', () => {
-        const code = generatePython([conn('r', 'rfid', '3D'), conn('c2', 'led', 'A1')], [
+        const code = generatePython([conn('r', 'rfid', 'D1'), conn('c2', 'led', 'USR')], [
             ifBlock({sensor: 'rfidUid', op: 'is', value: 0}, [ledOn])
         ]);
-        expect(code).toContain('rfid = tinkerbit.Rfid("3D")');
+        expect(code).toContain('rfid = tinkerbit.Rfid("D1")');
         expect(code).toContain('rfidUid = ""');
         expect(code).toContain([
             '    rfidUid = rfid.card()',
@@ -189,28 +212,14 @@ describe('MicroPython RFID, heartbeat, Bluetooth and HC-05', () => {
         expect(code).toContain('oled.show(str(heartRate))');
     });
 
-    test('Bluetooth advertises its first name from the start and sends at most 20 characters', () => {
-        const code = generatePython([conn('b', 'ble', 'ONBOARD')], [
-            {uid: 'a', type: 'ble_advertise', cid: 'b', params: {name: 'Desk "Lamp"'}},
-            {uid: 's', type: 'ble_send', cid: 'b', params: {text: 'This text is longer than twenty'}}
-        ]);
-        expect(code).toContain('ble = tinkerbit.Ble("ESP")');
-        expect(code.indexOf('ble.advertise("Desk \\"Lamp\\"")')).toBeLessThan(code.indexOf('while True:'));
-        expect(code).toContain('    ble.advertise("Desk \\"Lamp\\"")\n    print("BLE advertising: Desk \\"Lamp\\"")');
-        expect(code).toContain('    ble.send("This text is longer ")');
-        expect(generatePython([conn('b', 'ble', 'ONBOARD')], [])).toContain('ble.advertise("TinkerBit")');
-    });
-
-    test('HC-05 starts before the first print and keeps the last message', () => {
-        const hc = conn('h', 'hc05', 'UART');
-        const code = generatePython([hc, conn('c2', 'led', 'D13')], [
+    test('HC-05 keeps the last message', () => {
+        const code = generatePython([conn('h', 'hc05', 'D1'), conn('c2', 'led', 'USR')], [
             {uid: 'r', type: 'hc05_read', cid: 'h', params: {}},
             ifBlock({sensor: 'hc05Line', op: 'is', value: 0}, [
                 {uid: 's', type: 'hc05_send', cid: 'h', params: {text: 'got "it"'}}
             ])
         ]);
-        expect(code.indexOf('hc05 = tinkerbit.HC05("UART")')).toBeLessThan(code.indexOf('print('));
-        expect(code).toContain('print("HC-05 ready on UART at 9600 baud")');
+        expect(code).toContain('hc05 = tinkerbit.HC05("D1")');
         expect(code).toContain([
             '    _line = hc05.read_line()',
             '    if _line is not None:',
@@ -222,22 +231,16 @@ describe('MicroPython RFID, heartbeat, Bluetooth and HC-05', () => {
         expect(code).toContain('if len(hc05Line) > 0:');
         expect(code).toContain('hc05.send("got \\"it\\"")');
     });
-
-    test('the board talks at 9600 with an HC-05, else at the REPL rate', () => {
-        expect(micropythonBaud([conn('h', 'hc05', 'UART'), conn('c2', 'led', 'D13')])).toBe(9600);
-        expect(micropythonBaud([conn('c2', 'led', 'D13')])).toBe(115200);
-        expect(micropythonBaud(null)).toBe(115200);
-    });
 });
 
 describe('MicroPython Cloud', () => {
     const cloudConn = conn('k', 'cloud', 'ONBOARD');
-    const ultra = conn('u', 'ultra', 'D13');
+    const ultra = conn('u', 'ultra', 'D1');
 
     test('Cloud starts after the parts, from /config.json, with no secrets in main.py', () => {
         const code = generatePython([ultra, cloudConn], []);
         expect(code).toContain('from tinkerbit import cloud');
-        expect(code.indexOf('ultra = tinkerbit.Ultrasonic("D13")')).toBeLessThan(code.indexOf('cloud.begin()'));
+        expect(code.indexOf('ultra = tinkerbit.Ultrasonic("D1")')).toBeLessThan(code.indexOf('cloud.begin()'));
         expect(code.indexOf('cloud.begin()')).toBeLessThan(code.indexOf('while True:'));
         expect(code).not.toMatch(/password|token|wifi_ssid|config\.json/i);
     });
@@ -247,7 +250,7 @@ describe('MicroPython Cloud', () => {
             ifBlock({sensor: 'distance', op: '<', value: 20}, [ledOn]),
             ifBlock({sensor: 'buttonState', op: 'is', value: 0}, [ledOn])
         ];
-        const code = generatePython([ultra, conn('c1', 'btn', '3D'), conn('c2', 'led', 'D5'), cloudConn], program);
+        const code = generatePython([ultra, conn('c1', 'btn', 'BTN'), conn('c2', 'led', 'USR'), cloudConn], program);
         const loop = code.slice(code.indexOf('while True:'));
         expect(loop).toContain('    cloud.set("distance", distance if distance >= 0 else None)');
         expect(loop).toContain('    cloud.set("buttonState", buttonState)');
@@ -261,7 +264,7 @@ describe('MicroPython Cloud', () => {
             ifBlock({sensor: 'cloudSlider1', op: '>', value: 50}, [ledOn]),
             {uid: 'v', type: 'serial_var', params: {varName: 'cloudSlider2'}}
         ];
-        const code = generatePython([conn('c2', 'led', 'D13'), cloudConn], program);
+        const code = generatePython([conn('c2', 'led', 'USR'), cloudConn], program);
         expect(code).toContain('if cloud.switch(2):');
         expect(code).toContain('if cloud.slider(1) > 50:');
         expect(code).toContain('print(str(cloud.slider(2)))');
@@ -281,7 +284,7 @@ describe('MicroPython Cloud', () => {
 
     test('Cloud blocks without the Cloud part are left as comments', () => {
         const alert = {uid: 'a', type: 'cloud_alert', params: {text: 'hi'}};
-        const code = generatePython([conn('c2', 'led', 'D13')], [alert]);
+        const code = generatePython([conn('c2', 'led', 'USR')], [alert]);
         expect(code).not.toContain('cloud.');
         expect(code).toContain('# cloud_alert: Cloud is not on the board');
     });

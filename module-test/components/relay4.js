@@ -58,7 +58,7 @@ export default {
     id: 'relay4',
     name: '4-Channel Relay',
     category: 'output',
-    defaultPort: 'J0',
+    defaultPort: 'MD',
     spec: {
         w: W,
         h: H,

@@ -9,7 +9,7 @@ export default {
     id: 'pump',
     name: 'Water Pump + MOSFET Adapter',
     category: 'output',
-    defaultPort: 'J0',
+    defaultPort: 'D1',
     spec: adapterSpec('PUMP DRIVER'),
     build (kit, g) {
         const out = buildAdapter(kit, g);

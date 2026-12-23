@@ -17,7 +17,7 @@ export default {
     id: 'buzzer',
     name: 'Buzzer',
     category: 'output',
-    defaultPort: 'D13',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

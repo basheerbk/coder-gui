@@ -14,7 +14,7 @@ export default {
     id: 'solenoid',
     name: 'Solenoid Lock 12V + MOSFET Adapter',
     category: 'output',
-    defaultPort: 'J0',
+    defaultPort: 'D1',
     spec: adapterSpec('LOCK DRIVER'),
     build (kit, g) {
         const out = buildAdapter(kit, g);

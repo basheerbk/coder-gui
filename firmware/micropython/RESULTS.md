@@ -1,9 +1,14 @@
 # Results: MicroPython prototype on the TinkerBit kit
 
-Status: **simulation done; first hardware runs on a CH340 board from a Python host
-(see "Hardware runs so far").** The per-check tables below are still empty: they are for
-the runs through the test page in Chrome. Fill in one row per board (CP210x and
-CH340/CH9102) and write the firmware stage on every row.
+**The board students use is the TinkerBit ESP32-S3; its results are in the
+[last section](#tinkerbit-esp32-s3-phase-1-of-docsesp32_s3_planmd).** Everything before that section was
+measured on, or planned for, the older Maker ESP32 (classic ESP32 with a CH340 or CP210x chip).
+Studio no longer works with that board since 2026-12-23. Its results stay here because they explain
+why uploads, safe mode and Cloud are built the way they are. Its empty tables will not be filled in;
+checks 1 (memory with Cloud) and 2 (microphone speed) still have to be done on the S3.
+
+Status on the older board: **simulation done; first hardware runs on a CH340 board from a Python host
+(see "Hardware runs so far").**
 
 ## Hardware runs so far
 
@@ -107,7 +112,7 @@ Not measured: how long after reset `boot.py` drives the pins (earlier runs put
 | Linker errors fixed (if any) | `tbcloud` no longer links `idf::mqtt` (it broke MicroPython's module scan); it adds the MQTT header folders instead. `LINE_MAX` renamed `TB_LINE_MAX` (clashed with libc). One harmless warning left: implicit `xTaskCreatePinnedToCore` |
 | `import tbsys, tbcloud` on the board | yes on COM19: `TB_INFO` reports `fw: tinkerbit`, `lib: 0.1.0`, `api: 1`; 154 KB heap free after the library; safe mode recovered a Ctrl-C-proof `main.py`. After the rebuild: `lib: 0.2.0`, `api: 2`; with no parts plugged in, `Rfid("3D").card()` gives "" and `Heartbeat("I2C1").bpm()` gives -1, each with its "not found" message once; `Ble("ESP")` advertises, sends and stops cleanly; 152 KB heap free afterwards. Not yet tried with a real reader, sensor or phone |
 
-The Studio now ships this image as `static/firmware/tinkerbit-esp32-v1.24.1.bin`.
+The Studio shipped this image as `static/firmware/tinkerbit-esp32-v1.24.1.bin` until 2026-12-23.
 
 ## Check 1: memory with Cloud (Stage B)
 
@@ -392,10 +397,10 @@ already allowed, so the port picker was not part of these runs.
 
 | Test | Pass means | Simulator | Real board |
 |---|---|---|---|
-| `build.sh s3` | builds, size recorded | 1,741,952 bytes; app 1.60 MB, 17 % of the app partition free | starts; 14.0 MB storage, 8.3 MB heap free |
+| `build.sh` | builds, size recorded | 1,741,952 bytes; app 1.60 MB, 17 % of the app partition free | starts; 14.0 MB storage, 8.3 MB heap free |
 | Flash from Chrome at 0x0, connect | header says `TinkerBit ESP32-S3` | connect only | PASS, 13.5 s from click to Ready, started from download mode |
 | Check 3: safe mode | 10/10 | 3/3 (pytest) | 10/10, about 1.2 s each; opening the port reset the board 0 of 5 times |
-| RST, then unplug and replug | Connect works again | not modelled | PASS, by hand: USB back 0.5 s after RST, the program starts by itself after both, Chrome connects again. If the board restarts while connected, the page reconnects by itself within 4 s |
+| RESET, then unplug and replug | Connect works again | not modelled | PASS, by hand: USB back 0.5 s after RESET, the program starts by itself after both, Chrome connects again. If the board restarts while connected, the page reconnects by itself within 4 s |
 | Lights and BOOT button | USR blinks, NET is on while BOOT is held | not modelled | PASS, by eye |
 | WiFi on and scan, 6 times; Bluetooth on | no restart | not modelled | PASS. No long or heavy WiFi use yet |
 | Check 6: 100 uploads in a row | 100/100, 10/10 hard resets | 12/12, 1/1 | 100/100, 10/10; median 665 ms, slowest 838 ms |
@@ -406,7 +411,7 @@ page that the simulator could not, both fixed:
 1. **Hard reset never arrived (Check 3 was 0/10).** Windows passes RTS on to the S3's own USB only
    together with the next DTR, and Chrome sets DTR before RTS. The page now sets DTR again after
    each RTS. `fake-serial.js` models this (`s3Usb`).
-2. **Stuck in download mode.** If BOOT was held at power-on or RST, an RTS reset keeps the S3 in
+2. **Stuck in download mode.** If BOOT was held at power-on or RESET, an RTS reset keeps the S3 in
    download mode, so the new firmware does not start after an install. The page now restarts it with
    the watchdog, and Connect says when a board is waiting in download mode.
 
@@ -419,7 +424,7 @@ script with the port already allowed.
 |---|---|
 | S3 plugged in, project for the Maker ESP32 | Studio says so on connecting; an upload is refused; one button switches the project |
 | Upload LED Blink, Button Lamp | about 2.5 s each |
-| Board messages | start at the program's first line; go on by themselves after a watchdog restart (USB leaves and comes back, as with RST) |
+| Board messages | start at the program's first line; go on by themselves after a watchdog restart (USB leaves and comes back, as with RESET) |
 | 5 s off USB (deep sleep, as with a pulled cable) | Studio shows it within 1.6 s and connects again by itself |
 | Update board | 18 s, from click to "Your board is ready" |
 | LED Blink at the pin (GPIO 47) | on 400 ms, off 600 ms |

@@ -85,7 +85,7 @@ export default {
     id: 'pir',
     name: 'PIR Motion Sensor',
     category: 'sensor',
-    defaultPort: 'J0',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

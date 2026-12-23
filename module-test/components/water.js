@@ -46,7 +46,7 @@ export default {
     id: 'water',
     name: 'Water Level Sensor',
     category: 'sensor',
-    defaultPort: 'A3',
+    defaultPort: 'A1',
     spec: {
         w: W,
         h: H,

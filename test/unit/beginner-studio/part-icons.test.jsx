@@ -5,6 +5,7 @@ import {act} from 'react-dom/test-utils';
 import {useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import ComponentShelf from '../../../src/beginner-studio/components/build/ComponentShelf.jsx';
 import PartIcon, {partIconUri} from '../../../src/beginner-studio/components/shared/PartIcon.jsx';
+import board from '../../../src/beginner-studio/domain/board';
 import {MODULES} from '../../../src/beginner-studio/domain/modules';
 
 jest.mock('../../../src/beginner-studio/context/StudioContext.jsx', () => ({useStudio: jest.fn()}));
@@ -81,10 +82,16 @@ describe('shelf tiles', () => {
     });
 
     test('parts that cannot be used right now are greyed out; parts on the board keep their colours', () => {
-        const host = shelf([{id: 'c1', moduleId: 'cloud', portId: 'ONBOARD'}, {id: 'c2', moduleId: 'led', portId: 'D13'}]);
-        expect(tileImg(host, 'Potentiometer').style.filter).toBe('grayscale(1)');
+        const host = shelf([{id: 'c1', moduleId: 'cloud', portId: 'ONBOARD'}, {id: 'c2', moduleId: 'led', portId: 'USR'}]);
         expect(tileImg(host, 'Bluetooth (BLE)').style.filter).toBe('grayscale(1)');
+        expect(tileImg(host, 'Capacitive Soil Moisture').style.filter).toBe('none');
         expect(tileImg(host, 'LED').style.filter).toBe('none');
         expect(tileImg(host, 'TinkerBit Cloud').style.filter).toBe('none');
+    });
+
+    test('parts the board does not take are not on the shelf', () => {
+        const host = shelf([]);
+        ['Potentiometer', 'Stepper Motor', 'RFID Reader'].forEach(name => expect(tileImg(host, name)).toBeFalsy());
+        expect(host.querySelectorAll('img')).toHaveLength(board.parts.length);
     });
 });

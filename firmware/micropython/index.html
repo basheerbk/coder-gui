@@ -13,7 +13,6 @@
   header h1 { font-size: 16px; margin: 0; }
   #status { padding: 2px 10px; border-radius: 999px; background: #eef1f5; font-weight: 600; }
   #status[data-state="idle"], #status[data-state="running"] { background: #dcfae6; color: var(--ok); }
-  #status[data-state="hc05"] { background: #fef0c7; color: #93370d; }
   #boardInfo { color: var(--muted); font-size: 12px; }
   main { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr); gap: 12px; padding: 12px 16px; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-width: 0; }
@@ -29,7 +28,6 @@
   #errorBox { display: none; margin-top: 8px; padding: 8px; border-radius: 6px; background: #fef3f2; color: var(--bad); border: 1px solid #fecdca; }
   #errorBox b { display: block; }
   #unsupported { display: none; margin: 12px 16px 0; padding: 12px; background: #fef3f2; border: 1px solid #fecdca; color: var(--bad); border-radius: 8px; font-weight: 600; }
-  #hc05Notice { display: none; padding: 6px 8px; background: #fef0c7; border-radius: 6px; color: #93370d; }
   #firmwareBox { display: none; padding: 8px; border: 1px dashed var(--bad); border-radius: 6px; margin-top: 8px; }
   #checkReport { height: 180px; }
   details summary { cursor: pointer; color: var(--muted); }
@@ -59,13 +57,11 @@
       <button id="recoverBtn">Recover</button>
     </div>
     <div class="row">
-      <label><input type="checkbox" id="hc05Mode"> HC-05 mode</label>
       <label>Transfer <select id="transferMode"><option value="stream">raw REPL, no pause</option><option value="paste">raw-paste</option><option value="chunked">chunked (256 B / 8 ms)</option></select></label>
       <label>Encoding <select id="encoding"><option value="base64">base64</option><option value="hex">hex</option></select></label>
     </div>
-    <div id="hc05Notice">Unplug HC-05 before Connect or Upload. HC-05 programs run with Upload only; the monitor switches to 9600 baud.</div>
     <div id="firmwareBox">
-      <b>No TinkerBit board answered.</b> Install TinkerBit firmware (the .bin for your board, Maker ESP32 or ESP32-S3):
+      <b>No TinkerBit board answered.</b> Install TinkerBit firmware (the .bin for the TinkerBit ESP32-S3):
       <div class="row" style="margin-top:6px"><input type="file" id="firmwareFile" accept=".bin"><button id="installFwBtn">Install TinkerBit firmware</button></div>
     </div>
     <textarea id="editor" spellcheck="false" aria-label="Program"></textarea>
@@ -75,13 +71,12 @@
     <h2>Console</h2>
     <pre id="console" aria-label="Console" tabindex="0"></pre>
     <div class="row" style="margin-top:8px">
-      <input type="text" id="liveInput" placeholder="Live command, e.g. tinkerbit.Led('D13').on()" aria-label="Live command">
+      <input type="text" id="liveInput" placeholder="Live command, e.g. tinkerbit.Led('D1').on()" aria-label="Live command">
     </div>
     <details>
       <summary>Hardware checks (results for RESULTS.md)</summary>
       <div class="row" style="margin-top:6px">
         <button id="check3Btn">Check 3: open reset + safe mode x10</button>
-        <button id="check4Btn">Check 4: HC-05 Stop x10</button>
         <button id="check5Btn">Check 5: upload speed</button>
         <button id="check6Btn">Check 6: 100 uploads in a row</button>
       </div>
@@ -93,13 +88,11 @@
 // ---------------------------------------------------------------------------
 // Constants. GPIO numbers never appear here: the board library owns them.
 // ---------------------------------------------------------------------------
-// CP210x, CH340/CH9102, and the ESP32-S3's own USB.
-const SERIAL_FILTERS = [{usbVendorId: 0x10c4}, {usbVendorId: 0x1a86}, {usbVendorId: 0x303a}];
-const BAUD = 115200; // CP210x corrupts data above 115200 on these boards
-const HC05_BAUD = 9600;
+const SERIAL_FILTERS = [{usbVendorId: 0x303a}]; // the ESP32-S3's own USB
+const BAUD = 115200; // Web Serial asks for one; the chip's own USB ignores it
 const RAW_BANNER = 'raw REPL; CTRL-B to exit\r\n>';
 const params = new URLSearchParams(location.search);
-// ESP32 + MicroPython takes ~1 s from EN release to boot.py, so the TB_SAFE burst must
+// The board takes ~1 s from EN release to boot.py, so the TB_SAFE burst must
 // outlast boot; the spec's 500 ms is too short on paper.
 const RECOVER_MS = Number(params.get('recoverMs')) || 2500;
 const UPLOADS = Number(params.get('uploads')) || 100;
@@ -139,13 +132,7 @@ const indexOf = (hay, needle, from = 0) => {
     return -1;
 };
 
-const chipName = info => {
-    if (!info) return 'unknown';
-    if (info.usbVendorId === 0x10c4) return 'CP210x';
-    if (info.usbVendorId === 0x1a86) return info.usbProductId === 0x55d4 ? 'CH9102' : 'CH340';
-    if (info.usbVendorId === 0x303a) return `ESP32-S3 USB ${info.usbProductId.toString(16)}`;
-    return `USB ${info.usbVendorId}`;
-};
+const chipName = info => (info ? `ESP32-S3 USB ${info.usbProductId.toString(16)}` : 'unknown');
 
 // ---------------------------------------------------------------------------
 // Serial link: one open port, a byte buffer for protocol waits, a monitor hook.
@@ -159,7 +146,6 @@ class Link {
         this.epoch = 0;
         this.onData = () => {};
         this.onLost = () => {};
-        this.baud = BAUD;
     }
 
     async pickPort (allowPrompt) {
@@ -170,16 +156,15 @@ class Link {
         return navigator.serial.requestPort({filters: SERIAL_FILTERS});
     }
 
-    async open (port, baud = BAUD) {
+    async open (port) {
         try {
-            await port.open({baudRate: baud, bufferSize: 16384});
+            await port.open({baudRate: BAUD, bufferSize: 16384});
         } catch (e) {
             const err = new Error('The serial port is busy. Close Arduino IDE, Thonny, PuTTY or other TinkerBit tabs, then Connect again.');
             err.cause = e;
             throw err;
         }
         this.port = port;
-        this.baud = baud;
         this.closing = false;
         // The port may come up with DTR and RTS asserted. Drop RTS first: RTS high with
         // DTR low pulls EN low, which resets the ESP32.
@@ -257,13 +242,6 @@ class Link {
             await port.close();
         } catch (e) { /* ignore */ }
         this.port = null;
-    }
-
-    async reopen (baud) {
-        const port = this.port;
-        await this.close();
-        await sleep(100);
-        await this.open(port, baud);
     }
 
     abort () {
@@ -551,8 +529,7 @@ const STATE_LABEL = {
     nolib: 'Library missing',
     idle: 'Ready',
     busy: 'Working',
-    running: 'Running',
-    hc05: 'HC-05 at 9600'
+    running: 'Running'
 };
 
 function setState (s) {
@@ -566,11 +543,11 @@ function setState (s) {
     $('installLibBtn').disabled = !ready;
     $('runBtn').disabled = s !== 'idle';
     $('uploadBtn').disabled = s !== 'idle';
-    $('stopBtn').disabled = !(s === 'running' || s === 'hc05' || s === 'busy');
+    $('stopBtn').disabled = !(s === 'running' || s === 'busy');
     $('recoverBtn').disabled = !connected;
-    $('liveInput').disabled = !(s === 'idle' || s === 'hc05');
+    $('liveInput').disabled = s !== 'idle';
     $('firmwareBox').style.display = s === 'nofw' ? 'block' : 'none';
-    for (const id of ['check3Btn', 'check4Btn', 'check5Btn']) $(id).disabled = s !== 'idle';
+    for (const id of ['check3Btn', 'check5Btn', 'check6Btn']) $(id).disabled = s !== 'idle';
 }
 
 link.onData = chunk => {
@@ -595,10 +572,6 @@ async function guarded (fn) {
     }
 }
 
-function isHc05Program (code) {
-    return /\bHC05\s*\(/.test(code);
-}
-
 async function probe () {
     showError('');
     ui.monitor = false;
@@ -611,7 +584,7 @@ async function probe () {
         if (!(await recover(false))) {
             setState('nofw');
             if (link.has('waiting for download')) {
-                showError('The board is waiting for new firmware.', 'This happens when BOOT is held while the board starts. Install the firmware below, or press RST on the board and Connect again.');
+                showError('The board is waiting for new firmware.', 'This happens when BOOT is held while the board starts. Install the firmware below, or press RESET on the board and Connect again.');
                 return;
             }
             showError('No MicroPython board answered.', 'If this board has never had TinkerBit firmware, install it below. Otherwise press Recover.');
@@ -652,14 +625,14 @@ async function connect (allowPrompt) {
         return;
     }
     try {
-        await link.open(port, BAUD);
+        await link.open(port);
     } catch (e) {
         setState('disconnected');
         showError(e.message, '');
         return;
     }
     ui.wantConnected = true;
-    note(`Connected (${chipName(port.getInfo())}, ${BAUD} baud)`);
+    note(`Connected (${chipName(port.getInfo())})`);
     await probe();
 }
 
@@ -685,7 +658,6 @@ async function hardReset () {
 async function recover (thenProbe = true) {
     ui.monitor = false;
     link.abort();
-    if (link.baud !== BAUD) await link.reopen(BAUD);
     link.clear();
     await hardReset();
     const t0 = now();
@@ -727,10 +699,6 @@ async function installLibrary () {
 
 async function runProgram () {
     const code = $('editor').value;
-    if (isHc05Program(code)) {
-        showError('HC-05 programs run with Upload only.', 'They share the USB serial line, so Run cannot talk to the board while they run.');
-        return;
-    }
     showError('');
     setState('running');
     note('Run');
@@ -745,7 +713,6 @@ async function runProgram () {
 
 async function uploadProgram () {
     const code = $('editor').value;
-    const hc05 = isHc05Program(code) || $('hc05Mode').checked;
     showError('');
     setState('busy');
     const t0 = now();
@@ -757,12 +724,7 @@ async function uploadProgram () {
     link.clear();
     await link.write('\x04');
     await link.readUntil('MPY: soft reboot\r\n', 3000);
-    if (hc05) {
-        await link.reopen(HC05_BAUD);
-        setState('hc05');
-    } else {
-        setState('running');
-    }
+    setState('running');
     ui.monitor = true;
     watchForPrompt();
 }
@@ -799,11 +761,6 @@ async function outputsOff () {
 }
 
 async function stop () {
-    if (ui.state === 'hc05') {
-        note('Stop: hard reset into safe mode, back to 115200');
-        await recover();
-        return;
-    }
     const wasRunMain = ui.monitor;
     await link.write('\x03');
     const t0 = now();
@@ -829,10 +786,6 @@ async function stop () {
 }
 
 async function live (line) {
-    if (ui.state === 'hc05') {
-        await link.write(`${line}\n`);
-        return;
-    }
     log(`>>> ${line}\n`);
     const src = JSON.stringify(line);
     const code = `try:\n _tb_v=eval(${src})\nexcept SyntaxError:\n exec(${src})\nelse:\n if _tb_v is not None:\n  print(repr(_tb_v))\n del _tb_v\n`;
@@ -854,31 +807,11 @@ async function live (line) {
 // ---------------------------------------------------------------------------
 // Firmware install with esptool-js (pinned, loaded only when needed).
 // ---------------------------------------------------------------------------
-class LaptopClassicReset {
-    constructor (transport, resetDelay) {
-        this.transport = transport;
-        this.resetDelay = resetDelay;
-    }
-
-    async reset () {
-        await this.transport.setDTR(false);
-        await this.transport.setRTS(true);
-        await sleep(200);
-        await this.transport.setDTR(true);
-        await this.transport.setRTS(false);
-        await sleep(this.resetDelay);
-        await this.transport.setDTR(false);
-        await sleep(150);
-    }
-}
-
-// Where a MicroPython .bin goes, by the chip id in its header (esp_image_header_t).
-function firmwareTarget (data) {
+// The .bin starts with an esp_image_header_t; its chip id says which chip it is for.
+function checkFirmware (data) {
     if (data.length < 0x10000 || data[0] !== 0xe9) throw new Error('This is not a MicroPython firmware file.');
     const id = data[12] | (data[13] << 8);
-    if (id === 0) return {chip: 'ESP32', address: 0x1000};
-    if (id === 9) return {chip: 'ESP32-S3', address: 0x0};
-    throw new Error(`This firmware is for another chip (chip id ${id}).`);
+    if (id !== 9) throw new Error(`This firmware is for another chip (chip id ${id}).`);
 }
 
 // When BOOT was held to get into download mode, an RTS reset leaves the ESP32-S3 there. A reset by
@@ -896,15 +829,13 @@ async function installFirmware () {
     const file = $('firmwareFile').files[0];
     if (!file) throw new Error('Choose the firmware .bin file first.');
     const data = new Uint8Array(await file.arrayBuffer());
-    const target = firmwareTarget(data);
+    checkFirmware(data);
     const binary = Array.from(data, b => String.fromCharCode(b)).join('');
     note('Loading esptool-js 0.5.7');
-    const {ESPLoader, Transport, ClassicReset, UsbJtagSerialReset} = await import(ESPTOOL_URL);
+    const {ESPLoader, Transport} = await import(ESPTOOL_URL);
     const strategies = [
-        {label: 'auto-reset', mode: 'default_reset', classic: (t, d) => new ClassicReset(t, d)},
-        {label: 'slow auto-reset (laptop USB)', mode: 'default_reset', classic: (t, d) => new LaptopClassicReset(t, Math.max(d || 50, 800))},
-        {label: 'USB-JTAG reset', mode: 'usb_reset', classic: (t, d) => new ClassicReset(t, d)},
-        {label: 'manual BOOT (hold BOOT on the board)', mode: 'default_reset', hold: true, classic: (t, d) => new LaptopClassicReset(t, Math.max(d || 50, 1500))}
+        {label: 'USB reset'},
+        {label: 'USB reset with BOOT held', hold: true}
     ];
     const port = link.port;
     await link.close();
@@ -917,27 +848,17 @@ async function installFirmware () {
             await sleep(2000);
         }
         const transport = new Transport(port, false);
-        const loader = new ESPLoader({
-            transport, baudrate: BAUD, romBaudrate: BAUD, terminal, debugLogging: false,
-            resetConstructors: {classicReset: s.classic, usbJTAGSerialReset: t => new UsbJtagSerialReset(t)}
-        });
+        const loader = new ESPLoader({transport, baudrate: BAUD, romBaudrate: BAUD, terminal, debugLogging: false});
         try {
             note(`Connecting (${s.label})`);
-            const chip = await loader.main(s.mode);
-            if (chip.startsWith('ESP32-S3') !== (target.chip === 'ESP32-S3')) {
-                note(`This file is for ${target.chip}, but the board is ${chip}. Nothing was written.`);
+            const chip = await loader.main('usb_reset');
+            if (!chip.startsWith('ESP32-S3')) {
+                note(`This board is ${chip}, not an ESP32-S3. Nothing was written.`);
                 break;
             }
             note(`Writing firmware to ${chip}`);
-            await loader.writeFlash({fileArray: [{data: binary, address: target.address}], flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep', eraseAll: false, compress: true});
-            if (target.chip === 'ESP32-S3') {
-                await restartS3(loader);
-            } else {
-                await transport.setDTR(false);
-                await transport.setRTS(true);
-                await sleep(100);
-                await transport.setRTS(false);
-            }
+            await loader.writeFlash({fileArray: [{data: binary, address: 0}], flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep', eraseAll: false, compress: true});
+            await restartS3(loader);
             done = true;
         } catch (e) {
             note(`${s.label} failed: ${e.message}`);
@@ -948,13 +869,13 @@ async function installFirmware () {
     }
     if (!done) throw new Error('Could not enter download mode. Close other serial apps, try a USB2 port or another cable, and hold BOOT.');
     await sleep(1500);
-    // The ESP32-S3's USB goes away while it restarts, and may come back as a new port.
-    await link.open((await link.pickPort(false)) || port, BAUD);
+    // The board's USB goes away while it restarts, and may come back as a new port.
+    await link.open((await link.pickPort(false)) || port);
     await probe();
 }
 
 // ---------------------------------------------------------------------------
-// Hardware checks 3, 4 and 5: produce markdown rows for RESULTS.md.
+// Hardware checks 3, 5 and 6: produce markdown rows for RESULTS.md.
 // ---------------------------------------------------------------------------
 function report (text) {
     $('checkReport').value += `${text}\n`;
@@ -976,7 +897,7 @@ async function check3 () {
         await sleep(300);
         link.clear();
         const t0 = now();
-        await link.open(port, BAUD);
+        await link.open(port);
         await sleep(1500);
         const rom = link.has('rst:0x');
         await repl.enterRaw();
@@ -995,35 +916,6 @@ async function check3 () {
         }
     }
     report(`\nsafe mode recovered stuck main.py: **${ok}/10** (${ok === 10 ? 'PASS' : 'FAIL'}); times ms: ${times.join(', ')}`);
-    const res = await fetch('main.py', {cache: 'no-store'});
-    await repl.writeFile('/main.py', new Uint8Array(await res.arrayBuffer()));
-    await probe();
-}
-
-async function check4 () {
-    setState('busy');
-    report(`\n### Check 4 (${header()})`);
-    const prog = "import tinkerbit, time\nbt = tinkerbit.HC05()\nbt.send('ready')\nwhile True:\n    l = bt.read_line()\n    if l is not None:\n        bt.send('echo:' + l)\n    time.sleep_ms(10)\n";
-    let echo = 0;
-    let stops = 0;
-    for (let n = 0; n < 10; n++) {
-        await repl.writeFile('/main.py', enc.encode(prog));
-        await link.write('\x02');
-        await link.readUntil('\r\n', 2000);
-        await link.write('\x04');
-        await link.readUntil('MPY: soft reboot\r\n', 3000);
-        await link.reopen(HC05_BAUD);
-        try {
-            await link.readUntil('ready', 4000);
-            await link.write(`ping${n}\n`);
-            await link.readUntil(`echo:ping${n}`, 3000);
-            echo++;
-        } catch (e) { /* counted as failure */ }
-        setState('hc05');
-        if (await recover(false)) stops++;
-        setState('busy');
-    }
-    report(`| lines echoed at 9600 | Stop recovered | page back at 115200 |\n|---|---|---|\n| ${echo}/10 | **${stops}/10** (${stops === 10 ? 'PASS' : 'FAIL'}) | ${link.baud === BAUD ? 'yes' : 'NO'} |`);
     const res = await fetch('main.py', {cache: 'no-store'});
     await repl.writeFile('/main.py', new Uint8Array(await res.arrayBuffer()));
     await probe();
@@ -1059,7 +951,7 @@ async function check5 () {
     setState('idle');
 }
 
-// Upload, run, stop, again and again: the test that native USB (ESP32-S3) has to pass. Every
+// Upload, run, stop, again and again: the test that the chip's own USB has to pass. Every
 // tenth program ignores Ctrl-C, so it ends with a hard reset into safe mode.
 async function check6 () {
     setState('busy');
@@ -1138,7 +1030,6 @@ $('runBtn').onclick = () => guarded(runProgram);
 $('uploadBtn').onclick = () => guarded(uploadProgram);
 $('installFwBtn').onclick = () => guarded(installFirmware);
 $('check3Btn').onclick = () => guarded(check3);
-$('check4Btn').onclick = () => guarded(check4);
 $('check5Btn').onclick = () => guarded(check5);
 $('check6Btn').onclick = () => guarded(check6);
 // Stop and Recover must work while another action is in progress.
@@ -1153,7 +1044,6 @@ $('recoverBtn').onclick = () => {
     }).catch(reportError).finally(() => { ui.busy = false; });
 };
 $('transferMode').onchange = e => { repl.transfer = e.target.value; };
-$('hc05Mode').onchange = e => { $('hc05Notice').style.display = e.target.checked ? 'block' : 'none'; };
 $('liveInput').addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !e.target.value.trim()) return;
     const line = e.target.value;

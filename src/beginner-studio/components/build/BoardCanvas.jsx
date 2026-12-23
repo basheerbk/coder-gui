@@ -2,19 +2,15 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {moduleById} from '../../domain/modules';
-import {boardPorts, portLinks, portPosition, portUiState, spareJacks, usedPortMap} from '../../domain/ports';
-import {boardScene} from '../../domain/boardLayout';
+import {PORTS, portLinks, portPosition, portUiState, usedPortMap} from '../../domain/ports';
+import {SCENE} from '../../domain/boardLayout';
 
 import BoardArt from './BoardArt.jsx';
-import BoardChip from './BoardChip.jsx';
 import ConnectionsLayer, {SceneDefs} from './ConnectionsLayer.jsx';
-import Port, {SpareJack} from './Port.jsx';
+import Port from './Port.jsx';
 
 /** Screen pixels per world unit: the scene fills the canvas, within limits. */
-const fitScale = (w, h) => {
-    const scene = boardScene();
-    return Math.max(0.7, Math.min(1.8, Math.min(w / scene.w, h / scene.h)));
-};
+const fitScale = (w, h) => Math.max(0.7, Math.min(1.8, Math.min(w / SCENE.w, h / SCENE.h)));
 
 /** Zoom is relative to the fitted scale: 1 = fit. */
 const ZOOM_MIN = 0.5;
@@ -24,10 +20,9 @@ const clampZoom = z => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
 
 const centeredPan = (w, h, zoom = 1) => {
     const s = fitScale(w, h) * zoom;
-    const scene = boardScene();
     return {
-        x: (((w / s) - scene.w) / 2) - scene.x,
-        y: (((h / s) - scene.h) / 2) - scene.y
+        x: (((w / s) - SCENE.w) / 2) - SCENE.x,
+        y: (((h / s) - SCENE.h) / 2) - SCENE.y
     };
 };
 
@@ -327,7 +322,6 @@ const BoardCanvas = () => {
             }}
             onClick={onClick}
         >
-            <BoardChip />
             {wireHint ? (
                 <div
                     role="status"
@@ -366,9 +360,7 @@ const BoardCanvas = () => {
 
                 <g transform={`translate(${pan.x}, ${pan.y})`}>
                     <BoardArt connected={liveLinks} />
-                    {spareJacks().map(jack => <SpareJack key={jack.id} jack={jack} />)}
-
-                    {boardPorts().map(port => {
+                    {PORTS.map(port => {
                         const state = portUiState(port, usedPorts, selectedDef);
                         return (
                             <Port
@@ -378,7 +370,6 @@ const BoardCanvas = () => {
                                 occupied={state.occupied}
                                 compatible={state.compatible}
                                 dimmed={state.dimmed}
-                                cloudLocked={state.cloudLocked}
                                 flashing={flashPortId === port.id}
                                 onClick={() => {
                                     connectToPort(port.id);

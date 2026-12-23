@@ -48,7 +48,7 @@ export default {
     id: 'strip',
     name: 'NeoPixel Bar (10 LEDs)',
     category: 'output',
-    defaultPort: 'N01',
+    defaultPort: 'D1',
     spec: {
         w: W,
         h: H,

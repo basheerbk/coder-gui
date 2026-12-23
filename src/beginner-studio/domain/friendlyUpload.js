@@ -3,7 +3,7 @@
  * available under "Details"; beginners only see these short lines.
  */
 
-const BOOT_TIP = 'Tip: some laptops need the BOOT button on the board held down while uploading.';
+const RESTART_TIP = 'Tip: press RESET on the board once, then try again.';
 
 const ERRORS = [
     {re: /chrome or edge|not supported/i, text: 'Open this page in Chrome or Edge on a computer to upload.'},
@@ -19,10 +19,8 @@ const ERRORS = [
         tip: 'Update board keeps your parts and blocks here; only the program on the board is replaced.'},
     // Above the BOOT line further down: holding BOOT is what put the board in this state.
     {re: /waiting for new firmware/i, raw: true},
-    {re: /this project is for the/i,
-        raw: true,
-        tip: 'Plug in the right board, or switch the project to the board you have.'},
-    {re: /(micropython|tinkerbit) firmware|different chip|not a tinkerbit board/i, raw: true},
+    {re: /studio works only with/i, raw: true, tip: 'Plug in your TinkerBit board, then try again.'},
+    {re: /(micropython|tinkerbit) firmware|different chip/i, raw: true},
     {re: /micropython did not start|did not come back/i, raw: true},
     {re: /stopped answering/i, text: 'The board stopped answering. Check the USB cable, then press Upload again.'},
     {re: /https|secure context/i, text: 'Open TinkerBit from https://tinkerbit.io to upload.'},
@@ -34,9 +32,10 @@ const ERRORS = [
         text: 'Cannot reach TinkerBit to get your program ready. Check the internet and try again.'},
     {re: /busy|in use|locked|already open|failed to open serial/i,
         text: 'Close other apps using the board (like Arduino IDE), then try again.'},
+    // Only Update board needs the chip's flashing mode. With the board on its own USB, BOOT counts when it starts.
     {re: /download mode|boot|timed out|could not enter|failed to connect with the device|wrong boot mode/i,
-        tip: 'Keep holding BOOT until the percent starts going up. Still stuck? Try another USB port or cable.',
-        text: 'Hold the BOOT button on the board and press Upload again.'},
+        text: 'Hold BOOT on the board, press RESET once, then let go of BOOT. Now press Update board again.',
+        tip: 'Still stuck? Try another USB port or cable.'},
     {re: /connect your board first/i, text: 'Plug in your board with the USB cable, then press Connect board.'},
     {re: /no code|code is empty|add blocks/i, text: 'Add some blocks first, then press Upload.'},
     {re: /cancel/i, text: 'Upload stopped.'}
@@ -101,10 +100,10 @@ const friendlyUpload = ({phase, message, connected, supported}) => {
         return {
             tone: 'error',
             text: hit ? (hit.raw ? String(message) : hit.text) : UNKNOWN_ERROR,
-            tip: hit ? (hit.tip || '') : BOOT_TIP
+            tip: hit ? (hit.tip || '') : RESTART_TIP
         };
     }
     return {tone: 'idle', text: connected ? 'Board connected' : '', tip: ''};
 };
 
-export {BOOT_TIP, friendlyUpload};
+export {RESTART_TIP, friendlyUpload};

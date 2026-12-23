@@ -111,7 +111,7 @@ export default {
     id: 'rfid',
     name: 'RFID RC522',
     category: 'sensor',
-    defaultPort: 'TOP-R',
+    defaultPort: 'MD',
     spec: {
         w: W,
         h: H,

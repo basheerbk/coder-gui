@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {AI_LIMITS} from '../domain/ai/aiKinds';
 import {parseAiLine} from '../domain/ai/aiLine';
+import studioBoard from '../domain/board';
 import {createLineSplitter} from '../domain/cloudProgress';
 
 // The recorder says hello every 2 s; after this long without one, it is not running.
@@ -21,10 +22,9 @@ const loadUploadState = () => import('../../lib/web-serial/upload-state');
  * @param {number} options.count features per example for these parts
  * @param {Function} options.onTake (thingId, examples) when a recording ends with examples
  * @param {Function} options.setBusy tells the studio a recording is running (pauses undo)
- * @param {number} options.baud the rate the recorder prints at
  * @returns {object} board state, live readings and recording controls
  */
-const useAiRecorder = ({active, kind, sig, count, onTake, setBusy, baud}) => {
+const useAiRecorder = ({active, kind, sig, count, onTake, setBusy}) => {
     const [board, setBoard] = useState('waiting');
     const [level, setLevel] = useState(0);
     const [latest, setLatest] = useState(null);
@@ -112,7 +112,7 @@ const useAiRecorder = ({active, kind, sig, count, onTake, setBusy, baud}) => {
                 if (stopped || uploadState.isUploadInProgress() || mon.isSerialMonitoring()) {
                     return;
                 }
-                await mon.startSerialMonitor(baud);
+                await mon.startSerialMonitor(studioBoard.baud);
             } catch (err) {
                 // Port busy or unplugged: the page shows "waiting" and offers to connect again.
             }
@@ -153,7 +153,7 @@ const useAiRecorder = ({active, kind, sig, count, onTake, setBusy, baud}) => {
                 }
             }).catch(() => {});
         };
-    }, [active, onLine, baud]);
+    }, [active, onLine]);
 
     // A changed part list means the recorder on the board no longer matches.
     useEffect(() => {

@@ -2,6 +2,8 @@
 
 Status: plan, not started. Based on the draft "Edge AI Teach Mode" plan, checked against the code on `main` (commit 7ab6a5e4 plus uncommitted MPU6050 work in `condition.js` and `sensorReads.js`).
 
+**Update 2026-12-23:** built, but on MicroPython instead of C (see [MICROPYTHON_MIGRATION_PLAN.md](MICROPYTHON_MIGRATION_PLAN.md), Phase 1, and ARCHITECTURE.md section 4.7). This is the first draft, for the older board; its C files and check scripts are gone.
+
 ## Goal
 Students record examples from the motion sensor, the microphone or their wired kit sensors. The browser trains a tiny kNN model, and Upload writes it into the sketch as plain C, so the ESP32 recognises things offline. Nothing changes on the compile server.
 

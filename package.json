@@ -20,7 +20,6 @@
     "test:unit": "",
     "test:smoke": "jest --runInBand test[\\\\/]smoke",
     "test:beginner": "jest --runInBand --testPathIgnorePatterns node_modules -- \"unit.(beginner-studio|iot|site)|advanced-mode|maker-esp32\"",
-    "check:templates": "node scripts/check-templates.js && node scripts/check-kit-projects.js",
     "watch": "cross-env NODE_OPTIONS=--openssl-legacy-provider webpack --colors --watch"
   },
   "author": "Massachusetts Institute of Technology",
