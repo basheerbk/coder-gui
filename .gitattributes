@@ -47,3 +47,6 @@ TRADEMARK text eol=lf
 *.example text eol=lf
 
 # Use CRLF for Windows-specific file types
+
+# Read by the ESP-IDF build in a Linux container: a CR would end up inside the values.
+firmware/micropython/firmware/boards/** text eol=lf

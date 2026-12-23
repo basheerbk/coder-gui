@@ -12,6 +12,9 @@ Models what the test page talks to over USB serial:
   * UART0 baud changes (machine.UART(0, baudrate=...)) that survive soft reset, and garbled
     bytes when host and board baud rates differ;
   * flash as a host folder.
+chip="esp32s3" is the TinkerBit ESP32-S3: other GPIO, ADC and PWM facts, its own jack map, and
+native USB in place of a UART, so no baud rate can garble bytes. A hard reset still goes through
+RTS (the USB Serial/JTAG does the same as the reset circuit). USB re-enumeration is not modelled.
 Python code runs in CPython with fake machine/network/dht/... modules (sim/mocks.py).
 """
 import builtins
@@ -34,6 +37,8 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTO = os.path.dirname(HERE)
 LIB_DIR = os.path.join(PROTO, "lib")
+# Boards whose jack map is not lib/tinkerbit/board.py: the folder that holds theirs.
+JACK_MAPS = {"esp32s3": os.path.join(PROTO, "firmware", "boards", "TINKERBIT_S3")}
 FROZEN_BOOT = os.path.join(PROTO, "firmware", "frozen", "_boot.py")
 
 CTRL_A, CTRL_B, CTRL_C, CTRL_D, CTRL_E = 1, 2, 3, 4, 5
@@ -107,9 +112,12 @@ class _Stdout:
 
 
 class Board:
-    def __init__(self, flash_dir, firmware="stage_a", on_output=None, boot_ms=700, uid=b"\x24\x6f\x28\xa1\xb2\xc3"):
+    def __init__(self, flash_dir, firmware="stage_a", on_output=None, boot_ms=700, uid=b"\x24\x6f\x28\xa1\xb2\xc3", chip="esp32"):
         if firmware not in ("stage_a", "stage_b", "none"):
             raise ValueError(firmware)
+        if chip not in mocks.CHIPS:
+            raise ValueError(chip)
+        self.chip = chip
         self.flash_dir = os.path.abspath(flash_dir)
         os.makedirs(self.flash_dir, exist_ok=True)
         self.firmware = firmware
@@ -159,6 +167,8 @@ class Board:
         self.dht = {}
         self.dht_default = (24, 55)
         self.i2c_devices = {0x3C: OledDevice(), 0x68: Mpu6050Device(), 0x57: Max30102Device(self)}
+        self.i2c_bus_devices = {}
+        self.i2c_pins = {}
         self.i2c_freq = None
         self.spi_device = Rc522Device()
         self.ble = _ble_state()
@@ -197,7 +207,7 @@ class Board:
         with self._lock:
             if self.in_reset or self._thread is None:
                 return
-            garbled = self.host_baud != self.uart_baud
+            garbled = self._garbled()
             for b in data:
                 if garbled:
                     b = _garble(b)
@@ -236,6 +246,10 @@ class Board:
             elif not en_low and self.in_reset:
                 self.in_reset = False
                 self._start(mocks.PWRON_RESET, download=self.dtr and not self.rts)
+
+    def _garbled(self):
+        """UART only: native USB has no baud rate to get wrong."""
+        return self.chip == "esp32" and self.host_baud != self.uart_baud
 
     def set_host_baud(self, baud):
         with self._lock:
@@ -302,7 +316,7 @@ class Board:
     def out_raw(self, data):
         with self._lock:
             self.check()
-            if self.host_baud != self.uart_baud:
+            if self._garbled():
                 data = bytes(_garble(b) for b in data)
             self.on_output(bytes(data))
 
@@ -468,6 +482,9 @@ class Board:
         m.__dict__["__builtins__"] = self._builtins
         if pkgdir:
             m.__path__ = [pkgdir]
+            if full == "tinkerbit" and pkgdir.startswith(LIB_DIR) and self.chip in JACK_MAPS:
+                # Frozen into this board's firmware by its own manifest.py.
+                m.__path__.insert(0, os.path.join(JACK_MAPS[self.chip], "tinkerbit"))
             m.__package__ = full
         else:
             m.__package__ = full.rpartition(".")[0]

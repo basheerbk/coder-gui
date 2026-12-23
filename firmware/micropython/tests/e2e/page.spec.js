@@ -291,3 +291,14 @@ test('Stage B firmware: frozen library, safe mode into raw REPL', async ({page, 
     await expect(status(page)).toHaveText('Ready', {timeout: 20000});
     await expect(page.locator('#boardInfo')).toContainText('(tinkerbit)');
 });
+
+test('ESP32-S3 board: check 6 uploads again and again and reports', async ({page, request}) => {
+    await resetSim(request, {firmware: 'stage_b', chip: 'esp32s3'});
+    await openPage(page, {query: '?uploads=12'});
+    await connectReady(page);
+    await expect(page.locator('#boardInfo')).toContainText('TinkerBit ESP32-S3');
+    await page.click('summary');
+    await page.click('#check6Btn');
+    await expect(page.locator('#checkReport')).toHaveValue(/12\/12\*\* \(PASS\); hard resets into safe mode: 1\/1/, {timeout: 50000});
+    await expect(status(page)).toHaveText('Ready', {timeout: 10000});
+});

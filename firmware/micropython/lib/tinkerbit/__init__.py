@@ -1,4 +1,4 @@
-# TinkerBit library: kit parts by jack name. GPIO numbers live only in board.py.
+# TinkerBit library: kit parts by jack name. GPIO numbers and jack rules live only in board.py.
 import gc
 import json
 import os
@@ -10,7 +10,7 @@ from machine import Pin
 
 from . import board
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 API = 2
 
 ANALOG_SAMPLES = 12
@@ -30,7 +30,7 @@ _parts = {}
 _begun = False
 _radio = False
 _ble = False
-_i2c = None
+_i2c = {}
 _pwms = []
 _said = {}
 
@@ -97,6 +97,7 @@ def info():
         fw = "stock"
     gc.collect()
     data = {
+        "id": board.ID,
         "board": board.BOARD,
         "rev": board.REV,
         "mcu": board.MCU,
@@ -117,9 +118,10 @@ def info():
 def begin():
     """Put every output in a safe state. Safe to call more than once."""
     global _begun
-    for name in board.SAFE_HIGH:
-        for gpio in board.JACKS[name]["pins"].values():
-            Pin(gpio, Pin.OUT, value=1)
+    for names, level in ((board.SAFE_HIGH, 1), (board.SAFE_LOW, 0)):
+        for name in names:
+            for gpio in board.JACKS[name]["pins"].values():
+                Pin(gpio, Pin.OUT, value=level)
     _begun = True
 
 
@@ -148,45 +150,57 @@ def _bus_of(jack):
     return board.JACKS[jack].get("bus", jack)
 
 
-def _check(cls, jack):
+def _use(cls):
+    """(default jack, where it goes in words, jack kinds that fit) on this board."""
+    use = board.USES.get(cls.USE)
+    if use is None:
+        _fail("The {} does not work with the {} board.".format(cls.NAME, board.BOARD))
+    return use
+
+
+def _adc2_off(name, jack=None):
+    """The message for a part on a jack that WiFi switches off (Maker ESP32 A jacks)."""
+    came = " from {}".format(jack) if jack else ""
+    return "A ports are off while Cloud/WiFi is on. Move the {}{} to {}".format(name, came, board.USES["io"][0])
+
+
+def _check(cls, jack, where, kinds):
     spec = board.jack(jack)
     if spec is None:
         _fail("There is no jack called {}. Jacks: {}".format(jack, ", ".join(board.JACK_NAMES)))
     kind = spec["kind"]
-    if kind not in cls.KINDS:
+    if kind not in kinds:
         if kind == "ultra":
-            _fail("D5 is only for the distance sensor (HC-SR04). Plug the {} into {}.".format(cls.NAME, cls.WHERE))
-        _fail("The {} can't go on {}. Use {}.".format(cls.NAME, jack, cls.WHERE))
-    if cls.ANALOG and not spec.get("adc2"):
-        _fail("The {} needs an A jack ({}).".format(cls.NAME, cls.WHERE))
+            _fail("{} is only for the distance sensor (HC-SR04). Plug the {} into {}.".format(jack, cls.NAME, where))
+        _fail("The {} can't go on {}. Use {}.".format(cls.NAME, jack, where))
+    if cls.USE == "analog" and not spec.get("analog"):
+        _fail("The {} needs an A jack ({}).".format(cls.NAME, where))
     for other in spec.get("shares", ()):
         if other in _parts:
             _fail("{} and {} can't be used together (they share a wire). Unplug one.".format(jack, other))
     if spec.get("adc2") and _wifi_on():
-        _fail("A ports are off while Cloud/WiFi is on. Move the {} to D13, or turn Cloud off.".format(cls.NAME))
+        _fail(_adc2_off(cls.NAME) + ", or turn Cloud off.")
     if spec.get("boot"):
-        _say_once(jack, "Note: A4 is the BOOT pin. If the board will not start, unplug the {} from A4.".format(cls.NAME))
+        _say_once(jack, "Note: {} is the BOOT pin. If the board will not start, unplug the {} from {}.".format(jack, cls.NAME, jack))
 
 
 class _Part:
-    KINDS = ("io",)
-    DEFAULT = "D13"
+    USE = "io"  # the entry in board.USES
     NAME = "part"
-    WHERE = "D13 or A1-A4"
-    ANALOG = False
     SHARED_BUS = False
 
     def __new__(cls, jack=None):
-        jack = jack or cls.DEFAULT
-        # Parts on the shared I2C bus are cached per bus and type (I2C and I2C1 are the same
-        # wires); every other part owns its jack.
+        default, where, kinds = _use(cls)
+        jack = jack or default
+        # Parts on an I2C bus are cached per bus and type (on the Maker ESP32, I2C and I2C1
+        # are the same wires); every other part owns its jack.
         key = (_bus_of(jack), cls.__name__) if cls.SHARED_BUS and jack in board.JACKS else jack
         part = _parts.get(key)
         if part is not None:
             if type(part) is cls:
                 return part
             _fail("{} already has the {}. One part per jack: pick another jack.".format(jack, part.NAME))
-        _check(cls, jack)
+        _check(cls, jack, where, kinds)
         if not _begun:
             begin()
         part = object.__new__(cls)
@@ -198,8 +212,8 @@ class _Part:
     def __init__(self, jack=None):
         pass
 
-    def _gpio(self, role="sig"):
-        return board.pin(self.jack, role)
+    def _gpio(self, role=None):
+        return board.pin(self.jack, role or board.PART_PINS.get(type(self).__name__, "sig"))
 
     def _setup(self):
         pass
@@ -248,6 +262,7 @@ class _Output(_Part):
 
 class Led(_Output):
     NAME = "LED"
+    USE = "led"
 
     def toggle(self):
         self._write(0 if self.value() else 1)
@@ -379,11 +394,9 @@ class Servo(_Part):
 
 
 class Motors(_Part):
-    """L293D on MD: motor A and motor B, speed 0-255 forward or backward."""
+    """Motor driver on MD (L293D or DRV8833): motor A and motor B, speed 0-255 forward or backward."""
     NAME = "motor driver"
-    KINDS = ("motor",)
-    DEFAULT = "MD"
-    WHERE = "MD"
+    USE = "motor"
     FREQ = 1000
     PINS = {"A": ("a1", "a2"), "B": ("b1", "b2")}
 
@@ -421,9 +434,7 @@ class Motors(_Part):
 class Relay4(_Part):
     """4-channel relay board on MD. Active-low: a channel is on while its pin is LOW."""
     NAME = "4-channel relay"
-    KINDS = ("motor",)
-    DEFAULT = "MD"
-    WHERE = "MD"
+    USE = "relay4"
     ROLES = ("a1", "a2", "b1", "b2")
 
     def _setup(self):
@@ -445,9 +456,7 @@ class Stepper(_Part):
     """4-wire stepper on ST, same step order as the Arduino Stepper library (200 steps a turn).
     ST has a strapping pin (see board.py): the coils are left off after every move."""
     NAME = "stepper motor"
-    KINDS = ("stepper",)
-    DEFAULT = "ST"
-    WHERE = "ST"
+    USE = "stepper"
     STEPS_PER_TURN = 200
     SEQUENCE = ((1, 0, 1, 0), (0, 1, 1, 0), (0, 1, 0, 1), (1, 0, 0, 1))
 
@@ -477,6 +486,7 @@ class Stepper(_Part):
 
 class Button(_Part):
     NAME = "button"
+    USE = "button"
 
     def _setup(self):
         self._pin = Pin(self._gpio(), Pin.IN, Pin.PULL_UP)
@@ -523,16 +533,15 @@ class Flame(_Detector):
 
 class Pot(_Part):
     NAME = "potentiometer"
-    DEFAULT = "A1"
-    WHERE = "A1-A4"
-    ANALOG = True
+    USE = "analog"
 
     def _setup(self):
         self._adc = machine.ADC(Pin(self._gpio()), atten=machine.ADC.ATTN_11DB)
 
     def raw(self):
         """One 0-4095 reading, averaged over ANALOG_SAMPLES."""
-        if _wifi_on():
+        adc2 = board.JACKS[self.jack].get("adc2")
+        if adc2 and _wifi_on():
             _fail("A ports are off while Cloud/WiFi is on. Turn Cloud off to read the {}.".format(self.NAME))
         total = 0
         try:
@@ -540,6 +549,8 @@ class Pot(_Part):
                 total += self._adc.read_u16() >> 4
                 time.sleep_us(100)
         except OSError:
+            if not adc2:
+                raise
             _fail("A ports are off while Cloud/WiFi is on. Turn Cloud off to read the {}.".format(self.NAME))
         return total // ANALOG_SAMPLES
 
@@ -580,9 +591,7 @@ class Soil(Pot):
 
 class Ultrasonic(_Part):
     NAME = "distance sensor"
-    KINDS = ("ultra",)
-    DEFAULT = "D5"
-    WHERE = "D5"
+    USE = "ultra"
 
     def _setup(self):
         self._trig = Pin(self._gpio("trig"), Pin.OUT, value=0)
@@ -618,9 +627,7 @@ def _time_to_look(part):
 class Rfid(_Part):
     """RC522 card reader on 3D."""
     NAME = "RFID reader"
-    KINDS = ("spi",)
-    DEFAULT = "3D"
-    WHERE = "3D"
+    USE = "spi"
 
     def _setup(self):
         self._ss = Pin(self._gpio("ss"), Pin.OUT, value=1)
@@ -661,7 +668,7 @@ class Rfid(_Part):
 
 class DHT11(_Part):
     NAME = "DHT11"
-    DEFAULT = "A1"
+    USE = "dht"
 
     def _setup(self):
         import dht
@@ -682,7 +689,7 @@ class DHT11(_Part):
         except OSError:
             self._t = -1
             self._h = -1
-            _say_once("dht", "DHT11 not answering: plug it into A1 and check the cable.")
+            _say_once("dht", "DHT11 not answering: plug it into {} and check the cable.".format(board.USES["dht"][0]))
 
     def temperature(self):
         self._measure()
@@ -696,20 +703,24 @@ class DHT11(_Part):
         return self.temperature()
 
 
-def i2c():
-    """The shared I2C bus (I2C and I2C1 jacks), created once at 100 kHz."""
-    global _i2c
-    if _i2c is None:
-        pins = board.JACKS["I2C"]["pins"]
-        _i2c = machine.I2C(0, scl=Pin(pins["scl"]), sda=Pin(pins["sda"]), freq=board.I2C_FREQ)
-    return _i2c
+def i2c(jack=None):
+    """The I2C bus of a jack (the usual I2C jack when none is given), created once at 100 kHz.
+    Jacks on the same wires share one bus."""
+    jack = jack or board.USES["i2c"][0]
+    bus = _bus_of(jack)
+    if bus not in _i2c:
+        spec = board.JACKS[jack]
+        pins = spec["pins"]
+        _i2c[bus] = machine.I2C(spec["port"], scl=Pin(pins["scl"]), sda=Pin(pins["sda"]), freq=board.I2C_FREQ)
+    return _i2c[bus]
 
 
 class _I2CPart(_Part):
-    KINDS = ("i2c",)
-    DEFAULT = "I2C"
-    WHERE = "I2C or I2C1"
+    USE = "i2c"
     SHARED_BUS = True
+
+    def _bus(self):
+        return i2c(self.jack)
 
 
 class Oled(_I2CPart):
@@ -724,9 +735,9 @@ class Oled(_I2CPart):
         if self._dev is None:
             import ssd1306
             try:
-                self._dev = ssd1306.SSD1306_I2C(128, 64, i2c(), addr=self.ADDR)
+                self._dev = ssd1306.SSD1306_I2C(128, 64, self._bus(), addr=self.ADDR)
             except OSError:
-                _fail("OLED screen not found on I2C: check the cable.")
+                _fail("OLED screen not found on {}: check the cable.".format(self.jack))
         return self._dev
 
     def text(self, message, line=0):
@@ -768,7 +779,7 @@ class Motion(_I2CPart):
         self._shake = -1
 
     def _write(self, reg, value):
-        i2c().writeto_mem(self._addr, reg, bytes([value]))
+        self._bus().writeto_mem(self._addr, reg, bytes([value]))
 
     def _begin(self):
         for addr in (0x68, 0x69):
@@ -797,7 +808,7 @@ class Motion(_I2CPart):
                 _say_once("mpu", "MPU6050 not found - check the I2C cable")
                 return None
         try:
-            raw = i2c().readfrom_mem(self._addr, 0x3B, 14)
+            raw = self._bus().readfrom_mem(self._addr, 0x3B, 14)
         except OSError:
             self._ready = False
             self._retry_at = time.ticks_ms()
@@ -866,7 +877,7 @@ class Heartbeat(_I2CPart):
         if self._dev is None and _time_to_look(self):
             from .max30102 import MAX30102, BeatDetector
 
-            dev = MAX30102(i2c())
+            dev = MAX30102(self._bus())
             try:
                 found = dev.begin()
             except OSError:
@@ -918,9 +929,7 @@ class HC05(_Part):
     """HC-05 on the UART jack. It shares UART0 with USB serial and the REPL, so a program
     that uses it runs from Upload only and Stop needs a hard reset."""
     NAME = "HC-05"
-    KINDS = ("uart",)
-    DEFAULT = "UART"
-    WHERE = "UART"
+    USE = "uart"
     BAUD = 9600
 
     def _setup(self):
@@ -955,9 +964,7 @@ class Ble(_Part):
     """Bluetooth LE built into the board, with the service phone apps used with the Arduino
     code. Cloud and Bluetooth never run together."""
     NAME = "Bluetooth"
-    KINDS = ("onboard",)
-    DEFAULT = "ESP"
-    WHERE = "ESP (built in)"
+    USE = "ble"
 
     def _setup(self):
         self._dev = None

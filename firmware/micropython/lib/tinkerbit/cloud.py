@@ -107,7 +107,7 @@ def begin(ssid=None, pw=None, host=None, device_id=None, token=None):
     for part in tinkerbit._parts.values():
         spec = tinkerbit.board.jack(part.jack) or {}
         if spec.get("adc2"):
-            raise tinkerbit.TinkerBitError("A ports are off while Cloud/WiFi is on. Move the {} from {} to D13.".format(part.NAME, part.jack))
+            raise tinkerbit.TinkerBitError(tinkerbit._adc2_off(part.NAME, part.jack) + ".")
     cfg = _config() if None in (ssid, host, device_id) else {}
     ssid = ssid or cfg["wifi_ssid"]
     pw = pw if pw is not None else cfg.get("wifi_password", "")

@@ -23,4 +23,12 @@ require("upysh")
 
 # TinkerBit additions.
 require("ssd1306")
-package("tinkerbit", base_path="../lib")
+# jack_map is the folder whose tinkerbit/board.py goes in; every board but the Maker ESP32
+# passes its own (boards/<board>/manifest.py). The rest of the library is the same everywhere.
+options.defaults(jack_map="../lib")
+package(
+    "tinkerbit",
+    files=("__init__.py", "ble.py", "cloud.py", "max30102.py", "rc522.py"),
+    base_path="../lib",
+)
+package("tinkerbit", files=("board.py",), base_path=options.jack_map)

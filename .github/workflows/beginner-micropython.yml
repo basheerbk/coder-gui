@@ -47,18 +47,24 @@ jobs:
         run: python -m pytest tests -q -p no:cacheprovider --ignore=tests/e2e
 
   firmware:
-    name: Build the TinkerBit firmware
+    name: Build the TinkerBit firmware (${{ matrix.board }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {board: esp32, chip: esp32, size: size.txt}
+          - {board: s3, chip: esp32s3, size: size-esp32s3.txt}
     if: github.event_name == 'workflow_dispatch' && inputs.build_firmware
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: bash firmware/micropython/firmware/build.sh
+      - run: bash firmware/micropython/firmware/build.sh ${{ matrix.board }}
       - name: SHA-256 for installFirmware.js
-        run: sha256sum firmware/micropython/firmware/build/tinkerbit-stage-b-esp32.bin | tee firmware/micropython/firmware/build/SHA256SUMS
+        run: sha256sum firmware/micropython/firmware/build/tinkerbit-stage-b-${{ matrix.chip }}.bin | tee firmware/micropython/firmware/build/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: tinkerbit-firmware
+          name: tinkerbit-firmware-${{ matrix.board }}
           path: |
-            firmware/micropython/firmware/build/tinkerbit-stage-b-esp32.bin
-            firmware/micropython/firmware/build/size.txt
+            firmware/micropython/firmware/build/tinkerbit-stage-b-${{ matrix.chip }}.bin
+            firmware/micropython/firmware/build/${{ matrix.size }}
             firmware/micropython/firmware/build/SHA256SUMS

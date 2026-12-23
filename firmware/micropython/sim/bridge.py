@@ -89,7 +89,8 @@ class Bridge:
                 os.makedirs(os.path.dirname(real), exist_ok=True)
                 with open(real, "w", encoding="utf-8", newline="") as f:
                     f.write(text)
-            board = Board(flash, firmware=opts.get("firmware", "stage_a"), on_output=self._out, boot_ms=opts.get("boot_ms", 300))
+            board = Board(flash, firmware=opts.get("firmware", "stage_a"), on_output=self._out, boot_ms=opts.get("boot_ms", 300),
+                          chip=opts.get("chip", "esp32"))
             board.dtr = board.rts = False
             self.board = board
             board.power_on()

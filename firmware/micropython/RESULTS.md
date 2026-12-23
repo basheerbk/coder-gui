@@ -381,3 +381,19 @@ Unless a bullet says otherwise, nothing below was observed on a real ESP32.
 - Check 2 raises the CPU to 240 MHz (MicroPython starts the ESP32 at 160 MHz).
 - `cloud.begin()` takes the spec's arguments but they are optional: anything missing
   comes from `/config.json`, which is the only place credentials should live.
+
+## TinkerBit ESP32-S3 (Phase 1 of docs/ESP32_S3_PLAN.md)
+
+Simulator only so far (2026-12-23). The firmware has **not been built** and nothing has run on a
+real S3 board.
+
+| Test | Pass means | Simulator | Real board |
+|---|---|---|---|
+| `build.sh s3` | builds, `size-esp32s3.txt` recorded | not possible | |
+| Flash from Chrome at 0x0, connect | header says `TinkerBit ESP32-S3` | connect only | |
+| Check 3: safe mode | 10/10 | 3/3 (pytest) | |
+| RST, then unplug and replug | Connect works again | not modelled | |
+| Check 6: 100 uploads in a row | 100/100, 10/10 hard resets | 12/12, 1/1 | |
+
+If Check 6 fails because the USB port drops data or disappears, use TinyUSB instead (the plan's
+stop point).

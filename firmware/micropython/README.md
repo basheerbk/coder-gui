@@ -9,7 +9,8 @@ folder depends on it. Results go in [RESULTS.md](RESULTS.md).
 
 | Path | What it is |
 |---|---|
-| `lib/tinkerbit/board.py` | The jack map. The only file that knows GPIO numbers. |
+| `lib/tinkerbit/board.py` | The Maker ESP32's jack map: GPIO numbers, which part goes on which jack, and the words for error messages. |
+| `firmware/boards/TINKERBIT_S3/` | The TinkerBit ESP32-S3: its own `tinkerbit/board.py`, and its MicroPython board definition. The rest of the library is shared. |
 | `lib/tinkerbit/__init__.py` | The `tinkerbit` library (parts, jack ownership, friendly errors, `info()`). |
 | `lib/tinkerbit/cloud.py` | Cloud API (`begin/set/send/alert/switch/slider/connected/status/end`). Stage B firmware only. |
 | `lib/ssd1306.py` | OLED driver, vendored from micropython-lib (MIT). |
@@ -47,7 +48,7 @@ folder depends on it. Results go in [RESULTS.md](RESULTS.md).
 
    Replace `COM5` with your port. Stay at 115200: CP210x corrupts data above it.
 
-### Build and flash Stage B
+### Build and flash Stage B (Maker ESP32)
 
 Needs Docker (on Windows: Docker Desktop, then run the script from WSL or Git Bash).
 
@@ -67,6 +68,34 @@ Flash it the same way as Stage A (page or esptool, `erase_flash` first). The fro
 library wins over a leftover `/lib/tinkerbit` from Stage A because `.frozen` comes before
 `/lib` on `sys.path`, but erasing keeps the results clean.
 
+### Build and flash the ESP32-S3 (TinkerBit ESP32-S3 board, WROOM-1 N16R8)
+
+```
+cd firmware/micropython/firmware
+./build.sh s3
+```
+
+Output: `firmware/build/tinkerbit-stage-b-esp32s3.bin`, **written at `0x0`** (not `0x1000`), and
+`size-esp32s3.txt`. The test page picks the address from the file by itself and refuses a file for
+the other chip. With esptool (hold BOOT and press RST if it cannot connect):
+
+```
+python -m esptool --chip esp32s3 --port COM5 erase_flash
+python -m esptool --chip esp32s3 --port COM5 write_flash 0x0 tinkerbit-stage-b-esp32s3.bin
+```
+
+The S3 has no USB-serial chip. The firmware uses the chip's own USB Serial/JTAG (TinyUSB is off),
+so the port keeps the same identity (303A:1001) while a program runs and while flashing. There is
+no stock-MicroPython Stage A for this board.
+
+**First test on a real S3 board**, on the test page in Chrome:
+
+1. Install the firmware, then Connect. The header must say `TinkerBit ESP32-S3`.
+2. Run the default program: the USR light blinks.
+3. Press RST, then unplug and replug the cable. Each time Connect must work again.
+4. Hardware checks > **Check 3** (safe mode 10 of 10), then **Check 6** (100 uploads in a row,
+   10 of them ended by a hard reset). Copy the report into RESULTS.md.
+
 ## Use the test page
 
 Web Serial needs desktop Chrome or Edge and a secure origin; `localhost` counts. The page
@@ -79,7 +108,7 @@ python -m http.server 8000
 
 Open <http://localhost:8000/>.
 
-1. **Connect.** The picker only lists CP210x and CH340/CH9102 boards. If nothing is
+1. **Connect.** The picker only lists CP210x, CH340/CH9102 and ESP32-S3 boards. If nothing is
    listed, try a data cable (charge-only cables are common). If the port is busy, close
    Arduino IDE, Thonny, PuTTY and other TinkerBit tabs. After the first pick the page
    reconnects by itself (`getPorts()` and the `connect` event).

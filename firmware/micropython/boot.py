@@ -1,5 +1,5 @@
 # TinkerBit boot.py.
-# 1. Relays off (active-low outputs driven HIGH) and the last program's pumps, locks and
+# 1. Relays off (active-low outputs driven HIGH), motors off and the last program's pumps, locks and
 #    buzzers LOW, as early as possible. Only board.py is read here: importing the whole
 #    library would mean compiling it on every boot.
 # 2. Serial safe mode (Stage A, stock MicroPython): if "TB_SAFE\n" arrives within SAFE_MS,
@@ -16,14 +16,16 @@ def _tb_relays_off():
     try:
         with open("/lib/tinkerbit/board.py") as f:
             exec(f.read(), ns)
-        jacks, safe_high = ns["JACKS"], ns["SAFE_HIGH"]
+        jacks, safe_high, safe_low = ns["JACKS"], ns["SAFE_HIGH"], ns.get("SAFE_LOW", ())
     except OSError:
         from tinkerbit import board  # frozen in Stage B firmware
 
         jacks, safe_high = board.JACKS, board.SAFE_HIGH
-    for name in safe_high:
-        for gpio in jacks[name]["pins"].values():
-            Pin(gpio, Pin.OUT, value=1)
+        safe_low = getattr(board, "SAFE_LOW", ())  # firmware before library 0.3.0 has none
+    for names, level in ((safe_high, 1), (safe_low, 0)):
+        for name in names:
+            for gpio in jacks[name]["pins"].values():
+                Pin(gpio, Pin.OUT, value=level)
     # Pumps, locks and buzzers the last program used (the library writes this file).
     try:
         import json

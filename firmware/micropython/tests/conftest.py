@@ -14,14 +14,20 @@ from board_sim import Board  # noqa: E402
 from host import Host  # noqa: E402
 
 
-def _load_board_map():
-    spec = importlib.util.spec_from_file_location("tb_board_map", os.path.join(PROTO, "lib", "tinkerbit", "board.py"))
+JACK_MAPS = {
+    "esp32": "lib/tinkerbit/board.py",
+    "esp32s3": "firmware/boards/TINKERBIT_S3/tinkerbit/board.py",
+}
+
+
+def load_board_map(chip="esp32"):
+    spec = importlib.util.spec_from_file_location("tb_board_map_" + chip, os.path.join(PROTO, JACK_MAPS[chip]))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-BOARD_MAP = _load_board_map()
+BOARD_MAP = load_board_map()
 
 
 def gpio(jack, role="sig"):
@@ -37,8 +43,9 @@ def read(rel):
 LIBRARY_MODULES = ("__init__", "board", "rc522", "max30102", "ble")
 
 
-def library_files(with_main=True):
+def library_files(with_main=True, chip="esp32"):
     files = {"/lib/tinkerbit/%s.py" % m: read("lib/tinkerbit/%s.py" % m) for m in LIBRARY_MODULES}
+    files["/lib/tinkerbit/board.py"] = read(JACK_MAPS[chip])
     files.update({
         "/lib/ssd1306.py": read("lib/ssd1306.py"),
         # Edge AI is not frozen into the firmware yet: Studio writes it as a file.
@@ -70,8 +77,8 @@ def always_model(nf, answer=1, things=2):
 def make_board(tmp_path):
     boards = []
 
-    def make(firmware="stage_a", boot_ms=50, power=True):
-        b = Board(str(tmp_path / ("flash%d" % len(boards))), firmware=firmware, boot_ms=boot_ms)
+    def make(firmware="stage_a", boot_ms=50, power=True, chip="esp32"):
+        b = Board(str(tmp_path / ("flash%d" % len(boards))), firmware=firmware, boot_ms=boot_ms, chip=chip)
         h = Host(b)
         boards.append(b)
         if power:

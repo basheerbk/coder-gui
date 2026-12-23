@@ -65,7 +65,7 @@
     </div>
     <div id="hc05Notice">Unplug HC-05 before Connect or Upload. HC-05 programs run with Upload only; the monitor switches to 9600 baud.</div>
     <div id="firmwareBox">
-      <b>No TinkerBit board answered.</b> Install TinkerBit firmware (MicroPython .bin for ESP32, written at 0x1000):
+      <b>No TinkerBit board answered.</b> Install TinkerBit firmware (the .bin for your board, Maker ESP32 or ESP32-S3):
       <div class="row" style="margin-top:6px"><input type="file" id="firmwareFile" accept=".bin"><button id="installFwBtn">Install TinkerBit firmware</button></div>
     </div>
     <textarea id="editor" spellcheck="false" aria-label="Program"></textarea>
@@ -83,6 +83,7 @@
         <button id="check3Btn">Check 3: open reset + safe mode x10</button>
         <button id="check4Btn">Check 4: HC-05 Stop x10</button>
         <button id="check5Btn">Check 5: upload speed</button>
+        <button id="check6Btn">Check 6: 100 uploads in a row</button>
       </div>
       <textarea id="checkReport" readonly aria-label="Check report"></textarea>
     </details>
@@ -92,7 +93,8 @@
 // ---------------------------------------------------------------------------
 // Constants. GPIO numbers never appear here: the board library owns them.
 // ---------------------------------------------------------------------------
-const SERIAL_FILTERS = [{usbVendorId: 0x10c4}, {usbVendorId: 0x1a86}];
+// CP210x, CH340/CH9102, and the ESP32-S3's own USB.
+const SERIAL_FILTERS = [{usbVendorId: 0x10c4}, {usbVendorId: 0x1a86}, {usbVendorId: 0x303a}];
 const BAUD = 115200; // CP210x corrupts data above 115200 on these boards
 const HC05_BAUD = 9600;
 const RAW_BANNER = 'raw REPL; CTRL-B to exit\r\n>';
@@ -100,6 +102,7 @@ const params = new URLSearchParams(location.search);
 // ESP32 + MicroPython takes ~1 s from EN release to boot.py, so the TB_SAFE burst must
 // outlast boot; the spec's 500 ms is too short on paper.
 const RECOVER_MS = Number(params.get('recoverMs')) || 2500;
+const UPLOADS = Number(params.get('uploads')) || 100;
 const CHUNK_BYTES = Number(params.get('chunk')) || 2048;
 const ESPTOOL_URL = 'https://cdn.jsdelivr.net/npm/esptool-js@0.5.7/bundle.js';
 const LIB_FILES = [
@@ -110,7 +113,7 @@ const LIB_FILES = [
 ];
 const DEFAULT_PROGRAM = `import tinkerbit, time
 
-led = tinkerbit.Led('D13')
+led = tinkerbit.Led()
 for i in range(5):
     led.on()
     time.sleep_ms(200)
@@ -140,6 +143,7 @@ const chipName = info => {
     if (!info) return 'unknown';
     if (info.usbVendorId === 0x10c4) return 'CP210x';
     if (info.usbVendorId === 0x1a86) return info.usbProductId === 0x55d4 ? 'CH9102' : 'CH340';
+    if (info.usbVendorId === 0x303a) return `ESP32-S3 USB ${info.usbProductId.toString(16)}`;
     return `USB ${info.usbVendorId}`;
 };
 
@@ -860,10 +864,20 @@ class LaptopClassicReset {
     }
 }
 
+// Where a MicroPython .bin goes, by the chip id in its header (esp_image_header_t).
+function firmwareTarget (data) {
+    if (data.length < 0x10000 || data[0] !== 0xe9) throw new Error('This is not a MicroPython firmware file.');
+    const id = data[12] | (data[13] << 8);
+    if (id === 0) return {chip: 'ESP32', address: 0x1000};
+    if (id === 9) return {chip: 'ESP32-S3', address: 0x0};
+    throw new Error(`This firmware is for another chip (chip id ${id}).`);
+}
+
 async function installFirmware () {
     const file = $('firmwareFile').files[0];
     if (!file) throw new Error('Choose the firmware .bin file first.');
     const data = new Uint8Array(await file.arrayBuffer());
+    const target = firmwareTarget(data);
     const binary = Array.from(data, b => String.fromCharCode(b)).join('');
     note('Loading esptool-js 0.5.7');
     const {ESPLoader, Transport, ClassicReset, UsbJtagSerialReset} = await import(ESPTOOL_URL);
@@ -891,8 +905,12 @@ async function installFirmware () {
         try {
             note(`Connecting (${s.label})`);
             const chip = await loader.main(s.mode);
+            if (chip.startsWith('ESP32-S3') !== (target.chip === 'ESP32-S3')) {
+                note(`This file is for ${target.chip}, but the board is ${chip}. Nothing was written.`);
+                break;
+            }
             note(`Writing firmware to ${chip}`);
-            await loader.writeFlash({fileArray: [{data: binary, address: 0x1000}], flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep', eraseAll: false, compress: true});
+            await loader.writeFlash({fileArray: [{data: binary, address: target.address}], flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep', eraseAll: false, compress: true});
             await transport.setDTR(false);
             await transport.setRTS(true);
             await sleep(100);
@@ -1017,6 +1035,62 @@ async function check5 () {
     setState('idle');
 }
 
+// Upload, run, stop, again and again: the test that native USB (ESP32-S3) has to pass. Every
+// tenth program ignores Ctrl-C, so it ends with a hard reset into safe mode.
+async function check6 () {
+    setState('busy');
+    report(`\n### Check 6 (${header()})`);
+    let ok = 0;
+    let recovered = 0;
+    let hard = 0;
+    const failures = [];
+    const times = [];
+    for (let n = 1; n <= UPLOADS && failures.length < 5; n++) {
+        const stubborn = n % 10 === 0;
+        const body = stubborn ? 'import micropython\nmicropython.kbd_intr(-1)\nwhile True:\n    pass\n' :
+            'while True:\n    led.toggle()\n    time.sleep_ms(20)\n';
+        const t0 = now();
+        let step = 'write main.py';
+        try {
+            await repl.writeFile('/main.py', enc.encode(`import tinkerbit, time\nled = tinkerbit.Led()\nprint('upload ${n} runs')\n${body}`));
+            step = 'restart';
+            await link.write('\x02');
+            await link.readUntil('\r\n', 2000);
+            link.clear();
+            await link.write('\x04');
+            await link.readUntil('MPY: soft reboot\r\n', 3000);
+            step = 'run';
+            await link.readUntil(`upload ${n} runs`, 5000);
+            times.push(Math.round(now() - t0));
+            step = 'stop';
+            if (stubborn) {
+                hard++;
+                if (!(await recover(false))) throw new Error('safe mode did not answer');
+                recovered++;
+            } else {
+                await link.write('\x03');
+                await link.readUntil('>>> ', 3000);
+                await repl.enterRaw();
+            }
+            ok++;
+        } catch (e) {
+            failures.push(`| ${n} | ${step} | ${e.message.replace(/\s+/g, ' ').slice(0, 120)} |`);
+            if (!(await recover(false).catch(() => false))) {
+                failures.push(`| ${n} | recover | the board stopped answering |`);
+                break;
+            }
+        }
+        if (n % 10 === 0) note(`Check 6: ${ok}/${n}`);
+    }
+    times.sort((a, b) => a - b);
+    const mid = times[Math.floor(times.length / 2)];
+    report(`uploads that ran and stopped: **${ok}/${UPLOADS}** (${ok === UPLOADS ? 'PASS' : 'FAIL'}); hard resets into safe mode: ${recovered}/${hard}; upload to running, ms: median ${mid}, slowest ${times[times.length - 1]}`);
+    if (failures.length) report(`\n| upload | step | error |\n|---|---|---|\n${failures.join('\n')}`);
+    const res = await fetch('main.py', {cache: 'no-store'});
+    await repl.writeFile('/main.py', new Uint8Array(await res.arrayBuffer()));
+    await probe();
+}
+
 // ---------------------------------------------------------------------------
 // Wiring.
 // ---------------------------------------------------------------------------
@@ -1042,6 +1116,7 @@ $('installFwBtn').onclick = () => guarded(installFirmware);
 $('check3Btn').onclick = () => guarded(check3);
 $('check4Btn').onclick = () => guarded(check4);
 $('check5Btn').onclick = () => guarded(check5);
+$('check6Btn').onclick = () => guarded(check6);
 // Stop and Recover must work while another action is in progress.
 $('stopBtn').onclick = () => stop().catch(reportError);
 $('recoverBtn').onclick = () => {
