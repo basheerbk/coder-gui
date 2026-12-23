@@ -45,9 +45,11 @@ MSYS_NO_PATHCONV=1 docker run --rm \
   bash -c '
 set -euo pipefail
 git clone --depth 1 --branch "$MPY_TAG" https://github.com/micropython/micropython.git /mp
+# Not "make submodules": for an ESP32-S3 it checks the TinyUSB files before anything has fetched
+# them, stops there without a word, and fetches nothing.
+git -C /mp submodule update --init --depth 1 lib/berkeley-db-1.xx lib/micropython-lib lib/tinyusb
 make -C /mp/mpy-cross -j"$(nproc)"
 cd /mp/ports/esp32
-make submodules BOARD="$BOARD" BOARD_DIR="$BOARD_DIR"
 make -j"$(nproc)" BOARD="$BOARD" BOARD_DIR="$BOARD_DIR" \
   FROZEN_MANIFEST="$MANIFEST" \
   USER_C_MODULES=/proto/firmware/cmodules/micropython.cmake
