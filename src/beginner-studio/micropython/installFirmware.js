@@ -1,22 +1,23 @@
 import {flashEspImagesOnPort} from '../../lib/web-serial/esptool-flash';
+import {BOARDS, DEFAULT_BOARD, activeBoard} from '../domain/boards';
 
-// TinkerBit firmware (Stage B): MicroPython v1.24.1 for ESP32_GENERIC with the tinkerbit library,
-// TB_SAFE in _boot.py and the tbcloud module built in (firmware/micropython/firmware).
-const FIRMWARE_URL = '/static/firmware/tinkerbit-esp32-v1.24.1.bin';
-const FIRMWARE_NAME = 'TinkerBit firmware (MicroPython 1.24.1)';
-const FIRMWARE_SHA256 = '23236190daa1651be541aed2769e77ddbdd25fa95a97493e8611d6de0ea9a822';
+// The Maker ESP32's firmware. Every board's is in domain/boards.
+const {
+    url: FIRMWARE_URL,
+    name: FIRMWARE_NAME,
+    sha256: FIRMWARE_SHA256
+} = DEFAULT_BOARD.firmware;
 
 const ESP_IMAGE_MAGIC = 0xE9;
-// A MicroPython ESP32 .bin is one image meant for 0x1000: bootloader, then the partition table
-// at 0x8000, then the app at 0x10000.
-const BIN_BASE = 0x1000;
-const PARTITIONS = 0x8000 - BIN_BASE;
-const OTA_DATA = 0xe000 - BIN_BASE;
-const APP = 0x10000 - BIN_BASE;
-// esp_image_header_t.chip_id; 0 is the original ESP32 the TinkerBit board uses.
+// A MicroPython .bin is one image meant for the board's firmware address: bootloader, then these.
+const PARTITIONS = 0x8000;
+const OTA_DATA = 0xe000;
+const APP = 0x10000;
+// esp_image_header_t.chip_id
 const CHIP_ID_OFFSET = 12;
 
-let bundled = null;
+/** Flash images by board id. */
+let bundled = {};
 
 const toBase64 = bytes => {
     let text = '';
@@ -34,38 +35,48 @@ const toHex = buffer => Array.from(new Uint8Array(buffer))
  * Split a MicroPython .bin into the pieces the Studio flasher writes. The 0xe000 piece is part
  * of the .bin, so the flasher does not erase Arduino's otadata over MicroPython's flash.
  * @param {Uint8Array} bin whole MicroPython firmware file
+ * @param {object} [board] the board it must be for (domain/boards)
  * @returns {Array<{address: number, data: string, name: string}>} flash images
  */
-const firmwareImages = bin => {
-    if (bin.length > CHIP_ID_OFFSET + 1 && bin[0] === ESP_IMAGE_MAGIC &&
-        (bin[CHIP_ID_OFFSET] !== 0 || bin[CHIP_ID_OFFSET + 1] !== 0)) {
-        throw new Error('This MicroPython firmware is for a different chip (for example ESP32-S3).');
+const firmwareImages = (bin, board = activeBoard()) => {
+    const {chip, firmware: {address}} = board;
+    const partitions = PARTITIONS - address;
+    const otaData = OTA_DATA - address;
+    const app = APP - address;
+    const otherChip = at => bin[at + CHIP_ID_OFFSET] !== chip.id || bin[at + CHIP_ID_OFFSET + 1] !== 0;
+    const wrongChip = () => {
+        const example = BOARDS.find(other => other.chip.id !== chip.id).chip.name;
+        return new Error(`This MicroPython firmware is for a different chip (for example ${example}).`);
+    };
+    if (bin.length > CHIP_ID_OFFSET + 1 && bin[0] === ESP_IMAGE_MAGIC && otherChip(0)) {
+        throw wrongChip();
     }
-    if (bin.length <= APP || bin[0] !== ESP_IMAGE_MAGIC || bin[APP] !== ESP_IMAGE_MAGIC) {
-        throw new Error('This is not a MicroPython firmware file for ESP32.');
+    if (bin.length <= app || bin[0] !== ESP_IMAGE_MAGIC || bin[app] !== ESP_IMAGE_MAGIC) {
+        throw new Error(`This is not a MicroPython firmware file for ${chip.name}.`);
     }
-    if (bin[PARTITIONS] !== 0xAA || bin[PARTITIONS + 1] !== 0x50) {
+    if (bin[partitions] !== 0xAA || bin[partitions + 1] !== 0x50) {
         throw new Error('This MicroPython firmware has no partition table at 0x8000.');
     }
-    if (bin[APP + CHIP_ID_OFFSET] !== 0 || bin[APP + CHIP_ID_OFFSET + 1] !== 0) {
-        throw new Error('This MicroPython firmware is for a different chip (for example ESP32-S3).');
+    if (otherChip(app)) {
+        throw wrongChip();
     }
     return [
-        {address: BIN_BASE, data: toBase64(bin.subarray(0, OTA_DATA)), name: 'bootloader + partitions'},
-        {address: BIN_BASE + OTA_DATA, data: toBase64(bin.subarray(OTA_DATA, APP)), name: 'MicroPython'},
-        {address: BIN_BASE + APP, data: toBase64(bin.subarray(APP)), name: 'MicroPython app'}
+        {address, data: toBase64(bin.subarray(0, otaData)), name: 'bootloader + partitions'},
+        {address: OTA_DATA, data: toBase64(bin.subarray(otaData, app)), name: 'MicroPython'},
+        {address: APP, data: toBase64(bin.subarray(app)), name: 'MicroPython app'}
     ];
 };
 
 /**
- * Download the bundled firmware once per session and check it is the file we tested.
+ * Download the board's bundled firmware once per session and check it is the file we tested.
+ * @param {object} [board] a board (domain/boards)
  * @returns {Promise<Array<object>>} flash images for flashEspImagesOnPort
  */
-const loadBundledFirmware = async () => {
-    if (bundled) return bundled;
+const loadBundledFirmware = async (board = activeBoard()) => {
+    if (bundled[board.id]) return bundled[board.id];
     let response;
     try {
-        response = await fetch(FIRMWARE_URL);
+        response = await fetch(board.firmware.url);
     } catch (e) {
         throw new Error('Could not download the TinkerBit firmware. ' +
             'Check your internet, then press Update board again.');
@@ -76,16 +87,16 @@ const loadBundledFirmware = async () => {
     }
     const buffer = await response.arrayBuffer();
     const hash = toHex(await crypto.subtle.digest('SHA-256', buffer));
-    if (hash !== FIRMWARE_SHA256) {
+    if (hash !== board.firmware.sha256) {
         throw new Error('The downloaded TinkerBit firmware is damaged. ' +
             'Reload the page, then press Update board again.');
     }
-    bundled = firmwareImages(new Uint8Array(buffer));
-    return bundled;
+    bundled[board.id] = firmwareImages(new Uint8Array(buffer), board);
+    return bundled[board.id];
 };
 
 const forgetBundledFirmware = () => {
-    bundled = null;
+    bundled = {};
 };
 
 /**
@@ -93,10 +104,11 @@ const forgetBundledFirmware = () => {
  * @param {SerialPort} port Web Serial port
  * @param {Function} onProgress (text, percent)
  * @param {Function} onLog (text)
+ * @param {object} [board] the board on the port (domain/boards)
  */
-const installFirmware = async (port, onProgress, onLog) => {
-    const images = await loadBundledFirmware();
-    if (onLog) onLog(`Installing ${FIRMWARE_NAME} on the board\r\n`);
+const installFirmware = async (port, onProgress, onLog, board = activeBoard()) => {
+    const images = await loadBundledFirmware(board);
+    if (onLog) onLog(`Installing ${board.firmware.name} on the board\r\n`);
     await flashEspImagesOnPort(port, {images}, onProgress, onLog);
 };
 

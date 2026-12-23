@@ -21,7 +21,7 @@ folder depends on it. Results go in [RESULTS.md](RESULTS.md).
 | `firmware/` | Stage B: Docker build script, freeze manifest, frozen `_boot.py`, C modules `tbsys` (ADC sampler, safe mode) and `tbcloud` (esp-mqtt). |
 | `sim/` | CPython board simulator, host-side protocol helper, WebSocket bridge for Playwright. |
 | `tests/` | pytest (library, simulator, cloud, checks, Studio programs) and Playwright (`tests/e2e/`). |
-| `tools/studio_python.js` | Prints the MicroPython Beginner Studio writes for every template (JSON), for `tests/test_studio_programs.py`. |
+| `tools/studio_python.js` | Prints the MicroPython Beginner Studio writes for every template of a board (JSON; default the Maker ESP32, or `tinkerbit-s3`), for `tests/test_studio_programs.py`. |
 | `config.example.json` | Template for `/config.json` on the board (Cloud credentials). Placeholders only. |
 
 ## Firmware stages
@@ -216,7 +216,7 @@ npx playwright test
 ```
 
 `tests/test_studio_programs.py` needs Node and the repo's `node_modules` (it runs
-`tools/studio_python.js`); it is skipped when `node` is missing and takes about two
+`tools/studio_python.js`); it is skipped when `node` is missing and takes a few
 minutes.
 
 Playwright starts `sim/bridge.py` itself (page on port 8796, WebSocket on 8795; set

@@ -2,19 +2,18 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Group, Mesh, MeshBasicMaterial} from 'three';
 
-import {HUB_JACK} from '../../../../domain/hubJacks';
+import {activeBoard} from '../../../../domain/boards';
 import {moduleById} from '../../../../domain/modules';
 import {
-    BOARD,
     CARD,
-    CLOUD_LOCKED_PORTS,
-    ESP,
-    PORTS,
-    SPARE_JACKS,
+    boardChip,
+    boardOutline,
+    boardPorts,
     cardCablePoint,
     portById,
     portColor,
-    portPosition
+    portPosition,
+    spareJacks
 } from '../../../../domain/ports';
 import {ModuleIconSvg} from '../../../shared/ModuleIcon.jsx';
 import {SceneDefs} from '../../ConnectionsLayer.jsx';
@@ -42,13 +41,16 @@ const SPARE_COLOR = '#6b7280';
 const OUTWARD = {top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0]};
 
 /** Hub jack id → the studio port printed beside it. */
-const SILK = Object.keys(HUB_JACK).reduce((all, id) => Object.assign(all, {[HUB_JACK[id]]: id}), {});
+const silkNames = () => boardPorts()
+    .filter(port => port.hub)
+    .reduce((all, port) => Object.assign(all, {[port.hub]: port.id}), {});
 
 /** The RJ11 Hub and everything soldered to it, placed at the board's corner. */
 const buildBoard = kit => {
-    const hub = buildHub(kit, {labels: SILK});
+    const hub = buildHub(kit, {labels: silkNames()});
     const group = new Group();
-    const [bx, by] = at(BOARD.x, BOARD.y);
+    const outline = boardOutline();
+    const [bx, by] = at(outline.x, outline.y);
     group.position.set(bx, by, 0);
     group.add(hub.group);
     return {group, leds: hub.leds};
@@ -110,7 +112,7 @@ const lockDecal = (kit, port, pos, K, z) => {
  * Board jacks with highlight ring, glow and label; state is applied later by the controller.
  * ONBOARD is an invisible tap target over the ESP32 module (its meshes are marked hitOnly).
  */
-const buildPorts = (kit, K) => PORTS.map(port => {
+const buildPorts = (kit, K) => boardPorts().map(port => {
     const color = portColor(port, K);
     const pos = portPosition(port);
     let jack;
@@ -118,10 +120,19 @@ const buildPorts = (kit, K) => PORTS.map(port => {
     let glow;
     let top;
     if (port.kind === 'onboard') {
-        top = ESP.h;
-        const cx = ESP.x + (ESP.w / 2);
-        const cy = ESP.y + (ESP.d / 2);
-        jack = kit.box({x: ESP.x - 3, y: ESP.y - 3, w: ESP.w + 6, d: ESP.d + 6, h: ESP.h + 0.5, color: '#000000', shadow: false});
+        const chip = boardChip();
+        top = chip.h;
+        const cx = chip.x + (chip.w / 2);
+        const cy = chip.y + (chip.d / 2);
+        jack = kit.box({
+            x: chip.x - 3,
+            y: chip.y - 3,
+            w: chip.w + 6,
+            d: chip.d + 6,
+            h: chip.h + 0.5,
+            color: '#000000',
+            shadow: false
+        });
         jack.traverse(obj => {
             if (obj.isMesh) {
                 obj.material = new MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false, colorWrite: false});
@@ -129,10 +140,10 @@ const buildPorts = (kit, K) => PORTS.map(port => {
                 obj.userData.hitOnly = true;
             }
         });
-        ring = new Mesh(kit.ring({w: ESP.w + 8, d: ESP.d + 8, r: 5, width: 2}), highlight(color));
+        ring = new Mesh(kit.ring({w: chip.w + 8, d: chip.d + 8, r: 5, width: 2}), highlight(color));
         const [rx, ry] = at(cx, cy);
         ring.position.set(rx, ry, top + 0.08);
-        glow = glowDecal(kit, {cx, cy, size: ESP.d + 60, z: top + 0.05, color, opacity: 0});
+        glow = glowDecal(kit, {cx, cy, size: chip.d + 60, z: top + 0.05, color, opacity: 0});
         const holder = new Group();
         holder.add(jack, ring, glow);
         jack = holder;
@@ -155,14 +166,14 @@ const buildPorts = (kit, K) => PORTS.map(port => {
     ring.renderOrder = 2;
     glow.renderOrder = 1;
     const label = labelDecal(kit, port, pos, color, K, top + 0.15);
-    const lock = CLOUD_LOCKED_PORTS.indexOf(port.id) !== -1 ? lockDecal(kit, port, pos, K, top + 0.2) : null;
+    const lock = activeBoard().cloudOff.jacks.indexOf(port.id) !== -1 ? lockDecal(kit, port, pos, K, top + 0.2) : null;
     return {port, jack, ring, glow, label, lock, color};
 });
 
 /** Hub jacks with no studio port: drawn in grey, never pickable. */
 const buildSpareJacks = kit => {
     const group = new Group();
-    SPARE_JACKS.forEach(spare => group.add(placeJack(kit, spare, SPARE_COLOR)));
+    spareJacks().forEach(spare => group.add(placeJack(kit, spare, SPARE_COLOR)));
     return group;
 };
 

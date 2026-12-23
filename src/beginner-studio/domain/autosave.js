@@ -4,9 +4,11 @@
  * stores WiFi passwords or device keys (state.cloud only holds ids and names).
  */
 import {cleanAi} from './ai/aiState';
+import {DEFAULT_BOARD, canOpenBoard} from './boards';
 
 const PREFIX = 'tb_beginner_project';
-// `ai` was added without a version bump: older Studio tabs ignore it instead of refusing the save.
+// `ai` and `board` were added without a version bump: older Studio tabs ignore them instead of
+// refusing the save. A project without `board` is from before Studio knew more than the Maker ESP32.
 const VERSION = 1;
 
 const keyFor = email => `${PREFIX}:${String(email || 'local').toLowerCase()}`;
@@ -33,9 +35,10 @@ const cleanBlocks = list => (Array.isArray(list) ? list : [])
     }));
 
 /**
- * The saved project for this account, or null when there is none or it is unreadable.
+ * The saved project for this account, or null when there is none, it is unreadable or it is for a
+ * board this Studio cannot open: on another board's jacks its parts would be in the wrong places.
  * @param {string} email signed-in account (null for local dev)
- * @returns {object|null} {projectName, connections, program, cloud, activeTemplateId, ai}
+ * @returns {object|null} {board, projectName, connections, program, cloud, activeTemplateId, ai}
  */
 const loadProject = email => {
     const s = storage();
@@ -47,11 +50,16 @@ const loadProject = email => {
         if (!isObject(data) || data.v !== VERSION) {
             return null;
         }
+        const board = typeof data.board === 'undefined' ? DEFAULT_BOARD.id : data.board;
+        if (!canOpenBoard(board)) {
+            return null;
+        }
         const cloud = isObject(data.cloud) && typeof data.cloud.deviceId === 'string' &&
             (!data.cloud.email || !email || String(data.cloud.email).toLowerCase() === String(email).toLowerCase()) ?
             data.cloud :
             null;
         return {
+            board,
             projectName: typeof data.projectName === 'string' && data.projectName.trim() ?
                 data.projectName.slice(0, 80) :
                 'My Project',
@@ -80,6 +88,7 @@ const saveProject = (email, state) => {
         s.setItem(keyFor(email), JSON.stringify({
             v: VERSION,
             savedAt: Date.now(),
+            board: state.board,
             projectName: state.projectName,
             connections: state.connections,
             program: state.program,

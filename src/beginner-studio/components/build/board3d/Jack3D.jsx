@@ -1,6 +1,6 @@
 import React from 'react';
 
-import {ESP, portColor, portPosition} from '../../../domain/ports';
+import {boardChip, portColor, portPosition} from '../../../domain/ports';
 import {portTitle} from '../Port.jsx';
 
 import {Box, FaceSvg} from './Box.jsx';
@@ -203,7 +203,7 @@ const Jack3D = ({port, state, flashing, K}) => {
                 y={fp.y - 3}
                 w={fp.w + 6}
                 d={fp.d + 6}
-                h={ESP.h + 0.5}
+                h={boardChip().h + 0.5}
                 faces={{t: {radius: 'calc(5 * var(--u))', content: overlay}}}
                 {...common}
             />

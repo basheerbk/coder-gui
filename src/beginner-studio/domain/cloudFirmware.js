@@ -12,6 +12,7 @@ import {
 } from './cloud';
 import {usesAi} from './ai/aiFirmware';
 import {thingKeys} from './ai/aiKinds';
+import {activeBoard} from './boards';
 import {moduleById} from './modules';
 import {copyVar, partValues} from './partCopies';
 import {readConnectionIds, walkBlocks} from './sensorReads';
@@ -70,8 +71,10 @@ const define = (name, value) => `#define ${name} "${cEscape(value)}"`;
 /** Problems that must stop compilation (also blocked in the UI, this covers stale saved states). */
 const cloudErrors = (connections, cloud) => {
     const errors = [];
+    // Plain ASCII: the compiler prints these.
+    const offJacks = activeBoard().cloudOff.words.replace('–', '-');
     lockedPortParts(connections).forEach(part => {
-        errors.push(`Unplug ${part.name} from ${part.port}: A1-A4 are off while Cloud is on`);
+        errors.push(`Unplug ${part.name} from ${part.port}: ${offJacks} are off while Cloud is on`);
     });
     if (hasBle(connections)) {
         errors.push('Remove Bluetooth (BLE): it cannot run together with Cloud');

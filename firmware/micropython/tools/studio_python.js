@@ -1,16 +1,26 @@
 /* eslint-disable no-console */
-// Prints the MicroPython that Beginner Studio writes for every built-in template, plus
-// "extra-" projects for parts no template uses yet, as JSON:
+// Prints the MicroPython that Beginner Studio writes for every built-in template of a board, plus
+// "extra-" projects for what no template covers yet, as JSON:
 //   {"<template id>": {"name": ..., "code": ..., "gaps": [...]}}
-// Usage (repo root): node firmware/micropython/tools/studio_python.js
+// Usage (repo root): node firmware/micropython/tools/studio_python.js [board id]
 const path = require('path');
 
 const {SRC} = require('./require_studio');
 
-const {TEMPLATES} = require(path.join(SRC, 'beginner-studio', 'domain', 'templates.js'));
-const {generatePython, generatePythonRecorder, micropythonGaps} =
-    require(path.join(SRC, 'beginner-studio', 'domain', 'pycodegen.js'));
-const {createBlock} = require(path.join(SRC, 'beginner-studio', 'domain', 'tree.js'));
+const DOMAIN = path.join(SRC, 'beginner-studio', 'domain');
+const {DEFAULT_BOARD, boardById, setActiveBoard} = require(path.join(DOMAIN, 'boards', 'index.js'));
+const {moduleById} = require(path.join(DOMAIN, 'modules.js'));
+const {boardHasPart, isPortCompatible} = require(path.join(DOMAIN, 'ports.js'));
+const {templatesFor} = require(path.join(DOMAIN, 'templates.js'));
+const {generatePython, generatePythonRecorder, micropythonGaps} = require(path.join(DOMAIN, 'pycodegen.js'));
+const {createBlock} = require(path.join(DOMAIN, 'tree.js'));
+
+const board = process.argv[2] ? boardById(process.argv[2]) : DEFAULT_BOARD;
+if (!board) {
+    throw new Error(`Studio has no board "${process.argv[2]}"`);
+}
+setActiveBoard(board.id);
+const templates = templatesFor(board);
 
 const hc05 = {id: 'conn-hc05', moduleId: 'hc05', portId: 'UART', pin: '3'};
 const led = {id: 'conn-led', moduleId: 'led', portId: 'D13', pin: '33'};
@@ -31,8 +41,41 @@ const EXTRA = [{
     ]
 }];
 
+// Projects that between them plug every part into every jack that takes it, and use all its blocks.
+const everyJack = () => {
+    const left = [];
+    board.parts.map(moduleById).filter(mod => !mod.onboard)
+        .forEach(mod => board.ports.filter(port => isPortCompatible(port, mod))
+            .forEach(port => left.push({mod, port})));
+    const projects = [];
+    while (left.length) {
+        const connections = [];
+        const program = [];
+        board.ports.forEach(port => {
+            const at = left.findIndex(todo => todo.port === port && !connections.some(c => c.moduleId === todo.mod.id));
+            if (at === -1) {
+                return;
+            }
+            const [{mod}] = left.splice(at, 1);
+            const conn = {id: `conn-${port.id}`, moduleId: mod.id, portId: port.id, pin: port.pin};
+            connections.push(conn);
+            mod.actions.forEach(action => program.push(createBlock(action.type, {
+                cid: conn.id,
+                params: Object.assign({}, action.params)
+            })));
+        });
+        const no = projects.length + 1;
+        projects.push({id: `extra-jacks-${no}`, name: `Every part on every jack, ${no}`, connections, program});
+    }
+    return projects;
+};
+
+// The Maker ESP32's templates already cover its jacks.
+const extras = EXTRA.filter(t => t.connections.every(c => boardHasPart(moduleById(c.moduleId))))
+    .concat(board === DEFAULT_BOARD ? [] : everyJack());
+
 const out = {};
-TEMPLATES.concat(EXTRA).forEach(t => {
+templates.concat(extras).forEach(t => {
     out[t.id] = {
         name: t.name,
         // Edge AI templates come with their things named and no examples yet.
@@ -42,7 +85,7 @@ TEMPLATES.concat(EXTRA).forEach(t => {
 });
 // The Edge AI recorders Studio puts on the board while a student teaches the AI.
 ['ai-wand', 'ai-room'].forEach(id => {
-    const t = TEMPLATES.find(x => x.id === id);
+    const t = templates.find(x => x.id === id);
     if (t && t.ai) {
         out[`extra-recorder-${t.ai.kind}`] = {
             name: `${t.name} recorder`,

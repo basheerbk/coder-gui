@@ -2,7 +2,7 @@ import {MICROPYTHON} from '../boardLanguage';
 import {moduleById} from '../modules';
 import {hasMotionSensor} from '../motionSensor';
 import {copyTag, partValues} from '../partCopies';
-import {portById} from '../ports';
+import {portById, usualJack} from '../ports';
 
 const AI_LIMITS = {
     minThings: 2,
@@ -95,7 +95,7 @@ const aiSignature = (kind, connections, platform) => {
 /** Why this kind of AI cannot be taught with the parts on the board, or null. */
 const kindProblem = (kind, connections) => {
     if (kind === 'motion' && !hasMotionSensor(connections)) {
-        return 'Plug the MPU6050 motion sensor into I2C first.';
+        return `Plug the MPU6050 motion sensor into ${usualJack(moduleById('mpu6050'))} first.`;
     }
     if (kind === 'sensors' && !sensorInputs(connections).length) {
         return 'Plug in a sensor first, like the distance, light or temperature sensor.';

@@ -4,12 +4,13 @@ import {clearOffset, spreadConnections} from '../components/build/ModuleArt.jsx'
 
 import {cleanAi} from '../domain/ai/aiState';
 import {MICROPYTHON} from '../domain/boardLanguage';
+import {activeBoard} from '../domain/boards';
 import {cloudAddProblem, hasCloud} from '../domain/cloud';
 import {buildSensorOptions, buildValueOptions, defaultIfParams, ifParamsFor} from '../domain/condition';
 import {uid} from '../domain/ids';
 import {moduleById} from '../domain/modules';
 import {canRepeat, nextCopyNo, partName} from '../domain/partCopies';
-import {portById, isPortCompatible, compatibilityHint, fitsWithCloud} from '../domain/ports';
+import {cloudOffHint, compatibilityHint, fitsWithCloud, isPortCompatible, portById} from '../domain/ports';
 import {COMING_SOON, comingSoonPart, micropythonGaps} from '../domain/pycodegen';
 import {SILENT_READS} from '../domain/sensorReads';
 import {playConnect, playDisconnect, playTick} from '../domain/sound';
@@ -74,6 +75,7 @@ const useStudioActions = (state, setState, language) => {
                         {selectedModule: null, wireHint: refusal});
                 }
                 const port = portById('ONBOARD');
+                const {words} = activeBoard().cloudOff;
                 const plug = {id: uid('conn'), moduleId: mod.id, portId: 'ONBOARD', pin: port ? port.pin : '-'};
                 const conn = Object.assign(plug, clearOffset(plug, prev.connections), {bendX: null, bendY: null});
                 const first = mod.autoBlock === false ? null : (mod.actions && mod.actions[0]);
@@ -91,7 +93,7 @@ const useStudioActions = (state, setState, language) => {
                     selectedModule: null,
                     flashPortId: 'ONBOARD',
                     wireHint: mod.id === 'cloud' ?
-                        'Cloud added. A1–A4 are now off.' :
+                        `Cloud added.${words ? ` ${words} are now off.` : ''}` :
                         `${mod.name} is built into the board, no cable needed`,
                     showCloudSetup: prev.showCloudSetup || (mod.id === 'cloud' && !prev.cloud),
                     activeTemplateId: null
@@ -100,7 +102,7 @@ const useStudioActions = (state, setState, language) => {
             if (mod && cloudOn && !fitsWithCloud(mod)) {
                 return Object.assign({}, prev, {
                     selectedModule: null,
-                    wireHint: `${mod.name} needs A1–A4, which are off while Cloud is on`
+                    wireHint: cloudOffHint(mod)
                 });
             }
             const next = prev.selectedModule === moduleId ? null : moduleId;

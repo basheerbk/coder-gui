@@ -408,7 +408,7 @@ const MODULES = [
         dir: 'out',
         category: 'cloud',
         color: K.green,
-        description: 'Send readings to your phone over WiFi and control the board from it (A ports turn off)',
+        description: 'Send readings to your phone over WiFi and control the board from it',
         onboard: true,
         // Readings are sent automatically; these blocks are optional extras.
         autoBlock: false,

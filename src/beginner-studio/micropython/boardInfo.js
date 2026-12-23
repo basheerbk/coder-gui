@@ -1,3 +1,5 @@
+import {activeBoard} from '../domain/boards';
+
 const MICROPYTHON = 'micropython';
 const ARDUINO = 'arduino';
 const UNKNOWN = 'unknown';
@@ -36,17 +38,18 @@ const askInfo = async link => {
 };
 
 // sys.implementation._machine ends with the chip: "Generic ESP32 module with ESP32".
-const checkChip = info => {
+const checkChip = (info, {chip} = activeBoard()) => {
     const machine = String(info.machine || '').trim();
-    if (machine && !/\bESP32$/.test(machine)) {
-        throw new WrongChipError(`This board is not the TinkerBit ESP32 (it reports "${machine}").`);
+    if (machine && !chip.machine.test(machine)) {
+        throw new WrongChipError(`This board is not the TinkerBit ${chip.name} (it reports "${machine}").`);
     }
 };
 
 /**
  * Find out what the board runs before sending anything.
  * @param {ReplLink} link started raw REPL link
- * @param {object} [options] {freshFirmware: true right after MicroPython was installed, onLog}
+ * @param {object} [options] {freshFirmware: true right after MicroPython was installed, onLog,
+ *   board: the project's board (domain/boards)}
  * @returns {Promise<{lang: string, mpy: string, machine: string, lib: string, fw: string, api: number,
  *   ver: string}>} lang is micropython, arduino (no REPL but the ESP32 boot text) or unknown
  *   (silent board); fw is tinkerbit or stock, api and ver are the frozen library's
@@ -61,7 +64,7 @@ const readBoardInfo = async (link, options = {}) => {
         return {lang: ROM_BOOT.test(link.bootLog) ? ARDUINO : UNKNOWN};
     }
     const info = await askInfo(link);
-    checkChip(info);
+    checkChip(info, options.board);
     return info;
 };
 

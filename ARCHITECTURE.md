@@ -324,12 +324,13 @@ flowchart LR
 | File | Role |
 |------|------|
 | [modules.js](src/beginner-studio/domain/modules.js) | Catalog, actions, includes |
-| [ports.js](src/beginner-studio/domain/ports.js) | Jacks, GPIO, conflicts, `pickPortForModule` |
+| [boards/](src/beginner-studio/domain/boards/index.js) | One file per board with everything that differs between boards: jacks, GPIO, conflicts, the parts that work, hint words, chip, firmware, drawing. The board's id is saved with each project; a project without one is for the Maker ESP32. The ESP32-S3 has no drawing yet, so no project can use it |
+| [ports.js](src/beginner-studio/domain/ports.js) | What fits where on the project's board, `pickPortForModule`, hints, where each jack is on screen |
 | [tree.js](src/beginner-studio/domain/tree.js) | Append, nest, delete blocks |
 | [boardLanguage.js](src/beginner-studio/domain/boardLanguage.js) | MicroPython (default) or Arduino; `?board=arduino` / `?board=micropython`, remembered per browser |
 | [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | MicroPython `main.py` for the `tinkerbit` library (section 4.8) |
 | [codegen.js](src/beginner-studio/domain/codegen.js) | Arduino sketch: includes, setup, loop, helpers |
-| [templates.js](src/beginner-studio/domain/templates.js) | Named projects → connections + program |
+| [templates.js](src/beginner-studio/domain/templates.js) | Named projects → connections + program, for the parts and jacks the board has |
 | [useGeneratedCode.js](src/beginner-studio/hooks/useGeneratedCode.js) | Memoized program text in the active language |
 | [BoardCanvas.jsx](src/beginner-studio/components/build/BoardCanvas.jsx) | SVG board, ports, cables |
 | [useBoardUpload.js](src/beginner-studio/hooks/useBoardUpload.js) | Connect; Upload (MicroPython over the REPL, or compile and flash for Arduino); Update board |
@@ -479,18 +480,18 @@ flowchart LR
   menu[Update board] -- "esptool, SHA-256 checked" --> fw[TinkerBit firmware]
 ```
 
-**Which language.** [boardLanguage.js](src/beginner-studio/domain/boardLanguage.js): MicroPython is the default. `?board=arduino` switches this browser to Arduino (remembered in `localStorage` as `tb.boardLanguage`), and `?board=micropython` switches back. In Arduino mode Upload compiles and flashes (section 4.5), which replaces the firmware, so going back to MicroPython needs Update board. A MicroPython project never falls back to Arduino on its own.
+**Which language.** [boardLanguage.js](src/beginner-studio/domain/boardLanguage.js): MicroPython is the default. `?board=arduino` switches this browser to Arduino (remembered in `localStorage` as `tb.boardLanguage`), and `?board=micropython` switches back. In Arduino mode Upload compiles and flashes (section 4.5), which replaces the firmware, so going back to MicroPython needs Update board. A MicroPython project never falls back to Arduino on its own. A board with no Arduino support (the ESP32-S3) always gets MicroPython.
 
 | Piece | Where | Notes |
 |-------|-------|-------|
 | Code generator | [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | One object per wired part by jack name, values, setup lines, then `while True:` with the program tree. Each action prints a line (`LED: ON`). Programs that ask the Edge AI import `tbai` (section 4.7). `micropythonGaps()` lists what is not ported; today nothing is |
 | Kit library | [firmware/micropython/lib/tinkerbit/](firmware/micropython/lib/tinkerbit/) | `VERSION` 0.3.0, `API` 2. `board.py` is the only file with GPIO numbers and jack rules; the ESP32-S3 board has its own in `firmware/micropython/firmware/boards/TINKERBIT_S3/`. One cached object per jack, jack-ownership checks with friendly errors, friendly units, `stop_all()`. RFID (`rc522.py`), heartbeat (`max30102.py`), BLE (`ble.py`) and Cloud (`cloud.py`) included |
-| Firmware build | [firmware/micropython/firmware/](firmware/micropython/firmware/) | `build.sh` builds MicroPython 1.24.1 `ESP32_GENERIC` in Docker (`build.sh s3` builds the TinkerBit ESP32-S3; not built or tried on a board yet). `manifest.py` freezes the library in; `frozen/_boot.py` holds serial safe mode; C modules `tbsys` and `tbcloud`. The image is 1,781,600 bytes, with 15 % of the app partition free |
+| Firmware build | [firmware/micropython/firmware/](firmware/micropython/firmware/) | `build.sh` builds MicroPython 1.24.1 `ESP32_GENERIC` in Docker (`build.sh s3` builds the TinkerBit ESP32-S3; checked on one real board, not offered in Studio yet). `manifest.py` freezes the library in; `frozen/_boot.py` holds serial safe mode; C modules `tbsys` and `tbcloud`. The image is 1,781,600 bytes, with 15 % of the app partition free |
 | Bundled firmware | [static/firmware/](static/firmware/) | `tinkerbit-esp32-v1.24.1.bin`, served with the site |
-| Board check | [boardInfo.js](src/beginner-studio/micropython/boardInfo.js) | A `TB_INFO` line: language, MicroPython version, chip, firmware (`tinkerbit` or `stock`), library API and version. Refuses chips other than the classic ESP32. A board that only prints the ESP32 boot text is reported as Arduino |
+| Board check | [boardInfo.js](src/beginner-studio/micropython/boardInfo.js) | A `TB_INFO` line: language, MicroPython version, chip, firmware (`tinkerbit` or `stock`), library API and version. Refuses a chip that is not the one on the project's board. A board that only prints the ESP32 boot text is reported as Arduino |
 | Raw REPL link | [replLink.js](src/beginner-studio/micropython/replLink.js) | Ctrl-C, then the raw REPL; file writes as base64 in commands of about 2 KB, to `<name>.tmp` then renamed; hard reset; safe-mode recovery; soft reset into `main.py` |
-| Upload | [upload.js](src/beginner-studio/micropython/upload.js), [libraryFiles.js](src/beginner-studio/micropython/libraryFiles.js) | Steps below. A hash stamp in `/tb_lib.txt` decides when the library files are written again |
-| Update board | [installFirmware.js](src/beginner-studio/micropython/installFirmware.js), [UpdateBoardDialog.jsx](src/beginner-studio/components/layout/UpdateBoardDialog.jsx) | Account menu → Update board. Shows what the board runs. Fetches the bundled `.bin`, checks its SHA-256, chip and partition table, and flashes it with [esptool-flash.js](src/lib/web-serial/esptool-flash.js) (the same four reset strategies as Arduino uploads). The only place the firmware is installed |
+| Upload | [upload.js](src/beginner-studio/micropython/upload.js), [libraryFiles.js](src/beginner-studio/micropython/libraryFiles.js) | Steps below. The library is the same for every board except `board.py`. A hash stamp in `/tb_lib.txt` decides when the library files are written again |
+| Update board | [installFirmware.js](src/beginner-studio/micropython/installFirmware.js), [UpdateBoardDialog.jsx](src/beginner-studio/components/layout/UpdateBoardDialog.jsx) | Account menu → Update board. Shows what the board runs. Fetches the board's bundled `.bin` (its file, SHA-256 and flash address are in `domain/boards`), checks its SHA-256, chip and partition table, and flashes it with [esptool-flash.js](src/lib/web-serial/esptool-flash.js) (the same four reset strategies as Arduino uploads). The only place the firmware is installed |
 
 **Upload, in order** ([upload.js](src/beginner-studio/micropython/upload.js)):
 
@@ -592,6 +593,7 @@ Still open: Cloud memory and 24-hour stability (check 1), 8 kHz mic sampling (ch
 | Maker kit Blockly | [static/extensions/makerEsp32/](static/extensions/makerEsp32/) |
 | Browser flash | [src/lib/web-serial/](src/lib/web-serial/) |
 | MicroPython upload, board check, Update board | [src/beginner-studio/micropython/](src/beginner-studio/micropython/) |
+| Boards: jacks, pins, parts, firmware | [src/beginner-studio/domain/boards/](src/beginner-studio/domain/boards/) |
 | MicroPython code generator | [src/beginner-studio/domain/pycodegen.js](src/beginner-studio/domain/pycodegen.js) |
 | TinkerBit library, firmware build, simulator, hardware results | [firmware/micropython/](firmware/micropython/) |
 | CI for Beginner and the board code | [.github/workflows/beginner-micropython.yml](.github/workflows/beginner-micropython.yml) |

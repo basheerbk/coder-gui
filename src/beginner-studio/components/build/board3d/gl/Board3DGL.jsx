@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 
 import {useStudio} from '../../../../context/StudioContext.jsx';
 import {moduleById} from '../../../../domain/modules';
-import {PORTS, portLinks, portUiState, usedPortMap} from '../../../../domain/ports';
+import {boardPorts, portLinks, portUiState, usedPortMap} from '../../../../domain/ports';
 import {portTitle} from '../../Port.jsx';
 import StageControls from '../StageControls.jsx';
 
@@ -170,7 +170,7 @@ const Board3DGL = ({onFatal}) => {
                 aria-label="Board jacks"
                 style={SR_ONLY}
             >
-                {PORTS.map(port => {
+                {boardPorts().map(port => {
                     const state = portUiState(port, usedPorts, selectedDef);
                     return (
                         <button

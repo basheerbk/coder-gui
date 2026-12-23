@@ -1,6 +1,7 @@
 import {AI_VAR} from './ai/aiKinds';
 import {aiPythonCondition, aiPythonRecorder, aiPythonSetup, usesAiPython} from './ai/aiPython';
 import {ARDUINO, MICROPYTHON} from './boardLanguage';
+import {activeBoard} from './boards';
 import {CLOUD_DEFAULTS, CLOUD_SLIDERS, CLOUD_SWITCHES, clampInterval, hasCloud} from './cloud';
 import {telemetryReadings} from './cloudFirmware';
 import {buildValueOptions, COMPARE_OPS, TEXT_VALUES} from './condition';
@@ -75,8 +76,11 @@ const ALERT_MAX = 120;
 // tbcloud.set() refuses longer reading names.
 const READING_KEY_MAX = 23;
 
-/** Studio port id -> library jack name, where they differ. */
-const JACK = {STEPPER: 'ST', ONBOARD: 'ESP'};
+// The jack's name in the tinkerbit library: the label on the board.
+const jackName = conn => {
+    const port = portById(conn.portId);
+    return port ? port.label : conn.portId;
+};
 
 const IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -339,7 +343,7 @@ const emitLeaf = (block, ctx, level) => {
     case 'read_value':
         if (mod.id === 'soil') {
             const v = valueVar('soilMoisture');
-            const jack = JACK[conn.portId] || conn.portId;
+            const jack = jackName(conn);
             if (block.type === 'print_soil') {
                 add('time.sleep_ms(300)');
             }
@@ -392,7 +396,7 @@ const emitLeaf = (block, ctx, level) => {
     case 'print_climate': {
         const t = copyVar('temperature', conn);
         const h = copyVar('humidity', conn);
-        const jack = JACK[conn.portId] || conn.portId;
+        const jack = jackName(conn);
         // The DHT11 cannot answer more often than every 2 s.
         add('time.sleep_ms(2000)');
         add(`_t = ${obj}.temperature()`);
@@ -661,7 +665,7 @@ const build = (connections, program, options = {}) => {
         }
         // The HC-05 moves the USB serial line to its baud rate: before anything is printed.
         (mod.id === 'hc05' ? early : parts)
-            .push(`${partVar(c)} = tinkerbit.${PY_CLASS[mod.id]}("${JACK[c.portId] || c.portId}")`);
+            .push(`${partVar(c)} = tinkerbit.${PY_CLASS[mod.id]}("${jackName(c)}")`);
         partValues(c).forEach(v => {
             values.push(`${v.name} = ${v.type === 'String' ? '""' : v.type === 'float' ? '0.0' : '0'}`);
         });
@@ -693,7 +697,7 @@ const build = (connections, program, options = {}) => {
     const notYet = Object.keys(ctx.notYet);
 
     const out = [];
-    out.push('# Made with TinkerBit Beginner Studio for the Maker ESP32 RJ11 kit.');
+    out.push(`# Made with TinkerBit Beginner Studio for the ${activeBoard().name} RJ11 kit.`);
     out.push('# Runs on TinkerBit MicroPython with the tinkerbit library.');
     if (notYet.length) {
         out.push(`# Not in MicroPython yet: ${notYet.join(', ')}. Those blocks are left out.`);

@@ -20,7 +20,7 @@ import {checkModel, classify, trainModel} from '../../domain/ai/knn';
 import {hasCloud} from '../../domain/cloud';
 import {friendlyUpload} from '../../domain/friendlyUpload';
 import {moduleById} from '../../domain/modules';
-import {pickPortForModule} from '../../domain/ports';
+import {pickPortForModule, usualJack} from '../../domain/ports';
 import {micropythonBaud} from '../../domain/pycodegen';
 import useAiRecorder from '../../hooks/useAiRecorder';
 import {BEGINNER_BAUD} from '../../hooks/useSerialMonitor';
@@ -373,7 +373,7 @@ const AiPage = () => {
     } else if (recorder.board === 'no_sensor') {
         boardBody = (
             <Note K={K} tone="red" title="The board cannot find the motion sensor">
-                Check that its cable is pushed all the way into I2C. It tries again every few seconds.
+                {`Check that its cable is pushed all the way into ${usualJack(moduleById('mpu6050'))}. It tries again every few seconds.`}
             </Note>
         );
     } else {

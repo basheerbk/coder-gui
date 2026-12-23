@@ -1,16 +1,16 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {useStudio} from '../../../context/StudioContext.jsx';
-import {SCENE} from '../../../domain/boardLayout';
+import {boardScene} from '../../../domain/boardLayout';
 import {moduleById} from '../../../domain/modules';
 import {
-    BOARD,
-    PORTS,
-    SPARE_JACKS,
+    boardOutline,
+    boardPorts,
     portColor,
     portLinks,
     portPosition,
     portUiState,
+    spareJacks,
     usedPortMap
 } from '../../../domain/ports';
 import {BoardTop, PCB_EDGE} from '../BoardArt.jsx';
@@ -21,13 +21,13 @@ import {Box, FaceSvg} from './Box.jsx';
 import Jack3D, {JACK_H, SpareJack3D} from './Jack3D.jsx';
 import StageControls from './StageControls.jsx';
 import {
-    CENTER,
     IDLE_MS,
     MAX_TILT,
     PERSPECTIVE,
     VIEWS,
     ZMAX,
     ZMIN,
+    boardCenter,
     clamp,
     prefersReducedMotion,
     unitScale
@@ -37,23 +37,26 @@ const SLAB_T = 7;
 
 const edge = dir => `linear-gradient(${dir}, #6b3fa3 0 14%, ${PCB_EDGE} 14% 86%, #5a2f8f 86%)`;
 
-/** A flat SVG layer spanning SCENE at height z (board units). */
-const SceneLayer = ({z, children}) => (
-    <div
-        className="tb3d-layer"
-        style={{
-            left: `calc(${SCENE.x} * var(--u))`,
-            top: `calc(${SCENE.y} * var(--u))`,
-            width: `calc(${SCENE.w} * var(--u))`,
-            height: `calc(${SCENE.h} * var(--u))`,
-            transform: `translateZ(calc(${z} * var(--u)))`
-        }}
-    >
-        <svg viewBox={`${SCENE.x} ${SCENE.y} ${SCENE.w} ${SCENE.h}`}>
-            {children}
-        </svg>
-    </div>
-);
+/** A flat SVG layer spanning the board's scene at height z (board units). */
+const SceneLayer = ({z, children}) => {
+    const {x, y, w, h} = boardScene();
+    return (
+        <div
+            className="tb3d-layer"
+            style={{
+                left: `calc(${x} * var(--u))`,
+                top: `calc(${y} * var(--u))`,
+                width: `calc(${w} * var(--u))`,
+                height: `calc(${h} * var(--u))`,
+                transform: `translateZ(calc(${z} * var(--u)))`
+            }}
+        >
+            <svg viewBox={`${x} ${y} ${w} ${h}`}>
+                {children}
+            </svg>
+        </div>
+    );
+};
 
 /** CSS 3D board: the fallback when WebGL isn't available. */
 const Board3D = () => {
@@ -92,6 +95,7 @@ const Board3D = () => {
     const [zoomPct, setZoomPct] = useState(100);
     const [dragging, setDragging] = useState(false);
 
+    const outline = boardOutline();
     const selectedDef = selectedModule ? moduleById(selectedModule) : null;
     const usedPorts = useMemo(() => usedPortMap(connections), [connections]);
     const liveLinks = useMemo(() => portLinks(connections, K), [connections, K]);
@@ -109,10 +113,11 @@ const Board3D = () => {
         }
         const v = viewRef.current;
         const u = unitScale(w, h, v.zoom);
+        const center = boardCenter();
         scene.style.setProperty('--u', `${u}px`);
-        scene.style.left = `${(w / 2) + v.panX - (CENTER.x * u)}px`;
-        scene.style.top = `${(h / 2) + v.panY - (CENTER.y * u)}px`;
-        scene.style.transformOrigin = `${CENTER.x * u}px ${CENTER.y * u}px`;
+        scene.style.left = `${(w / 2) + v.panX - (center.x * u)}px`;
+        scene.style.top = `${(h / 2) + v.panY - (center.y * u)}px`;
+        scene.style.transformOrigin = `${center.x * u}px ${center.y * u}px`;
         stage.style.perspective = `${PERSPECTIVE * u}px`;
     }, []);
 
@@ -359,15 +364,15 @@ const Board3D = () => {
             >
                 <div
                     className="tb3d-group"
-                    style={{'--gx': BOARD.x, '--gy': BOARD.y}}
+                    style={{'--gx': outline.x, '--gy': outline.y}}
                 >
                     <div
                         style={{
                             position: 'absolute',
                             left: 'calc(4 * var(--u))',
                             top: 'calc(10 * var(--u))',
-                            width: `calc(${BOARD.w} * var(--u))`,
-                            height: `calc(${BOARD.h} * var(--u))`,
+                            width: `calc(${outline.w} * var(--u))`,
+                            height: `calc(${outline.h} * var(--u))`,
                             background: 'rgba(0,0,0,0.34)',
                             borderRadius: 'calc(6 * var(--u))',
                             filter: 'blur(calc(14 * var(--u)))',
@@ -378,15 +383,15 @@ const Board3D = () => {
                     <Box
                         x={0}
                         y={0}
-                        w={BOARD.w}
-                        d={BOARD.h}
+                        w={outline.w}
+                        d={outline.h}
                         h={SLAB_T}
                         z={-SLAB_T}
                         faces={{
                             t: {
                                 radius: 'calc(3 * var(--u))',
                                 content: (
-                                    <FaceSvg w={BOARD.w} h={BOARD.h}>
+                                    <FaceSvg w={outline.w} h={outline.h}>
                                         <BoardTop connected={liveLinks} />
                                     </FaceSvg>
                                 )
@@ -400,8 +405,8 @@ const Board3D = () => {
                     />
                 </div>
 
-                {SPARE_JACKS.map(jack => <SpareJack3D key={jack.id} jack={jack} />)}
-                {PORTS.map(port => (
+                {spareJacks().map(jack => <SpareJack3D key={jack.id} jack={jack} />)}
+                {boardPorts().map(port => (
                     <Jack3D
                         key={port.id}
                         port={port}
@@ -424,7 +429,7 @@ const Board3D = () => {
                 {/* Port names sit on top of the jacks */}
                 <SceneLayer z={JACK_H + 0.3}>
                     <SceneDefs />
-                    {PORTS.map(port => {
+                    {boardPorts().map(port => {
                         const state = portUiState(port, usedPorts, selectedDef);
                         const {cx, cy} = labelCenter(port, portPosition(port));
                         return (

@@ -2,7 +2,8 @@
 simulated board with the tinkerbit library: every built-in template it fully supports must start,
 loop with its sensors both idle and triggered, and stop on Ctrl-C without any error. Cloud
 templates run on the TinkerBit firmware (Stage B) with the files Studio puts there: boot.py and
-/config.json."""
+/config.json. So does everything Studio writes for the TinkerBit ESP32-S3, which also gets
+projects with every part on every jack Studio lets it go into."""
 import json
 import os
 import re
@@ -12,7 +13,7 @@ import time
 
 import pytest
 
-from conftest import PROTO, always_model, gpio, library_files, read
+from conftest import PROTO, always_model, gpio, library_files, load_board_map, read
 
 # Test values only, like test_cloud.py: never a real network or device key.
 CLOUD_CONFIG = {
@@ -29,18 +30,19 @@ REPO = os.path.dirname(os.path.dirname(PROTO))
 NODE = shutil.which("node")
 
 
-def _programs():
+def _programs(board):
     if not NODE:
         return {}
-    out = subprocess.run([NODE, os.path.join(PROTO, "tools", "studio_python.js")],
+    out = subprocess.run([NODE, os.path.join(PROTO, "tools", "studio_python.js"), board],
                          cwd=REPO, capture_output=True, timeout=120)
     if out.returncode:
         raise RuntimeError(out.stderr.decode("utf-8", "replace"))
     return json.loads(out.stdout.decode("utf-8"))
 
 
-PROGRAMS = _programs()
+PROGRAMS = _programs("maker-esp32")
 RUNNABLE = sorted(k for k, v in PROGRAMS.items() if not v["gaps"] and not k.startswith("extra-"))
+S3_PROGRAMS = _programs("tinkerbit-s3")
 needs_node = pytest.mark.skipif(not NODE, reason="node is not installed")
 
 ERROR_LINE = re.compile(r"\b\w+(Error|Exception)\b")
@@ -58,30 +60,17 @@ def ai_files(code):
     return {"/lib/tbai.py": read("tbai.py"), "/ai_model.bin": always_model(int(sensors.group(1)) if sensors else 24)}
 
 
-@needs_node
-def test_every_template_is_valid_python():
-    assert len(PROGRAMS) > 50
-    for tid, p in PROGRAMS.items():
-        compile(p["code"], tid, "exec")
-
-
-@needs_node
-def test_most_templates_need_nothing_missing():
-    assert len(RUNNABLE) > len(PROGRAMS) / 2
-
-
-@needs_node
-@pytest.mark.parametrize("tid", RUNNABLE)
-def test_template_runs_on_the_board(make_board, tid):
-    code = PROGRAMS[tid]["code"]
+def run_program(make_board, code, chip="esp32"):
+    """Upload a program, run its loop with the sensors triggered and idle, stop it."""
     cloud = "from tinkerbit import cloud" in code
-    b, h = make_board(firmware="stage_b" if cloud else "stage_a")
+    # The S3 always has our firmware: MicroPython alone has no jack map for it.
+    ours = cloud or chip == "esp32s3"
+    b, h = make_board(firmware="stage_b" if ours else "stage_a", chip=chip)
     h.read_until(">>> ")
     h.enter_raw()
+    files = {"/boot.py": read("boot.py")} if ours else library_files(with_main=False)
     if cloud:
-        files = {"/boot.py": read("boot.py"), "/config.json": json.dumps(CLOUD_CONFIG)}
-    else:
-        files = library_files(with_main=False)
+        files["/config.json"] = json.dumps(CLOUD_CONFIG)
     files.update(ai_files(code))
     files["/main.py"] = code
     h.install_files(files)
@@ -92,9 +81,11 @@ def test_template_runs_on_the_board(make_board, tid):
     h.soft_reset_run_main()
     time.sleep(0.5)
     # Triggered: buttons pressed, active-high sensors on, analog sensors high, the board moving.
-    for jack in ("D13", "A1", "A2", "A3", "A4"):
-        b.inputs[gpio(jack)] = 0 if "btn" in PROGRAMS[tid]["code"] else 1
-        b.analog[gpio(jack)] = 3500
+    wires = [g for j in load_board_map(chip).JACKS.values() if j["kind"] in ("io", "analog")
+             for role, g in j["pins"].items() if role in ("sig", "sig2")]
+    for wire in wires:
+        b.inputs[wire] = 0 if "btn" in code else 1
+        b.analog[wire] = 3500
     if mpu:
         mpu.accel = MOVING
     early = ""
@@ -102,9 +93,9 @@ def test_template_runs_on_the_board(make_board, tid):
         # A move takes a few real seconds in the simulator: wait for the AI's first answer.
         early = h.read_until("Edge AI: ", timeout=30).decode("utf-8", "replace")
     time.sleep(0.5)
-    for jack in ("D13", "A1", "A2", "A3", "A4"):
-        b.inputs[gpio(jack)] = 1 - b.inputs[gpio(jack)]
-        b.analog[gpio(jack)] = 300
+    for wire in wires:
+        b.inputs[wire] = 1 - b.inputs[wire]
+        b.analog[wire] = 300
     if mpu:
         mpu.accel = STILL
     time.sleep(0.5)
@@ -120,6 +111,42 @@ def test_template_runs_on_the_board(make_board, tid):
     # The loop ran: something printed after the program's own setup lines.
     loop_lines = [l for l in out.splitlines() if l and "ready" not in l and "Traceback" not in l]
     assert len(loop_lines) > 3, out[-800:]
+    return out
+
+
+@needs_node
+def test_every_template_is_valid_python():
+    assert len(PROGRAMS) > 50
+    for tid, p in PROGRAMS.items():
+        compile(p["code"], tid, "exec")
+
+
+@needs_node
+def test_most_templates_need_nothing_missing():
+    assert len(RUNNABLE) > len(PROGRAMS) / 2
+
+
+@needs_node
+@pytest.mark.parametrize("tid", RUNNABLE)
+def test_template_runs_on_the_board(make_board, tid):
+    run_program(make_board, PROGRAMS[tid]["code"])
+
+
+@needs_node
+def test_s3_programs_use_every_jack_a_part_can_go_into():
+    assert not [tid for tid, p in S3_PROGRAMS.items() if p["gaps"]]
+    used = set(re.findall(r'tinkerbit\.(\w+)\("(\w+)"\)', "\n".join(p["code"] for p in S3_PROGRAMS.values())))
+    on_d = ("Relay", "Buzzer", "Servo", "DHT11", "Ultrasonic", "Obstacle", "Light", "Flame")
+    assert {(part, jack) for part in on_d for jack in ("D1", "D2", "D3")} <= used
+    assert {(part, jack) for part in ("Soil", "Gas") for jack in ("A1", "A2")} <= used
+    assert {(part, jack) for part in ("Oled", "Motion") for jack in ("I2C1", "I2C2")} <= used
+    assert {("Motors", "MD"), ("Ble", "ESP")} <= used
+
+
+@needs_node
+@pytest.mark.parametrize("tid", sorted(S3_PROGRAMS))
+def test_s3_program_runs_on_the_board(make_board, tid):
+    run_program(make_board, S3_PROGRAMS[tid]["code"], chip="esp32s3")
 
 
 @needs_node

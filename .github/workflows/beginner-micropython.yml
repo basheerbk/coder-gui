@@ -81,7 +81,7 @@ jobs:
       - name: Show why it failed
         if: failure()
         run: python3 .github/scripts/show_failure.py "$RUNNER_TEMP/build.log" 'error:|CMake Error|Error |undefined reference|FAILED:|No such file|overflow|will not fit' 3
-      - name: SHA-256 for installFirmware.js
+      - name: SHA-256 for Studio's board file
         shell: bash
         run: |
           cd firmware/micropython/firmware/build

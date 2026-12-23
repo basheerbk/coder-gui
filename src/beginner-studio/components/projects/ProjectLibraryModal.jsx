@@ -3,7 +3,7 @@ import React, {useMemo, useState} from 'react';
 import {useStudio} from '../../context/StudioContext.jsx';
 import {MICROPYTHON} from '../../domain/boardLanguage';
 import {micropythonGaps} from '../../domain/pycodegen';
-import {TEMPLATES} from '../../domain/templates';
+import {templatesFor} from '../../domain/templates';
 import Modal from '../shared/Modal.jsx';
 
 import TemplateCard from './TemplateCard.jsx';
@@ -33,19 +33,20 @@ const matches = (tpl, filter) => {
 const ProjectLibraryModal = () => {
     const {showProjectLibrary, setShowProjectLibrary, loadTemplate, activeTemplateId, boardLanguage, K} = useStudio();
     const [filter, setFilter] = useState('all');
+    const templates = templatesFor();
 
     const comingSoon = useMemo(() => {
         const out = {};
         if (boardLanguage === MICROPYTHON) {
-            TEMPLATES.forEach(t => {
+            templates.forEach(t => {
                 out[t.id] = micropythonGaps(t.connections, t.program).length > 0;
             });
         }
         return out;
-    }, [boardLanguage]);
+    }, [boardLanguage, templates]);
 
     const filtered = useMemo(() => {
-        const list = TEMPLATES.filter(t => matches(t, filter));
+        const list = templates.filter(t => matches(t, filter));
         const rank = {Beginner: 0, Medium: 1, Advanced: 2};
         return list.sort((a, b) => {
             if (Boolean(comingSoon[a.id]) !== Boolean(comingSoon[b.id])) {
@@ -58,7 +59,7 @@ const ProjectLibraryModal = () => {
             }
             return a.name.localeCompare(b.name);
         });
-    }, [filter, comingSoon]);
+    }, [filter, comingSoon, templates]);
 
     if (!showProjectLibrary) {
         return null;
@@ -101,7 +102,7 @@ const ProjectLibraryModal = () => {
                 {FILTERS.map(f => {
                     const active = filter === f.id;
                     const color = chipColor(f.id);
-                    const count = TEMPLATES.filter(t => matches(t, f.id)).length;
+                    const count = templates.filter(t => matches(t, f.id)).length;
                     return (
                         <button
                             key={f.id}

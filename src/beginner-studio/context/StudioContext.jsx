@@ -6,13 +6,16 @@ import useGeneratedCode from '../hooks/useGeneratedCode';
 import useStudioActions from '../hooks/useStudioActions';
 import useUndoHistory from '../hooks/useUndoHistory';
 import {loadProject} from '../domain/autosave';
-import {readBoardLanguage} from '../domain/boardLanguage';
+import {MICROPYTHON, readBoardLanguage} from '../domain/boardLanguage';
+import {DEFAULT_BOARD, activeBoard, setActiveBoard} from '../domain/boards';
 import {boardTarget} from '../domain/pycodegen';
 import {readStoredTheme, tokensFor} from '../domain/tokens';
 
 const StudioContext = createContext(null);
 
 const freshState = () => ({
+    // Which board the project is for: an id from domain/boards.
+    board: DEFAULT_BOARD.id,
     connections: [],
     program: [],
     selectedModule: null,
@@ -49,7 +52,10 @@ const initialState = email => {
 const StudioProvider = ({user, children}) => {
     const email = user && user.email ? user.email : null;
     const [state, setState] = useState(() => initialState(email));
-    const [boardLanguage] = useState(readBoardLanguage);
+    // First of all: everything below reads the project's board.
+    setActiveBoard(state.board);
+    const [wantedLanguage] = useState(readBoardLanguage);
+    const boardLanguage = activeBoard().arduinoDevice ? wantedLanguage : MICROPYTHON;
     const actions = useStudioActions(state, setState, boardLanguage);
     const aiActions = useAiActions(setState);
     const history = useUndoHistory(state, setState);

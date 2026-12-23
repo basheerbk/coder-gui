@@ -1,4 +1,5 @@
 import {AI_VAR, aiCondition, aiProgramParts, aiRecorderParts, usesAi} from './ai/aiFirmware';
+import {activeBoard} from './boards';
 import {cEscape, hasCloud} from './cloud';
 import {cloudFirmware} from './cloudFirmware';
 import {moduleById} from './modules';
@@ -929,7 +930,7 @@ const generateArduino = (connections, program, options = {}) => {
     }
 
     const out = [];
-    out.push('// Made with TinkerBit Beginner Studio for the Maker ESP32 RJ11 kit.');
+    out.push(`// Made with TinkerBit Beginner Studio for the ${activeBoard().name} RJ11 kit.`);
     out.push('// Arduino IDE users: install the ESP32Servo and SparkFun MAX3010x libraries.');
     out.push('');
     out.push('#define SDA_PIN 21');

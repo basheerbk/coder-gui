@@ -1,6 +1,6 @@
 # TinkerBit ESP32-S3 board in Beginner Studio: plan
 
-Status: written 2026-12-23. Phase 1 is done, checked on a real board; Phases 2 to 6 are not started.
+Status: written 2026-12-23. Phases 1 and 2 are done (Phase 1 was checked on a real board); Phases 3 to 6 are not started.
 
 Goal: a student with the new ESP32-S3 board picks it in Studio, wires parts, presses Upload and it works, including Cloud and Edge AI. Projects made for the Maker ESP32 keep working exactly as they do today.
 
@@ -97,20 +97,31 @@ There is no button, knob or LED module, so Studio offers the board's own **USR L
 **Stop point:** if USB Serial/JTAG is not reliable, fall back to TinyUSB and add a "pick your board again" step to Update board. That changes Phase 3, so it is decided here.
 
 ### Phase 2: Studio learns about boards (no visible change)
+**Status, 2026-12-23:** done on branch `esp32-s3`. Everything that differs between boards is in [domain/boards](../src/beginner-studio/domain/boards/index.js), one file per board, and the rest of Studio asks the project's board.
+- Every existing Studio test passes unchanged. A recording of Studio made before the change (every part on every jack, all built-in projects, saved projects, both themes) matches one made after it, except that a saved project now names its board.
+- The S3's board file has everything but its drawing and its firmware file, so no project can use it yet. `boards.test.jsx` checks both boards' pins against the library's `board.py` files.
+- On the S3, 24 of the 97 built-in projects have all their parts. Those, and every part on every jack it fits, run on the simulated S3.
+
+What was planned:
 - `domain/boards/makerEsp32.js` and `domain/boards/tinkerbitS3.js` hold everything that differs: jacks, pins, conflicts, Cloud locks, allowed parts, preferred jacks, hint texts, firmware file.
 - `ports.js` keeps its functions (`portById`, `isPortCompatible`, `pickPortForModule`, `compatibilityHint`, `positionOf`) but reads the active board. About 20 files import from it.
 - `board` is added to the saved project in `autosave.js`; missing means Maker ESP32.
 - **Done when:** every existing Studio test passes unchanged.
 
 ### Phase 3: The S3 in Studio
+- **Turning it on:** the S3's board file gets its drawing, its firmware file with the SHA-256, and the USR LED, NET LED and BOOT button as built-in parts. Once it has a drawing, projects can use it.
 - **Choosing:** a board picker for new projects and in the top menu. Changing the board of a project with parts asks first, then unplugs what does not fit and lists it.
-- **Upload check:** `checkChip` compares the board with the project. A mismatch says "This project is for the Maker ESP32, but an S3 is plugged in" and offers to switch.
-- **Update board:** connect first, read the chip, then choose the firmware. `installFirmware.js` gets S3 offsets and chip id 9. The wrong image can never be written.
+- **Upload check:** `checkChip` already compares the board with the project (Phase 2). A mismatch should say "This project is for the Maker ESP32, but an S3 is plugged in" and offer to switch.
+- **Update board:** connect first, read the chip, then choose the firmware. Each board file has its chip id and flash address (Phase 2), so the wrong image can never be written.
 - **Hard reset on Windows:** `replLink.js` and `useSerialMonitor.js` must set DTR again after each RTS, or the S3 never resets. Found on the real board in Phase 1; the test page (`hardReset` in `index.html`) has the fix.
 - **After Update board:** restart the S3 with its watchdog (`restartS3` in the test page). With an RTS reset it stays in download mode if BOOT was held. When Connect finds "waiting for download", say so instead of "no board answered".
 - **Reconnect:** the S3's USB port disappears for a moment on RST or replug, so Studio picks it up again by itself.
 - **Drawing:** a new board layout next to `hub-layout.js`, used by the 2D and 3D views.
-- **Templates:** only those whose parts exist on the board are shown, plus new starters using the USR LED and BOOT button.
+- **Templates:** only those whose parts exist on the board are shown (Phase 2), plus new starters using the USR LED and BOOT button.
+- **Found in Phase 2, to settle here:**
+  - Studio learns the new board when it draws. Code that changes the board and the wiring in one step must call `setActiveBoard` first, or the wiring follows the old board's rules.
+  - Studio from before Phase 2 (the live site today) ignores the saved board. It would open an S3 project on the Maker ESP32's jacks, and its next save would drop the board. Keep that in mind before rolling the site back once students have S3 projects.
+  - Studio allows one distance sensor per project. The S3 has three jacks for it.
 
 ### Phase 4: New parts
 In this order, each with library class, blocks, code generation, art and a template:
@@ -128,6 +139,7 @@ Drawings for most of these modules already exist in `module-test/components/`.
 ### Phase 5: Cloud and Edge AI on the S3
 - Cloud: same settings and server, no server change expected. NET LED shows connecting and online.
 - Edge AI: Motion uses the MPU6050 module, Sensors uses the A and D sensors. Both need fresh examples recorded on the S3.
+- Edge AI's "cannot find the motion sensor" help names I2C1. The S3 has two I2C buses, so it must name the jack the sensor is really in.
 - Measure memory with Cloud and Edge AI together. The PSRAM should remove today's tightest limit.
 
 ### Phase 6: Hardware sign-off, then ship
@@ -174,7 +186,7 @@ Each needs Update PCB from Schematic (F8), routing and DRC. If boards were alrea
 
 ## What I need from you
 
-1. An S3 board on your computer for the Phase 1 test.
-2. The main board's PCB file or a straight-down photo, to draw it correctly.
+1. ~~An S3 board on your computer for the Phase 1 test.~~ Done.
+2. The main board's PCB file or a straight-down photo, to draw it correctly. **Phase 3 needs this first.**
 3. Is a button, knob or LED module coming? If yes, it needs a design that works with the 10k pull-downs.
 4. Which module boards were actually made, and from which files.

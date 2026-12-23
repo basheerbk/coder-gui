@@ -1,9 +1,7 @@
 import {useCallback, useState} from 'react';
 
 import {isWebSerialSupported} from '../../lib/web-serial/supported-browsers';
-
-/** Maker ESP32 — same FQBN / esptool path as Advanced IDE. */
-const BEGINNER_DEVICE_ID = 'arduinoEsp32';
+import {activeBoard} from '../domain/boards';
 
 const plainError = text => (/^Timed out waiting/.test(text) ?
     'The board stopped answering. Check the USB cable, then try again.' :
@@ -47,7 +45,7 @@ const useBoardUpload = () => {
             return false;
         }
         setPhase('connecting');
-        setMessage('Pick your Maker ESP32…');
+        setMessage(`Pick your ${activeBoard().name}…`);
         setLog('');
         try {
             // Release any Beginner serial-monitor locks before opening the port.
@@ -107,7 +105,7 @@ const useBoardUpload = () => {
         try {
             const {uploadSketchWebSerial} = await import('../../lib/web-serial/upload-pipeline');
             await uploadSketchWebSerial(
-                BEGINNER_DEVICE_ID,
+                activeBoard().arduinoDevice,
                 source,
                 (text, pct) => {
                     setMessage(text);
@@ -137,6 +135,8 @@ const useBoardUpload = () => {
     // config is the Cloud settings file (WiFi, device key) for a Cloud project, else null.
     // aiModel is /ai_model.bin (Uint8Array) for a program that asks the Edge AI, else null.
     const uploadPython = useCallback(async (source, config, aiModel) => {
+        // The project's board now: another project may be opened while this one uploads.
+        const board = activeBoard();
         if (!source || !String(source).trim()) {
             setPhase('error');
             setMessage('No code to upload yet.');
@@ -175,7 +175,7 @@ const useBoardUpload = () => {
         uploadState.beginUpload();
         const mon = await import('../../lib/web-serial/serial-monitor');
         try {
-            const [{uploadMicroPython}, {default: library}] = await Promise.all([
+            const [{uploadMicroPython}, {default: libraryFilesFor}] = await Promise.all([
                 import('../micropython/upload'),
                 import('../micropython/libraryFiles')
             ]);
@@ -184,7 +184,8 @@ const useBoardUpload = () => {
             const result = await uploadMicroPython({
                 port: portMod.getPort(),
                 source,
-                library,
+                board,
+                library: libraryFilesFor(board),
                 config: config || null,
                 aiModel: aiModel || null,
                 onProgress,
@@ -255,7 +256,7 @@ const useBoardUpload = () => {
     // What the board runs now, for the Update board dialog.
     const checkBoard = useCallback(() => runOnBoard('checking', async portMod => {
         const {checkBoard: readBoard} = await import('../micropython/upload');
-        const info = await readBoard({port: portMod.getPort(), onLog: appendLog});
+        const info = await readBoard({port: portMod.getPort(), board: activeBoard(), onLog: appendLog});
         setBoardInfo(info);
         setUpdate({phase: 'idle', message: '', progress: null});
         return info;
@@ -263,12 +264,13 @@ const useBoardUpload = () => {
 
     // Flash the bundled TinkerBit firmware, then its boot.py. Erases the board's program and Cloud settings.
     const updateBoard = useCallback(() => runOnBoard('installing', async (portMod, uploadState) => {
+        const board = activeBoard();
         const step = (text, pct) => setUpdate(prev => ({
             phase: 'installing',
             message: text,
             progress: typeof pct === 'number' ? pct : prev.progress
         }));
-        const [{installLibrary}, firmware, {default: library}] = await Promise.all([
+        const [{installLibrary}, firmware, {default: libraryFilesFor}] = await Promise.all([
             import('../micropython/upload'),
             import('../micropython/installFirmware'),
             import('../micropython/libraryFiles')
@@ -278,12 +280,14 @@ const useBoardUpload = () => {
         await firmware.installFirmware(
             portMod.getPort(),
             (text, pct) => step(`MicroPython: ${text}`, typeof pct === 'number' ? Math.round(pct * 0.9) : pct),
-            appendLog
+            appendLog,
+            board
         );
         await portMod.reopenPort(115200);
         const info = await installLibrary({
             port: portMod.getPort(),
-            library,
+            board,
+            library: libraryFilesFor(board),
             onProgress: (text, pct) => step(text, 90 + Math.round(pct / 10)),
             onLog: appendLog,
             isAborted: uploadState.isAbortRequested
@@ -327,4 +331,3 @@ const useBoardUpload = () => {
 };
 
 export default useBoardUpload;
-export {BEGINNER_DEVICE_ID};

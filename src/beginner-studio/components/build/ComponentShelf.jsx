@@ -1,10 +1,11 @@
 import React, {useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
+import {activeBoard} from '../../domain/boards';
 import {hasBle, hasCloud} from '../../domain/cloud';
 import {MODULES} from '../../domain/modules';
 import {canRepeat} from '../../domain/partCopies';
-import {fitsWithCloud} from '../../domain/ports';
+import {boardHasPart, fitsWithCloud} from '../../domain/ports';
 import {COMING_SOON, comingSoonPart} from '../../domain/pycodegen';
 import PartIcon from '../shared/PartIcon.jsx';
 
@@ -14,6 +15,8 @@ const FILTERS = [
     {id: 'do', label: 'Do', title: 'Parts that light up, move or show things', categories: ['output']},
     {id: 'cloud', label: 'Cloud', title: 'Talk to your phone over WiFi', categories: ['cloud']}
 ];
+
+const describe = mod => [mod.description, activeBoard().notes[mod.id]].filter(Boolean).join(' ');
 
 const filterById = id => FILTERS.find(f => f.id === id) || FILTERS[0];
 
@@ -29,7 +32,7 @@ const unavailableReason = (mod, cloudOn, bleOn, language) => {
         return 'Remove Bluetooth to use Cloud';
     }
     if (cloudOn && !fitsWithCloud(mod)) {
-        return 'Not available with Cloud (needs A1–A4)';
+        return `Not available with Cloud (needs ${activeBoard().cloudOff.words})`;
     }
     return null;
 };
@@ -66,7 +69,7 @@ const ComponentTile = ({mod, count, repeat, unavailable, selected, onSelect, K})
     const connected = count > 0 && !repeat;
     const live = !connected && !unavailable;
     const lit = selected || (hover && live);
-    let tip = mod.description;
+    let tip = describe(mod);
     if (unavailable) {
         tip = unavailable;
     } else if (connected) {
@@ -188,7 +191,8 @@ const ComponentShelf = () => {
     const cloudOn = hasCloud(connections);
     const bleOn = hasBle(connections);
     const filter = filterById(categoryFilter);
-    const list = MODULES.filter(m => !filter.categories || filter.categories.indexOf(m.category) !== -1);
+    const list = MODULES.filter(m => boardHasPart(m) &&
+        (!filter.categories || filter.categories.indexOf(m.category) !== -1));
 
     return (
         <aside

@@ -1,8 +1,8 @@
 import React from 'react';
 
 import {BOARD_ART} from '../../assets/hub';
-import {HUB_SCALE, LEDS, TRACES} from '../../domain/boardLayout';
-import {BOARD} from '../../domain/ports';
+import {boardLeds, boardScale, boardTraces} from '../../domain/boardLayout';
+import {boardOutline} from '../../domain/ports';
 
 /** Top-down RJ11 Hub: the exported artwork plus the parts that animate, in world units from the board's corner. */
 
@@ -35,35 +35,37 @@ const BoardDefs = () => (
 );
 
 /** Live links (hub units): tint the jack's traces and run a pulse in the direction data flows. */
-const LiveTraces = ({connected}) => TRACES.filter(t => connected[t.id]).map(t => {
-    const link = connected[t.id];
-    return (
-        <g key={`live-${t.id}`} fill="none" strokeLinecap="round">
-            {t.lines.map(line => (
-                <React.Fragment key={line.d}>
-                    <path
-                        d={line.d}
-                        stroke={link.color}
-                        strokeWidth={4}
-                        opacity={0.5}
-                    />
-                    <path
-                        d={link.dir === 'in' ? line.d : line.reverse}
-                        pathLength={100}
-                        stroke={link.color}
-                        strokeWidth={7}
-                        strokeDasharray="12 100"
-                        className="tb-trace-pulse"
-                        style={{animation: 'tbTrace 1.6s linear infinite'}}
-                    />
-                </React.Fragment>
-            ))}
-        </g>
-    );
-});
+const LiveTraces = ({connected}) => boardTraces()
+    .filter(t => connected[t.id])
+    .map(t => {
+        const link = connected[t.id];
+        return (
+            <g key={`live-${t.id}`} fill="none" strokeLinecap="round">
+                {t.lines.map(line => (
+                    <React.Fragment key={line.d}>
+                        <path
+                            d={line.d}
+                            stroke={link.color}
+                            strokeWidth={4}
+                            opacity={0.5}
+                        />
+                        <path
+                            d={link.dir === 'in' ? line.d : line.reverse}
+                            pathLength={100}
+                            stroke={link.color}
+                            strokeWidth={7}
+                            strokeDasharray="12 100"
+                            className="tb-trace-pulse"
+                            style={{animation: 'tbTrace 1.6s linear infinite'}}
+                        />
+                    </React.Fragment>
+                ))}
+            </g>
+        );
+    });
 
 /** Glow over each status LED (hub units); the artwork has the LED bodies. */
-const LedGlows = ({anyLinked}) => LEDS.map(led => {
+const LedGlows = ({anyLinked}) => boardLeds().map(led => {
     const animation = ledAnimation(led, anyLinked);
     const idle = led.mode === 'activity' && !anyLinked;
     return (
@@ -95,7 +97,7 @@ const BoardTop = ({connected}) => {
                 height={h}
                 preserveAspectRatio="none"
             />
-            <g transform={`scale(${HUB_SCALE})`}>
+            <g transform={`scale(${boardScale()})`}>
                 <LiveTraces connected={links} />
                 <LedGlows anyLinked={Object.keys(links).length > 0} />
             </g>
@@ -104,20 +106,23 @@ const BoardTop = ({connected}) => {
 };
 
 /** Flat board for the edit view: PCB edge with its shadow, then the top. */
-const BoardArt = ({connected}) => (
-    <g transform={`translate(${BOARD.x}, ${BOARD.y})`}>
-        <rect
-            x={2}
-            y={5}
-            width={BOARD.w}
-            height={BOARD.h}
-            rx={3}
-            fill={PCB_EDGE}
-            filter="url(#boardShadow)"
-        />
-        <BoardTop connected={connected} />
-    </g>
-);
+const BoardArt = ({connected}) => {
+    const {x, y, w, h} = boardOutline();
+    return (
+        <g transform={`translate(${x}, ${y})`}>
+            <rect
+                x={2}
+                y={5}
+                width={w}
+                height={h}
+                rx={3}
+                fill={PCB_EDGE}
+                filter="url(#boardShadow)"
+            />
+            <BoardTop connected={connected} />
+        </g>
+    );
+};
 
 export {BoardTop, ledAnimation, PCB_EDGE};
 export default BoardArt;

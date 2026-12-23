@@ -1,6 +1,7 @@
 import React from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
+import {activeBoard} from '../../domain/boards';
 import {hasBle, lockedPortParts} from '../../domain/cloud';
 import {moduleById} from '../../domain/modules';
 
@@ -13,6 +14,7 @@ import {Button, Footer, Note, Spacer, ui} from './wizardUi.jsx';
 const PartStep = ({onClose}) => {
     const {K, connections, selectModule, disconnect} = useStudio();
     const s = ui(K);
+    const {words} = activeBoard().cloudOff;
     const blockers = lockedPortParts(connections).map(p => ({id: p.connection.id, name: p.name, where: `on ${p.port}`}));
     if (hasBle(connections)) {
         const ble = connections.find(c => {
@@ -33,7 +35,8 @@ const PartStep = ({onClose}) => {
                     K={K}
                     title={blockers.length === 1 ? 'One part is in the way' : `${blockers.length} parts are in the way`}
                 >
-                    WiFi switches off the A1–A4 sockets, and Cloud and Bluetooth cannot run together.
+                    {words ? `WiFi switches off the ${words} sockets, and ` : null}
+                    Cloud and Bluetooth cannot run together.
                     Removing a part also removes its blocks (Undo brings them back).
                     <ul style={{listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 6}}>
                         {blockers.map(b => (

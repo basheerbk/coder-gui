@@ -1,6 +1,7 @@
+import {DEFAULT_BOARD, activeBoard} from './boards';
 import {cEscape, utf8Bytes} from './cText';
 import {moduleById} from './modules';
-import {CLOUD_LOCKED_PORTS, CLOUD_LOCK_HINT, portById} from './ports';
+import {isCloudOffJack, portById} from './ports';
 
 const CLOUD_DEFAULTS = {
     host: 'api.tinkerbit.io',
@@ -29,11 +30,12 @@ const hasBle = connections => (connections || []).some(c => {
     return Boolean(mod && mod.id === 'ble');
 });
 
-const isCloudLockedPort = portId => CLOUD_LOCKED_PORTS.indexOf(portId) !== -1;
+// The jacks WiFi switches off on the Maker ESP32.
+const CLOUD_LOCKED_PORTS = DEFAULT_BOARD.cloudOff.jacks;
 
-/** Parts plugged into A1–A4 (they block adding Cloud, or break a stale saved state). */
+/** Parts plugged into jacks WiFi switches off (they block adding Cloud, or break a stale saved state). */
 const lockedPortParts = connections => (connections || [])
-    .filter(c => isCloudLockedPort(c.portId))
+    .filter(c => isCloudOffJack(c.portId))
     .map(c => {
         const mod = moduleById(c.moduleId);
         const port = portById(c.portId);
@@ -49,8 +51,9 @@ const unplugHint = parts => {
         return null;
     }
     const first = parts[0];
-    const more = parts.length > 1 ? ` (and ${parts.length - 1} more on A1–A4)` : '';
-    return `Unplug ${first.name} from ${first.port} first${more} — A1–A4 switch off when Cloud is on`;
+    const {words} = activeBoard().cloudOff;
+    const more = parts.length > 1 ? ` (and ${parts.length - 1} more on ${words})` : '';
+    return `Unplug ${first.name} from ${first.port} first${more} — ${words} switch off when Cloud is on`;
 };
 
 /** Why Cloud cannot be added right now, or null. */
@@ -120,7 +123,6 @@ const cloudUploadProblem = (connections, cloud, secrets) => {
 export {
     CLOUD_CONTROL_OPTIONS,
     CLOUD_DEFAULTS,
-    CLOUD_LOCK_HINT,
     CLOUD_LOCKED_PORTS,
     CLOUD_SLIDERS,
     CLOUD_SWITCHES,
@@ -133,7 +135,6 @@ export {
     cloudUploadProblem,
     hasBle,
     hasCloud,
-    isCloudLockedPort,
     lockedPortParts,
     unplugHint,
     utf8Bytes,

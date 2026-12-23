@@ -1,7 +1,7 @@
 import React from 'react';
 
 import {copyNo, copyTag, partName} from '../../domain/partCopies';
-import {PORTS, cardCablePoint, portPosition} from '../../domain/ports';
+import {boardPorts, cardCablePoint, portPosition} from '../../domain/ports';
 
 import ConnectedModuleCard from './ConnectedModuleCard.jsx';
 import ModuleArtNode, {artPlacement, hasModuleArt} from './ModuleArt.jsx';
@@ -47,7 +47,7 @@ const ConnectionsLayer = ({
     onBendStart,
     onModuleMoveStart
 }) => connections.map(conn => {
-    const port = PORTS.find(p => p.id === conn.portId);
+    const port = boardPorts().find(p => p.id === conn.portId);
     if (!port) {
         return null;
     }

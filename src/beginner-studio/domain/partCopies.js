@@ -2,8 +2,8 @@ import {moduleById} from './modules';
 import {neededKind} from './ports';
 
 /**
- * A student can plug in more than one of a part when it uses the shared one-wire or analog jacks
- * (D13, A1–A4). Each copy keeps a number for life: the first copy keeps the plain names
+ * A student can plug in more than one of a part when it goes into the on/off or analog jacks.
+ * Each copy keeps a number for life: the first copy keeps the plain names
  * (`buttonState`), the second is "Button 2" with `buttonState2`, so unplugging Button 1 never
  * renames Button 2 or breaks its blocks.
  */
