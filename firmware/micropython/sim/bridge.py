@@ -92,6 +92,7 @@ class Bridge:
             board = Board(flash, firmware=opts.get("firmware", "stage_a"), on_output=self._out, boot_ms=opts.get("boot_ms", 300),
                           chip=opts.get("chip", "esp32"))
             board.dtr = board.rts = False
+            board.boot_held = opts.get("boot_held", False)
             self.board = board
             board.power_on()
 

@@ -1,6 +1,6 @@
 # TinkerBit ESP32-S3 board in Beginner Studio: plan
 
-Status: plan, written 2026-12-23. Nothing is built yet.
+Status: written 2026-12-23. Phase 1 works on a real board; Phases 2 to 6 are not started.
 
 Goal: a student with the new ESP32-S3 board picks it in Studio, wires parts, presses Upload and it works, including Cloud and Edge AI. Projects made for the Maker ESP32 keep working exactly as they do today.
 
@@ -79,7 +79,7 @@ There is no button, knob or LED module, so Studio offers the board's own **USR L
 ## Phases
 
 ### Phase 1: Firmware that boots and talks
-**Status, 2026-12-23:** the code is written on branch `esp32-s3` and its simulator tests pass for both boards. GitHub builds the firmware for both. Still open: every "Needs a board" item. The steps are in [firmware/micropython/README.md](../firmware/micropython/README.md).
+**Status, 2026-12-23:** the code is written on branch `esp32-s3` and its simulator tests pass for both boards. GitHub builds the firmware for both. On a real board, from Chrome on Windows: install, safe mode 10/10 and 100/100 uploads pass ([results](../firmware/micropython/RESULTS.md)). Still open: pressing RST and replugging the cable by hand. The steps are in [firmware/micropython/README.md](../firmware/micropython/README.md).
 
 - Board definition `TINKERBIT_S3`: target `esp32s3`, 16 MB flash and partitions, octal PSRAM, `MICROPY_HW_ENABLE_USBDEV` off so the USB Serial/JTAG console is used.
 - `build.sh` builds either board. The S3 image is written at `0x0`, not `0x1000`.
@@ -106,6 +106,8 @@ There is no button, knob or LED module, so Studio offers the board's own **USR L
 - **Choosing:** a board picker for new projects and in the top menu. Changing the board of a project with parts asks first, then unplugs what does not fit and lists it.
 - **Upload check:** `checkChip` compares the board with the project. A mismatch says "This project is for the Maker ESP32, but an S3 is plugged in" and offers to switch.
 - **Update board:** connect first, read the chip, then choose the firmware. `installFirmware.js` gets S3 offsets and chip id 9. The wrong image can never be written.
+- **Hard reset on Windows:** `replLink.js` and `useSerialMonitor.js` must set DTR again after each RTS, or the S3 never resets. Found on the real board in Phase 1; the test page (`hardReset` in `index.html`) has the fix.
+- **After Update board:** restart the S3 with its watchdog (`restartS3` in the test page). With an RTS reset it stays in download mode if BOOT was held. When Connect finds "waiting for download", say so instead of "no board answered".
 - **Reconnect:** the S3's USB port disappears for a moment on RST or replug, so Studio picks it up again by itself.
 - **Drawing:** a new board layout next to `hub-layout.js`, used by the 2D and 3D views.
 - **Templates:** only those whose parts exist on the board are shown, plus new starters using the USR LED and BOOT button.

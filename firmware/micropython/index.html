@@ -610,6 +610,10 @@ async function probe () {
         note('No REPL answer, trying safe mode');
         if (!(await recover(false))) {
             setState('nofw');
+            if (link.has('waiting for download')) {
+                showError('The board is waiting for new firmware.', 'This happens when BOOT is held while the board starts. Install the firmware below, or press RST on the board and Connect again.');
+                return;
+            }
             showError('No MicroPython board answered.', 'If this board has never had TinkerBit firmware, install it below. Otherwise press Recover.');
             return;
         }
@@ -667,10 +671,14 @@ async function disconnect () {
     note('Disconnected');
 }
 
+// Windows passes RTS on to the ESP32-S3's own USB only together with the next DTR, and Chrome sets
+// DTR before RTS. So set DTR again after each RTS, or the reset never reaches the board.
 async function hardReset () {
-    await link.signals({dataTerminalReady: false, requestToSend: true});
+    await link.signals({requestToSend: true});
+    await link.signals({dataTerminalReady: false});
     await sleep(100);
     await link.signals({requestToSend: false});
+    await link.signals({dataTerminalReady: false});
 }
 
 // Hard reset, then repeat TB_SAFE until the board answers TB_SAFE_OK.
@@ -873,6 +881,17 @@ function firmwareTarget (data) {
     throw new Error(`This firmware is for another chip (chip id ${id}).`);
 }
 
+// When BOOT was held to get into download mode, an RTS reset leaves the ESP32-S3 there. A reset by
+// its watchdog makes it read the BOOT pin again and start the new firmware, as esptool's
+// watchdog-reset does.
+async function restartS3 (loader) {
+    const RTC_CNTL = 0x60008000;
+    await loader.writeReg(RTC_CNTL + 0xb0, 0x50d83aa1); // unlock the watchdog
+    await loader.writeReg(RTC_CNTL + 0x9c, 2000); // time until it fires, in slow clock ticks
+    await loader.writeReg(RTC_CNTL + 0x98, 0xd0000102); // on, and it resets the whole chip
+    await loader.writeReg(RTC_CNTL + 0xb0, 0).catch(() => {}); // lock; the reset may come first
+}
+
 async function installFirmware () {
     const file = $('firmwareFile').files[0];
     if (!file) throw new Error('Choose the firmware .bin file first.');
@@ -911,10 +930,14 @@ async function installFirmware () {
             }
             note(`Writing firmware to ${chip}`);
             await loader.writeFlash({fileArray: [{data: binary, address: target.address}], flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep', eraseAll: false, compress: true});
-            await transport.setDTR(false);
-            await transport.setRTS(true);
-            await sleep(100);
-            await transport.setRTS(false);
+            if (target.chip === 'ESP32-S3') {
+                await restartS3(loader);
+            } else {
+                await transport.setDTR(false);
+                await transport.setRTS(true);
+                await sleep(100);
+                await transport.setRTS(false);
+            }
             done = true;
         } catch (e) {
             note(`${s.label} failed: ${e.message}`);
@@ -925,7 +948,8 @@ async function installFirmware () {
     }
     if (!done) throw new Error('Could not enter download mode. Close other serial apps, try a USB2 port or another cable, and hold BOOT.');
     await sleep(1500);
-    await link.open(port, BAUD);
+    // The ESP32-S3's USB goes away while it restarts, and may come back as a new port.
+    await link.open((await link.pickPort(false)) || port, BAUD);
     await probe();
 }
 

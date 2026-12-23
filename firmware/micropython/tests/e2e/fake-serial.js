@@ -8,6 +8,7 @@
         requests: 0,
         busy: false,
         noBoard: false,
+        s3Usb: false, // the ESP32-S3's own USB, with the Windows driver's RTS rule
         openGlitch: false
     };
 
@@ -16,9 +17,11 @@
             this.readable = null;
             this.writable = null;
             this.ws = null;
+            this.rts = false;
         }
 
         getInfo () {
+            if (control.s3Usb) return {usbVendorId: 0x303a, usbProductId: 0x1001};
             return {usbVendorId: 0x10c4, usbProductId: 0xea60};
         }
 
@@ -41,6 +44,7 @@
             } else {
                 ws.send(JSON.stringify({t: 'signals', dtr: true, rts: true}));
             }
+            this.rts = true;
             let ctrl;
             this.readable = new ReadableStream({start (c) { ctrl = c; }});
             ws.onmessage = e => {
@@ -63,8 +67,16 @@
             const m = {t: 'signals'};
             if ('dataTerminalReady' in s) m.dtr = s.dataTerminalReady;
             if ('requestToSend' in s) m.rts = s.requestToSend;
-            this.ws.send(JSON.stringify(m));
             control.log.push(m);
+            if (control.s3Usb) {
+                // Seen on a real board: Windows (usbser.sys) passes RTS on only together with the
+                // next DTR, and Chrome sets DTR before RTS.
+                const before = this.rts;
+                if ('rts' in m) this.rts = m.rts;
+                if ('dtr' in m) this.ws.send(JSON.stringify({t: 'signals', dtr: m.dtr, rts: before}));
+                return;
+            }
+            this.ws.send(JSON.stringify(m));
         }
 
         async close () {

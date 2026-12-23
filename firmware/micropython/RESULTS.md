@@ -384,16 +384,26 @@ Unless a bullet says otherwise, nothing below was observed on a real ESP32.
 
 ## TinkerBit ESP32-S3 (Phase 1 of docs/ESP32_S3_PLAN.md)
 
-The firmware builds on GitHub (2026-12-23, [first good run](https://github.com/basheerbk/coder-gui/actions/runs/51256572252)). Nothing has run on a real S3
-board yet. Every build has its own SHA-256; the run page shows it under Annotations.
+The firmware builds on GitHub (2026-12-23, [run](https://github.com/basheerbk/coder-gui/actions/runs/51330677100)). Every build
+has its own SHA-256; the run page shows it under Annotations. That build (SHA-256
+`8587c003...c474bd16`) ran on a real board the same day: ESP32-S3 revision 0.2, 16 MB flash, 8 MB
+PSRAM, the chip's own USB, Chrome 159 on Windows 11. Chrome was driven by a script with the port
+already allowed, so the port picker was not part of these runs.
 
 | Test | Pass means | Simulator | Real board |
 |---|---|---|---|
-| `build.sh s3` | builds, size recorded | 1,741,952 bytes; app 1.60 MB, 17 % of the app partition free | |
-| Flash from Chrome at 0x0, connect | header says `TinkerBit ESP32-S3` | connect only | |
-| Check 3: safe mode | 10/10 | 3/3 (pytest) | |
+| `build.sh s3` | builds, size recorded | 1,741,952 bytes; app 1.60 MB, 17 % of the app partition free | starts; 14.0 MB storage, 8.3 MB heap free |
+| Flash from Chrome at 0x0, connect | header says `TinkerBit ESP32-S3` | connect only | PASS, 13.5 s from click to Ready, started from download mode |
+| Check 3: safe mode | 10/10 | 3/3 (pytest) | 10/10, about 1.2 s each; opening the port reset the board 0 of 5 times |
 | RST, then unplug and replug | Connect works again | not modelled | |
-| Check 6: 100 uploads in a row | 100/100, 10/10 hard resets | 12/12, 1/1 | |
+| Check 6: 100 uploads in a row | 100/100, 10/10 hard resets | 12/12, 1/1 | 100/100, 10/10; median 665 ms, slowest 838 ms |
 
-If Check 6 fails because the USB port drops data or disappears, use TinyUSB instead (the plan's
-stop point).
+USB Serial/JTAG is reliable, so TinyUSB is not needed. The real board showed two faults in the test
+page that the simulator could not, both fixed:
+
+1. **Hard reset never arrived (Check 3 was 0/10).** Windows passes RTS on to the S3's own USB only
+   together with the next DTR, and Chrome sets DTR before RTS. The page now sets DTR again after
+   each RTS. `fake-serial.js` models this (`s3Usb`).
+2. **Stuck in download mode.** If BOOT was held at power-on or RST, an RTS reset keeps the S3 in
+   download mode, so the new firmware does not start after an install. The page now restarts it with
+   the watchdog, and Connect says when a board is waiting in download mode.

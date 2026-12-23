@@ -292,9 +292,21 @@ test('Stage B firmware: frozen library, safe mode into raw REPL', async ({page, 
     await expect(page.locator('#boardInfo')).toContainText('(tinkerbit)');
 });
 
+test('ESP32-S3 waiting in download mode (BOOT was held) says so', async ({page, request}) => {
+    await resetSim(request, {firmware: 'stage_b', chip: 'esp32s3', boot_held: true});
+    await openPage(page);
+    await page.evaluate(() => { window.__fakeSerial.s3Usb = true; });
+    await page.click('#connectBtn');
+    await expect(status(page)).toHaveText('No MicroPython', {timeout: 20000});
+    await expect(page.locator('#errorBox')).toContainText('press RST on the board');
+    await expect(page.locator('#installFwBtn')).toBeVisible();
+});
+
+// s3Usb: the hard resets only work if the page sets DTR again after RTS.
 test('ESP32-S3 board: check 6 uploads again and again and reports', async ({page, request}) => {
     await resetSim(request, {firmware: 'stage_b', chip: 'esp32s3'});
     await openPage(page, {query: '?uploads=12'});
+    await page.evaluate(() => { window.__fakeSerial.s3Usb = true; });
     await connectReady(page);
     await expect(page.locator('#boardInfo')).toContainText('TinkerBit ESP32-S3');
     await page.click('summary');

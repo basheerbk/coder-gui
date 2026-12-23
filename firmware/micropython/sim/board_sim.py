@@ -135,6 +135,7 @@ class Board:
         self.dtr = False
         self.rts = False
         self.in_reset = False
+        self.boot_held = False  # BOOT was held at power-on: every start waits for a download
         self.host_baud = 115200
         self.uart_baud = 115200
         self.interrupt_char = -1
@@ -610,7 +611,7 @@ class Board:
             self.reset_cause = cause
             self.mode = "friendly"
             self.boots += 1
-            if download:
+            if download or self.boot_held:
                 self.out_text(ROM_DOWNLOAD.replace("\r\n", "\n"))
                 while True:
                     self.sleep(1)
