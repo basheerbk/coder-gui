@@ -1,10 +1,11 @@
 name: Beginner Studio and MicroPython
 
 # Runs on every push to main (the Studio is deployed from main) and on pull requests.
-# The firmware build is manual: Actions > this workflow > Run workflow > tick "Build firmware".
+# The firmware is built on every push to esp32-s3 while that board is being brought up. Elsewhere it
+# is manual: Actions > this workflow > Run workflow > tick "Build firmware".
 on:
   push:
-    branches: [main]
+    branches: [main, esp32-s3]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -54,13 +55,30 @@ jobs:
         include:
           - {board: esp32, chip: esp32, size: size.txt}
           - {board: s3, chip: esp32s3, size: size-esp32s3.txt}
-    if: github.event_name == 'workflow_dispatch' && inputs.build_firmware
+    if: inputs.build_firmware || github.ref == 'refs/heads/esp32-s3'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: bash firmware/micropython/firmware/build.sh ${{ matrix.board }}
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          bash firmware/micropython/firmware/build.sh ${{ matrix.board }} 2>&1 | tee "$RUNNER_TEMP/build.log"
+      # Annotations can be read without signing in; the full log cannot.
+      - name: Show why it failed
+        if: failure()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/build.log"
+          note () { python3 -c 'import sys; t = sys.stdin.read()[-3500:]; print("::error title=" + sys.argv[1] + "::" + t.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))' "$1"; }
+          grep -nE "error:|Error |undefined reference|FAILED:|No such file|overflow|will not fit" "$log" | cut -c1-300 | head -25 | note "First errors" || true
+          tail -n 30 "$log" | cut -c1-300 | note "End of the log"
       - name: SHA-256 for installFirmware.js
-        run: sha256sum firmware/micropython/firmware/build/tinkerbit-stage-b-${{ matrix.chip }}.bin | tee firmware/micropython/firmware/build/SHA256SUMS
+        shell: bash
+        run: |
+          cd firmware/micropython/firmware/build
+          sha256sum tinkerbit-stage-b-${{ matrix.chip }}.bin | tee SHA256SUMS
+          echo "::notice title=Firmware ${{ matrix.board }}::$(stat -c %s tinkerbit-stage-b-${{ matrix.chip }}.bin) bytes, SHA-256 $(cut -d' ' -f1 SHA256SUMS)"
       - uses: actions/upload-artifact@v4
         with:
           name: tinkerbit-firmware-${{ matrix.board }}
