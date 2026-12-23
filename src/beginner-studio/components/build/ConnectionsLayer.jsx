@@ -36,7 +36,7 @@ const SceneDefs = () => (
 
 /**
  * Cables and plugged-in modules. Drag callbacks are optional so the 3D view can
- * show the same layout read-only (× still unplugs). Built-in parts (ONBOARD) get no cable.
+ * show the same layout read-only (× still unplugs). Parts on the board itself get a card and no cable.
  */
 const ConnectionsLayer = ({
     connections,
@@ -57,7 +57,7 @@ const ConnectionsLayer = ({
     const offY = live ? live.y : (conn.offsetY || 0);
     const cardX = pos.cardX + offX;
     const cardY = pos.cardY + offY;
-    const placement = hasModuleArt(conn.moduleId) ? artPlacement(conn.moduleId, port, pos, offX, offY) : null;
+    const placement = hasModuleArt(conn.moduleId, port) ? artPlacement(conn.moduleId, port, pos, offX, offY) : null;
     const attach = placement ? placement.jack : cardCablePoint(cardX, cardY, port.side);
     const liveBend = dragBend && dragBend.id === conn.id;
     const handleX = liveBend

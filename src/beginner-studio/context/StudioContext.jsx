@@ -7,15 +7,18 @@ import useStudioActions from '../hooks/useStudioActions';
 import useUndoHistory from '../hooks/useUndoHistory';
 import {loadProject} from '../domain/autosave';
 import {MICROPYTHON, readBoardLanguage} from '../domain/boardLanguage';
-import {DEFAULT_BOARD, activeBoard, setActiveBoard} from '../domain/boards';
+import {activeBoard, setActiveBoard} from '../domain/boards';
 import {boardTarget} from '../domain/pycodegen';
+import {lastBoard} from '../domain/switchBoard';
 import {readStoredTheme, tokensFor} from '../domain/tokens';
 
 const StudioContext = createContext(null);
 
 const freshState = () => ({
     // Which board the project is for: an id from domain/boards.
-    board: DEFAULT_BOARD.id,
+    board: lastBoard(),
+    // {to: board id or null} while the student chooses another one: null picks it, an id asks to confirm.
+    boardPicker: null,
     connections: [],
     program: [],
     selectedModule: null,
@@ -61,7 +64,8 @@ const StudioProvider = ({user, children}) => {
     const history = useUndoHistory(state, setState);
     const autosave = useAutosave(state, email);
     const target = boardTarget(boardLanguage);
-    const generatedCode = useGeneratedCode(state.connections, state.program, state.cloud, state.ai, target);
+    const {connections, program, cloud, ai, board} = state;
+    const generatedCode = useGeneratedCode(connections, program, cloud, ai, target, board);
     const K = tokensFor(state.theme);
 
     const value = useMemo(() => Object.assign({}, state, actions, aiActions, history, autosave, {

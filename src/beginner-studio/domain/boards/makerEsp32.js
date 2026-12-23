@@ -181,6 +181,7 @@ const ports = [
 const makerEsp32 = {
     id: 'maker-esp32',
     name: 'Maker ESP32',
+    looks: '13 jacks, including STEPPER and UART',
     ports,
     aliases: {D4: 'D5'},
     // D13 and 3D are both wired to GPIO 33.
@@ -195,9 +196,9 @@ const makerEsp32 = {
         'mq2', 'mic', 'pulse', 'soil', 'dht', 'ultra', 'ir', 'pir', 'reed', 'ldr', 'flame', 'water', 'mpu6050',
         'rfid', 'ble', 'cloud', 'hc05'
     ],
+    builtIn: {},
     notes: {cloud: '(A ports turn off)'},
     prefer: {
-        onboard: ['ONBOARD'],
         uart: ['UART'],
         i2c: ['I2C', 'I2C1'],
         motor: ['MD'],
@@ -219,6 +220,7 @@ const makerEsp32 = {
         analog: name => `The ${name} goes into one of the A ports (A1–A4)`
     },
     chip: {name: 'ESP32', id: 0, machine: /\bESP32$/},
+    usbVendorId: null,
     // Stage B: MicroPython v1.24.1 for ESP32_GENERIC with the tinkerbit library, TB_SAFE in
     // _boot.py and the tbcloud module built in (firmware/micropython/firmware).
     firmware: {
@@ -231,8 +233,8 @@ const makerEsp32 = {
     drawing: {
         size: HUB,
         scale: HUB_SCALE,
-        chip: ESP_MODULE,
         jacks: HUB_PORTS,
+        spots: {ONBOARD: Object.assign({cardX: ESP_MODULE.x + (ESP_MODULE.w / 2)}, ESP_MODULE)},
         traces: TRACES,
         leds: LEDS,
         scene: {x: -270, y: -200, w: 750, h: 600}

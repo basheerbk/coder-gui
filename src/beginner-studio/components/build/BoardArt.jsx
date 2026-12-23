@@ -1,13 +1,15 @@
 import React from 'react';
 
 import {BOARD_ART} from '../../assets/hub';
+import {activeBoard} from '../../domain/boards';
 import {boardLeds, boardScale, boardTraces} from '../../domain/boardLayout';
 import {boardOutline} from '../../domain/ports';
 
-/** Top-down RJ11 Hub: the exported artwork plus the parts that animate, in world units from the board's corner. */
+/** Top-down board: the exported artwork plus the parts that animate, in world units from the board's corner. */
 
-const GLOW_HEXES = ['ff2828', '288cff', '28dc6e'];
 const PCB_EDGE = '#341656';
+
+const hexOf = led => led.color.replace('#', '');
 
 const ledAnimation = (led, anyLinked) => {
     if (led.mode === 'heartbeat') {
@@ -19,20 +21,23 @@ const ledAnimation = (led, anyLinked) => {
     return null;
 };
 
-const BoardDefs = () => (
-    <defs>
-        {GLOW_HEXES.map(hex => (
-            <radialGradient
-                key={hex}
-                id={`baGlow-${hex}`}
-            >
-                <stop offset="0%" stopColor={`#${hex}`} stopOpacity="0.7" />
-                <stop offset="35%" stopColor={`#${hex}`} stopOpacity="0.3" />
-                <stop offset="100%" stopColor={`#${hex}`} stopOpacity="0" />
-            </radialGradient>
-        ))}
-    </defs>
-);
+const BoardDefs = () => {
+    const hexes = boardLeds().map(hexOf);
+    return (
+        <defs>
+            {hexes.filter((hex, i) => hexes.indexOf(hex) === i).map(hex => (
+                <radialGradient
+                    key={hex}
+                    id={`baGlow-${hex}`}
+                >
+                    <stop offset="0%" stopColor={`#${hex}`} stopOpacity="0.7" />
+                    <stop offset="35%" stopColor={`#${hex}`} stopOpacity="0.3" />
+                    <stop offset="100%" stopColor={`#${hex}`} stopOpacity="0" />
+                </radialGradient>
+            ))}
+        </defs>
+    );
+};
 
 /** Live links (hub units): tint the jack's traces and run a pulse in the direction data flows. */
 const LiveTraces = ({connected}) => boardTraces()
@@ -64,17 +69,21 @@ const LiveTraces = ({connected}) => boardTraces()
         );
     });
 
-/** Glow over each status LED (hub units); the artwork has the LED bodies. */
-const LedGlows = ({anyLinked}) => boardLeds().map(led => {
+/** Glow over each status LED that is on (hub units); the artwork has the LED bodies. */
+const LedGlows = ({links}) => boardLeds().map(led => {
+    const anyLinked = Object.keys(links).length > 0;
+    if (led.mode === 'off' || (led.mode === 'part' && !links[led.port])) {
+        return null;
+    }
     const animation = ledAnimation(led, anyLinked);
     const idle = led.mode === 'activity' && !anyLinked;
     return (
         <circle
-            key={led.mode}
+            key={led.ref}
             cx={led.x}
             cy={led.y}
-            r={16}
-            fill={`url(#baGlow-${led.color.replace('#', '')})`}
+            r={led.mode === 'part' ? 34 : 16}
+            fill={`url(#baGlow-${hexOf(led)})`}
             opacity={idle ? 0.25 : 1}
             className={animation ? 'tb-led-beat' : null}
             style={animation ? {animation} : null}
@@ -85,12 +94,13 @@ const LedGlows = ({anyLinked}) => boardLeds().map(led => {
 /** The hub's top face: artwork, live traces and LED glows. Also the CSS 3D board's top face. */
 const BoardTop = ({connected}) => {
     const links = connected || {};
-    const [x, y, w, h] = BOARD_ART.box;
+    const art = BOARD_ART[activeBoard().id];
+    const [x, y, w, h] = art.box;
     return (
         <g>
             <BoardDefs />
             <image
-                xlinkHref={BOARD_ART.src}
+                xlinkHref={art.src}
                 x={x}
                 y={y}
                 width={w}
@@ -99,7 +109,7 @@ const BoardTop = ({connected}) => {
             />
             <g transform={`scale(${boardScale()})`}>
                 <LiveTraces connected={links} />
-                <LedGlows anyLinked={Object.keys(links).length > 0} />
+                <LedGlows links={links} />
             </g>
         </g>
     );
@@ -124,5 +134,5 @@ const BoardArt = ({connected}) => {
     );
 };
 
-export {BoardTop, ledAnimation, PCB_EDGE};
+export {BoardTop, PCB_EDGE};
 export default BoardArt;

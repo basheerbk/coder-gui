@@ -1,9 +1,15 @@
 import {isWebSerialSupported} from './supported-browsers';
 import {normalizeWebSerialError} from './errors';
 
+// Espressif's USB vendor id: the ESP32-S3's own USB, with no USB-serial chip in between.
+const ESPRESSIF_USB = 0x303A;
+
 let activePort = null;
 let activeLabel = null;
-let disconnectHandler = null;
+// USB ids of the board that left by itself: unplugged, or an ESP32-S3 that restarted.
+let lostIds = null;
+let listening = false;
+const watchers = new Set();
 
 const SERIAL_FILTERS = [
     {usbVendorId: 0x2341}, // Arduino
@@ -13,7 +19,7 @@ const SERIAL_FILTERS = [
     {usbVendorId: 0x1A86}, // WCH CH340 / CH9102
     {usbVendorId: 0x0403}, // FTDI
     {usbVendorId: 0x10C4}, // Silicon Labs CP210x
-    {usbVendorId: 0x303A} // Espressif USB-JTAG/serial (ESP32-S3)
+    {usbVendorId: ESPRESSIF_USB} // Espressif USB-JTAG/serial (ESP32-S3)
 ];
 
 const serialOpenOptions = baudRate => ({
@@ -32,21 +38,62 @@ const formatPortLabel = port => {
     return `WebSerial ${vid}:${pid}`;
 };
 
-const attachDisconnectListener = port => {
-    if (!navigator.serial || typeof navigator.serial.addEventListener !== 'function') {
+const usbIds = port => {
+    const info = port.getInfo();
+    return `${info.usbVendorId}:${info.usbProductId}`;
+};
+
+const adopt = port => {
+    activePort = port;
+    activeLabel = formatPortLabel(port);
+    lostIds = null;
+};
+
+// Chrome sends these events to the port itself; its first versions put the port in event.port.
+const portOf = event => event.port || event.target;
+
+const onDisconnect = event => {
+    if (!activePort || portOf(event) !== activePort) {
         return;
     }
-    if (disconnectHandler) {
-        navigator.serial.removeEventListener('disconnect', disconnectHandler);
-    }
-    disconnectHandler = event => {
-        if (activePort && event.port === activePort) {
-            activePort = null;
-            activeLabel = null;
-        }
-    };
-    navigator.serial.addEventListener('disconnect', disconnectHandler);
+    lostIds = usbIds(activePort);
+    activePort = null;
+    activeLabel = null;
+    watchers.forEach(fn => fn());
 };
+
+// A board that comes back is a new port object, and Chrome still allows it if the board has a USB
+// serial number (an ESP32-S3 does). The old object never opens again.
+const onConnect = event => {
+    if (activePort || !lostIds || usbIds(portOf(event)) !== lostIds) {
+        return;
+    }
+    adopt(portOf(event));
+    watchers.forEach(fn => fn());
+};
+
+const listenForBoards = () => {
+    if (listening || !navigator.serial || typeof navigator.serial.addEventListener !== 'function') {
+        return;
+    }
+    listening = true;
+    navigator.serial.addEventListener('disconnect', onDisconnect);
+    navigator.serial.addEventListener('connect', onConnect);
+};
+
+/**
+ * Hear when the board leaves USB by itself, and when the same board comes back.
+ * @param {Function} fn called with nothing; ask isConnected() which one it was
+ * @returns {Function} stops listening
+ */
+const onPortChange = fn => {
+    watchers.add(fn);
+    return () => watchers.delete(fn);
+};
+
+// A chip with its own USB leaves within 0.1 s of a restart and is back 0.4 s later.
+const LEAVES_MS = 1500;
+const COMES_BACK_MS = 5000;
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
@@ -83,7 +130,9 @@ const requestAndOpenPort = async (baudRate = 115200) => {
     if (!isWebSerialSupported()) {
         throw new Error('Web Serial is not supported in this browser. Use Chrome or Edge on a computer.');
     }
-    await closePort();
+    if (activePort) {
+        await closePort();
+    }
     let port;
     try {
         port = await navigator.serial.requestPort({filters: SERIAL_FILTERS});
@@ -91,9 +140,8 @@ const requestAndOpenPort = async (baudRate = 115200) => {
         throw new Error(normalizeWebSerialError(err));
     }
     await openWithRetry(port, baudRate);
-    activePort = port;
-    activeLabel = formatPortLabel(port);
-    attachDisconnectListener(port);
+    adopt(port);
+    listenForBoards();
     return {port, label: activeLabel};
 };
 
@@ -117,15 +165,56 @@ const reopenPort = async (baudRate = 115200) => {
 
 const closePort = async (options = {}) => {
     const forget = options.forget !== false;
-    if (!activePort) return;
     await safeClose(activePort);
     if (forget) {
         activePort = null;
         activeLabel = null;
+        lostIds = null;
     }
 };
 
+/**
+ * Wait for a board that left USB by itself to come back.
+ * @param {number} ms how long
+ * @returns {Promise<SerialPort|null>} its port, not opened yet; null when no board came back
+ */
+const waitForPort = ms => new Promise(resolve => {
+    if (activePort || !lostIds) {
+        resolve(activePort);
+        return;
+    }
+    let stop = null;
+    const timer = setTimeout(() => {
+        stop();
+        resolve(null);
+    }, ms);
+    stop = onPortChange(() => {
+        if (activePort) {
+            clearTimeout(timer);
+            stop();
+            resolve(activePort);
+        }
+    });
+});
+
 const getPort = () => activePort;
+
+/**
+ * Wait until a board whose chip was told to restart is there again. Only a chip with its own USB
+ * leaves; the others are ready at once.
+ * @param {SerialPort} port the port it was on before the restart
+ * @returns {Promise<SerialPort|null>} its port now, not opened yet; null when it stayed away
+ */
+const waitForRestart = async port => {
+    if (port.getInfo().usbVendorId === ESPRESSIF_USB) {
+        const end = Date.now() + LEAVES_MS;
+        while (getPort() === port && Date.now() < end) {
+            await delay(50);
+        }
+    }
+    return waitForPort(COMES_BACK_MS);
+};
+
 const getPortLabel = () => activeLabel;
 const isConnected = () => Boolean(activePort);
 
@@ -141,6 +230,10 @@ const resetBootloader = async port => {
 };
 
 export {
+    ESPRESSIF_USB,
+    onPortChange,
+    waitForPort,
+    waitForRestart,
     requestAndOpenPort,
     openExistingPort,
     reopenPort,

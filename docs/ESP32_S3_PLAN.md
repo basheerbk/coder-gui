@@ -1,6 +1,6 @@
 # TinkerBit ESP32-S3 board in Beginner Studio: plan
 
-Status: written 2026-12-23. Phases 1 and 2 are done (Phase 1 was checked on a real board); Phases 3 to 6 are not started.
+Status: written 2026-12-23. Phases 1 to 3 are done on branch `esp32-s3`; Phases 1 and 3 were checked on a real board. The drawing of the board is provisional (Phase 3). Phases 4 to 6 are not started.
 
 Goal: a student with the new ESP32-S3 board picks it in Studio, wires parts, presses Upload and it works, including Cloud and Edge AI. Projects made for the Maker ESP32 keep working exactly as they do today.
 
@@ -99,8 +99,8 @@ There is no button, knob or LED module, so Studio offers the board's own **USR L
 ### Phase 2: Studio learns about boards (no visible change)
 **Status, 2026-12-23:** done on branch `esp32-s3`. Everything that differs between boards is in [domain/boards](../src/beginner-studio/domain/boards/index.js), one file per board, and the rest of Studio asks the project's board.
 - Every existing Studio test passes unchanged. A recording of Studio made before the change (every part on every jack, all built-in projects, saved projects, both themes) matches one made after it, except that a saved project now names its board.
-- The S3's board file has everything but its drawing and its firmware file, so no project can use it yet. `boards.test.jsx` checks both boards' pins against the library's `board.py` files.
-- On the S3, 24 of the 97 built-in projects have all their parts. Those, and every part on every jack it fits, run on the simulated S3.
+- The S3's board file had everything but its drawing and its firmware file, which came in Phase 3. `boards.test.jsx` checks both boards' pins against the library's `board.py` files.
+- On the S3, 24 of the 97 built-in projects had all their parts at this point. Those, and every part on every jack it fits, run on the simulated S3.
 
 What was planned:
 - `domain/boards/makerEsp32.js` and `domain/boards/tinkerbitS3.js` hold everything that differs: jacks, pins, conflicts, Cloud locks, allowed parts, preferred jacks, hint texts, firmware file.
@@ -109,19 +109,29 @@ What was planned:
 - **Done when:** every existing Studio test passes unchanged.
 
 ### Phase 3: The S3 in Studio
-- **Turning it on:** the S3's board file gets its drawing, its firmware file with the SHA-256, and the USR LED, NET LED and BOOT button as built-in parts. Once it has a drawing, projects can use it.
-- **Choosing:** a board picker for new projects and in the top menu. Changing the board of a project with parts asks first, then unplugs what does not fit and lists it.
-- **Upload check:** `checkChip` already compares the board with the project (Phase 2). A mismatch should say "This project is for the Maker ESP32, but an S3 is plugged in" and offer to switch.
-- **Update board:** connect first, read the chip, then choose the firmware. Each board file has its chip id and flash address (Phase 2), so the wrong image can never be written.
-- **Hard reset on Windows:** `replLink.js` and `useSerialMonitor.js` must set DTR again after each RTS, or the S3 never resets. Found on the real board in Phase 1; the test page (`hardReset` in `index.html`) has the fix.
-- **After Update board:** restart the S3 with its watchdog (`restartS3` in the test page). With an RTS reset it stays in download mode if BOOT was held. When Connect finds "waiting for download", say so instead of "no board answered".
-- **Reconnect:** the S3's USB port disappears for a moment on RST or replug, so Studio picks it up again by itself.
-- **Drawing:** a new board layout next to `hub-layout.js`, used by the 2D and 3D views.
-- **Templates:** only those whose parts exist on the board are shown (Phase 2), plus new starters using the USR LED and BOOT button.
-- **Found in Phase 2, to settle here:**
-  - Studio learns the new board when it draws. Code that changes the board and the wiring in one step must call `setActiveBoard` first, or the wiring follows the old board's rules.
-  - Studio from before Phase 2 (the live site today) ignores the saved board. It would open an S3 project on the Maker ESP32's jacks, and its next save would drop the board. Keep that in mind before rolling the site back once students have S3 projects.
-  - Studio allows one distance sensor per project. The S3 has three jacks for it.
+**Status, 2026-12-23:** done on branch `esp32-s3`, and checked from Studio on the real board. One thing is provisional: **where the jacks, buttons and lights sit on the drawing is a guess**, because there is no PCB file or photo of the board yet. Every position is in [module-test/components/s3-layout.js](../module-test/components/s3-layout.js). Correct that file, then run `node module-test/tools/export-studio-art.mjs`.
+
+What students get:
+- **Choosing a board:** a board button on the Build page (top left) and "Change board" in the account menu. A new project starts on the board used last. Switching a project with parts asks first and lists the parts the other board has no place for. Undo brings everything back.
+- **Wrong board:** Studio sees which board is plugged in when it connects (the S3 has its own USB id), says so, and offers to switch the project. An upload to the wrong board is refused before anything is written.
+- **Update board** picks the firmware by the chip that answers, then restarts the S3 with its watchdog, so it never stays in install mode.
+- **RST and a pulled cable:** Studio finds the board again by itself, and Board messages go on after RST.
+- **USR LED and BOOT button** are the LED and Push Button of the S3. With them 49 of the 97 built-in projects have all their parts. LED Blink and Button Lamp were already the first two starters, so no new ones were needed.
+- **Up to three distance sensors,** one in each D jack.
+
+How it was checked:
+- **Real S3, Chrome on Windows:** wrong-board note and refusal, switching, upload (2.5 s), messages from the first line, messages after a restart, reconnecting after 5 s off USB, Update board (18 s). LED Blink and Button Lamp were checked at the pins (GPIO 47 and GPIO 0). The restart and the 5 s were done by the chip itself; the RST button and the cable were tried by hand in Phase 1.
+- **Maker ESP32:** a recording of 3,946 results (every part on every jack, all projects, saved projects, both themes) matches the one from Phase 2, apart from the new board button. It was not tried on a real Maker ESP32.
+- **Every S3 project** runs on the simulated S3, also with two distance sensors.
+
+Found on the real board: a program that prints without a pause (Button Lamp does) froze the page, because the S3's USB is much faster than the Maker ESP32's 115200 baud. Board messages are now drawn at most ten times a second.
+
+Not checked yet: picking the S3 in Chrome's own list, macOS and ChromeOS, and the jacks with real modules (Phase 6).
+
+Notes for later:
+- Studio learns the new board when it draws. Code that changes the board and the wiring in one step must call `setActiveBoard` first (`onBoard` in `useStudioActions.js` does), or the wiring follows the old board's rules.
+- Studio from before Phase 2 (the live site today) ignores the saved board. It would open an S3 project on the Maker ESP32's jacks, and its next save would drop the board. Keep that in mind before rolling the site back once students have S3 projects.
+- The NET LED is not a part. It is kept for the Cloud status in Phase 5.
 
 ### Phase 4: New parts
 In this order, each with library class, blocks, code generation, art and a template:
@@ -143,6 +153,7 @@ Drawings for most of these modules already exist in `module-test/components/`.
 - Measure memory with Cloud and Edge AI together. The PSRAM should remove today's tightest limit.
 
 ### Phase 6: Hardware sign-off, then ship
+- The drawing corrected from the PCB file or a photo.
 - Every template on a real S3 board with the real modules.
 - Windows, macOS, ChromeOS and Linux.
 - Cloud for 24 hours.
@@ -157,22 +168,21 @@ Drawings for most of these modules already exist in `module-test/components/`.
 
 ## Module PCBs that are behind their schematics
 
-In the module folder, 10 PCB files were last saved before their schematic was fixed on 11 December. Ordering boards from them would bring the old faults back:
+The schematics were fixed on 11 December. There are two sets of PCB files on this computer, and neither has every fix. Only parts and connections were compared; no DRC was run.
 
-| Module | Missing on the PCB |
+- **Documents** (`Documents/KiCad/TinkerBit modules/moduels`): 10 PCB files are older than the fixes. These are the ten modules below.
+- **Downloads** (`Downloads/moduels-jlc/moduels`, 11 and 12 December): newer, with most of the fixes.
+
+| Module | In the newer files (Downloads) |
 |---|---|
-| Buzzer | Q1, R5 |
-| DHT | R5 |
-| OLED | U2, C3, C4, R5, R6 |
-| LCD | U3, Q1, Q2, C3, C4, R5-R8 |
-| Speaker amp | R5 |
-| I2S mic | C3, C4 |
-| Light sensor | R6, R7 (analog still on pin 5) |
-| MQ gas | R5, R6 (analog still on pin 4) |
-| Ultrasonic | R5, R6 (5 V echo goes to the ESP32) |
-| LED strip | LED chain fix (LEDs 6-10 get no data) |
+| Speaker amp, I2S mic, light sensor, ultrasonic, LED strip | Fixed |
+| Buzzer | **Half fixed:** it has the transistor, but not its 1k base resistor (R5). With only the main board's 100R the pin has to give about 26 mA |
+| DHT | Not fixed: R5 (10k pull-up) is missing, so the data line rests near 2.35 V, too low to read reliably |
+| MQ gas | Not fixed: the gas level is on pin 4, which the A jacks do not read, and there is no divider (R5, R6) for its 4.7 V |
+| OLED | Not fixed: U2, C3, C4, R5, R6 (3.3 V supply, I2C level) are missing |
+| LCD | Not fixed: U3, Q1, Q2, C3, C4, R5-R8 (3.3 V supply, level shifter) are missing |
 
-Each needs Update PCB from Schematic (F8), routing and DRC. If boards were already made from newer files kept elsewhere, ignore this list.
+The last five need Update PCB from Schematic (F8), routing and DRC before boards are ordered.
 
 ## Risks
 
@@ -187,6 +197,6 @@ Each needs Update PCB from Schematic (F8), routing and DRC. If boards were alrea
 ## What I need from you
 
 1. ~~An S3 board on your computer for the Phase 1 test.~~ Done.
-2. The main board's PCB file or a straight-down photo, to draw it correctly. **Phase 3 needs this first.**
+2. The main board's PCB file or a straight-down photo, to correct the drawing. **Needed before students get the S3.**
 3. Is a button, knob or LED module coming? If yes, it needs a design that works with the 10k pull-downs.
 4. Which module boards were actually made, and from which files.

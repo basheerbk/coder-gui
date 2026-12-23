@@ -43,6 +43,7 @@ def _programs(board):
 PROGRAMS = _programs("maker-esp32")
 RUNNABLE = sorted(k for k, v in PROGRAMS.items() if not v["gaps"] and not k.startswith("extra-"))
 S3_PROGRAMS = _programs("tinkerbit-s3")
+S3_RUNNABLE = sorted(k for k in S3_PROGRAMS if not k.startswith("extra-recorder-"))
 needs_node = pytest.mark.skipif(not NODE, reason="node is not installed")
 
 ERROR_LINE = re.compile(r"\b\w+(Error|Exception)\b")
@@ -60,15 +61,20 @@ def ai_files(code):
     return {"/lib/tbai.py": read("tbai.py"), "/ai_model.bin": always_model(int(sensors.group(1)) if sensors else 24)}
 
 
-def run_program(make_board, code, chip="esp32"):
-    """Upload a program, run its loop with the sensors triggered and idle, stop it."""
-    cloud = "from tinkerbit import cloud" in code
+def start_board(make_board, chip="esp32", cloud=False):
+    """A board waiting for files, and the ones Studio puts on it before any program."""
     # The S3 always has our firmware: MicroPython alone has no jack map for it.
     ours = cloud or chip == "esp32s3"
     b, h = make_board(firmware="stage_b" if ours else "stage_a", chip=chip)
     h.read_until(">>> ")
     h.enter_raw()
-    files = {"/boot.py": read("boot.py")} if ours else library_files(with_main=False)
+    return b, h, {"/boot.py": read("boot.py")} if ours else library_files(with_main=False)
+
+
+def run_program(make_board, code, chip="esp32"):
+    """Upload a program, run its loop with the sensors triggered and idle, stop it."""
+    cloud = "from tinkerbit import cloud" in code
+    b, h, files = start_board(make_board, chip, cloud)
     if cloud:
         files["/config.json"] = json.dumps(CLOUD_CONFIG)
     files.update(ai_files(code))
@@ -81,7 +87,7 @@ def run_program(make_board, code, chip="esp32"):
     h.soft_reset_run_main()
     time.sleep(0.5)
     # Triggered: buttons pressed, active-high sensors on, analog sensors high, the board moving.
-    wires = [g for j in load_board_map(chip).JACKS.values() if j["kind"] in ("io", "analog")
+    wires = [g for j in load_board_map(chip).JACKS.values() if j["kind"] in ("io", "analog", "button")
              for role, g in j["pins"].items() if role in ("sig", "sig2")]
     for wire in wires:
         b.inputs[wire] = 0 if "btn" in code else 1
@@ -140,13 +146,19 @@ def test_s3_programs_use_every_jack_a_part_can_go_into():
     assert {(part, jack) for part in on_d for jack in ("D1", "D2", "D3")} <= used
     assert {(part, jack) for part in ("Soil", "Gas") for jack in ("A1", "A2")} <= used
     assert {(part, jack) for part in ("Oled", "Motion") for jack in ("I2C1", "I2C2")} <= used
-    assert {("Motors", "MD"), ("Ble", "ESP")} <= used
+    assert {("Motors", "MD"), ("Ble", "ESP"), ("Led", "USR"), ("Button", "BTN")} <= used
 
 
 @needs_node
-@pytest.mark.parametrize("tid", sorted(S3_PROGRAMS))
+@pytest.mark.parametrize("tid", S3_RUNNABLE)
 def test_s3_program_runs_on_the_board(make_board, tid):
     run_program(make_board, S3_PROGRAMS[tid]["code"], chip="esp32s3")
+
+
+@needs_node
+def test_s3_reads_two_distance_sensors(make_board):
+    out = run_program(make_board, S3_PROGRAMS["extra-two-distance"]["code"], "esp32s3")
+    assert "HC-SR04 1 cm=" in out and "HC-SR04 2 cm=" in out
 
 
 @needs_node
@@ -179,19 +191,19 @@ def test_hc05_project_talks_at_9600_and_safe_mode_gets_the_board_back(make_board
 
 
 @needs_node
-@pytest.mark.parametrize("kind,sig,n", [
-    ("motion", "motion:mpu6050+py", 24),
-    ("sensors", "sensors:distance+motionSeen+soundLevel+py", 3),
+@pytest.mark.parametrize("chip,kind,sig,n", [
+    ("esp32", "motion", "motion:mpu6050+py", 24),
+    ("esp32", "sensors", "sensors:distance+motionSeen+soundLevel+py", 3),
+    ("esp32s3", "motion", "motion:mpu6050+py", 24),
 ])
-def test_studio_edge_ai_recorder_streams_examples(make_board, kind, sig, n):
+def test_studio_edge_ai_recorder_streams_examples(make_board, chip, kind, sig, n):
     """The recorder Studio puts on the board while a student teaches the AI (Magic Wand and
     Room Mood parts): it says hello with the signature the Edge AI page expects, then examples."""
-    code = PROGRAMS["extra-recorder-%s" % kind]["code"]
+    programs = S3_PROGRAMS if chip == "esp32s3" else PROGRAMS
+    code = programs["extra-recorder-%s" % kind]["code"]
     assert "while True" not in code and "cloud" not in code
-    b, h = make_board()
-    h.read_until(">>> ")
-    h.enter_raw()
-    files = library_files(with_main=False)
+    b, h, files = start_board(make_board, chip)
+    files["/lib/tbai.py"] = read("tbai.py")
     files["/main.py"] = code
     h.install_files(files)
     b.time_scale = 0.02

@@ -1,4 +1,4 @@
-import {getPort, reopenPort} from './web-serial-port';
+import {getPort, reopenPort, waitForPort} from './web-serial-port';
 
 const FLASH_START = 'flash-start';
 const FLASH_COMPLETE = 'flash-complete';
@@ -13,8 +13,26 @@ let isMonitoring = false;
 let currentBaudRate = 9600;
 let dataHandler = null;
 const listeners = new Set();
+// Counts startSerialMonitor calls: a reader that waits for its board stops when a newer one starts.
+let session = 0;
+
+// The page hears that the board left a moment after reading fails.
+const LEFT_MS = 200;
+// RST takes a board with its own USB (ESP32-S3) away for about half a second.
+const COMES_BACK_MS = 3000;
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
+
+const releaseWriter = () => {
+    if (monitorWriter) {
+        try {
+            monitorWriter.releaseLock();
+        } catch (e) {
+            // ignore
+        }
+        monitorWriter = null;
+    }
+};
 
 const releaseLocks = async () => {
     if (isMonitoring) {
@@ -36,20 +54,14 @@ const releaseLocks = async () => {
         monitorReader = null;
     }
 
-    if (monitorWriter) {
-        try {
-            monitorWriter.releaseLock();
-        } catch (e) {
-            // ignore
-        }
-        monitorWriter = null;
-    }
+    releaseWriter();
 };
 
+// Read until the monitor stops (false) or the port fails (true).
 const pump = async () => {
     const port = getPort();
     if (!port || !port.readable) {
-        return;
+        return false;
     }
 
     monitorReader = port.readable.getReader();
@@ -57,6 +69,7 @@ const pump = async () => {
         monitorWriter = port.writable.getWriter();
     }
 
+    let failed = false;
     try {
         while (isMonitoring && monitorReader) {
             const {value, done} = await monitorReader.read();
@@ -71,7 +84,8 @@ const pump = async () => {
             }
         }
     } catch (e) {
-        // Cancelled when flashing or disconnecting.
+        // Cancelled when flashing or disconnecting, or the board left.
+        failed = true;
     } finally {
         if (monitorReader) {
             try {
@@ -80,6 +94,40 @@ const pump = async () => {
                 // ignore
             }
             monitorReader = null;
+        }
+    }
+    return failed;
+};
+
+/**
+ * Keep reading until the monitor stops. RST on an ESP32-S3 takes its USB port away: when the board
+ * is back, reading goes on. A board that stays away stops the monitor.
+ */
+const follow = async () => {
+    session += 1;
+    const mine = session;
+    const current = () => isMonitoring && mine === session;
+    while (await pump() && current()) {
+        releaseWriter();
+        const port = getPort();
+        // Noise on the line ends the stream, not the port.
+        if (!port || !port.readable) {
+            await delay(LEFT_MS);
+            const back = await waitForPort(COMES_BACK_MS);
+            if (!current()) {
+                return;
+            }
+            try {
+                if (!back) {
+                    throw new Error('The board is gone.');
+                }
+                await reopenPort(currentBaudRate);
+            } catch (e) {
+                if (current()) {
+                    await releaseLocks();
+                }
+                return;
+            }
         }
     }
 };
@@ -109,7 +157,7 @@ const startSerialMonitor = async (baudRate = 9600) => {
 
     isMonitoring = true;
     webSerialMonitorEvents.dispatchEvent(new Event(MONITOR_START));
-    pump();
+    follow();
 };
 
 const stopSerialMonitor = async () => {

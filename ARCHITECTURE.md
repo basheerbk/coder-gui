@@ -44,7 +44,7 @@ There is no student project database in this repository. Work lives in the brows
 
 **Beginner Studio**
 
-- A drawing of the Maker ESP32 with labeled jacks (ST, D13, 3D, D5, MD, I2C, A1–A4, ESP, UART).  
+- A drawing of the Maker ESP32 with labeled jacks (ST, D13, 3D, D5, MD, I2C, A1–A4, ESP, UART), or of the TinkerBit ESP32-S3. The board button on the drawing switches a project to the other board; Studio also offers it when the other board is plugged in.  
 - A shelf of kit modules. Click a module, then click a jack that accepts it. Illegal jacks stay blocked and show a short hint.  
 - SVG cables from jack to module card. Cards can be dragged; the cable midpoint can bend. Moving a card does not change the GPIO in the sketch.  
 - A project library and a quick-start strip. Opening a project lands on **Build**, not Code, so the student sees the wiring first.  
@@ -324,7 +324,8 @@ flowchart LR
 | File | Role |
 |------|------|
 | [modules.js](src/beginner-studio/domain/modules.js) | Catalog, actions, includes |
-| [boards/](src/beginner-studio/domain/boards/index.js) | One file per board with everything that differs between boards: jacks, GPIO, conflicts, the parts that work, hint words, chip, firmware, drawing. The board's id is saved with each project; a project without one is for the Maker ESP32. The ESP32-S3 has no drawing yet, so no project can use it |
+| [boards/](src/beginner-studio/domain/boards/index.js) | One file per board with everything that differs between boards: jacks, GPIO, conflicts, the parts that work, hint words, chip, firmware, drawing. The board's id is saved with each project; a project without one is for the Maker ESP32. The drawings come from `module-test/components/` (`node module-test/tools/export-studio-art.mjs`); the ESP32-S3's positions are provisional |
+| [switchBoard.js](src/beginner-studio/domain/switchBoard.js) | Moves a project to another board: which parts stay, get a new jack, or are unplugged with their blocks. Remembers the last board used |
 | [ports.js](src/beginner-studio/domain/ports.js) | What fits where on the project's board, `pickPortForModule`, hints, where each jack is on screen |
 | [tree.js](src/beginner-studio/domain/tree.js) | Append, nest, delete blocks |
 | [boardLanguage.js](src/beginner-studio/domain/boardLanguage.js) | MicroPython (default) or Arduino; `?board=arduino` / `?board=micropython`, remembered per browser |
@@ -393,7 +394,7 @@ ESP32 boot ([esptool-flash.js](src/lib/web-serial/esptool-flash.js)), in order:
 
 Flash baud stays **115200**. Faster rates fail on common CP210x chips. Progress near 5% is bootloader connect, not compile.
 
-[web-serial-port.js](src/lib/web-serial/web-serial-port.js) retries `open()` after a delay (Windows often fails if reopen is instant). [errors.js](src/lib/web-serial/errors.js) maps “port busy”, “insecure origin”, and “failed to connect” into short sentences.
+[web-serial-port.js](src/lib/web-serial/web-serial-port.js) retries `open()` after a delay (Windows often fails if reopen is instant). It also follows a board that leaves USB and comes back: RST does that on the ESP32-S3, which has its own USB. [errors.js](src/lib/web-serial/errors.js) maps “port busy”, “insecure origin”, and “failed to connect” into short sentences.
 
 **Server.** [services/compile-api/server.js](services/compile-api/server.js) listens on localhost. `GET /health` → `{ ok: true }`. `POST /api/compile` accepts only the three FQBNs and a sketch up to 128 KB. It writes a temp sketch, runs `arduino-cli`, deletes the folder. Uno → HEX. ESP32 → flash images plus a cleared OTA-data region so the new app boots. Blynk headers add the Blynk library path if that folder exists on the machine. Sensor libraries (ESP32Servo, SSD1306, MFRC522, MAX3010x) must already be installed there.
 
@@ -486,12 +487,12 @@ flowchart LR
 |-------|-------|-------|
 | Code generator | [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | One object per wired part by jack name, values, setup lines, then `while True:` with the program tree. Each action prints a line (`LED: ON`). Programs that ask the Edge AI import `tbai` (section 4.7). `micropythonGaps()` lists what is not ported; today nothing is |
 | Kit library | [firmware/micropython/lib/tinkerbit/](firmware/micropython/lib/tinkerbit/) | `VERSION` 0.3.0, `API` 2. `board.py` is the only file with GPIO numbers and jack rules; the ESP32-S3 board has its own in `firmware/micropython/firmware/boards/TINKERBIT_S3/`. One cached object per jack, jack-ownership checks with friendly errors, friendly units, `stop_all()`. RFID (`rc522.py`), heartbeat (`max30102.py`), BLE (`ble.py`) and Cloud (`cloud.py`) included |
-| Firmware build | [firmware/micropython/firmware/](firmware/micropython/firmware/) | `build.sh` builds MicroPython 1.24.1 `ESP32_GENERIC` in Docker (`build.sh s3` builds the TinkerBit ESP32-S3; checked on one real board, not offered in Studio yet). `manifest.py` freezes the library in; `frozen/_boot.py` holds serial safe mode; C modules `tbsys` and `tbcloud`. The image is 1,781,600 bytes, with 15 % of the app partition free |
-| Bundled firmware | [static/firmware/](static/firmware/) | `tinkerbit-esp32-v1.24.1.bin`, served with the site |
-| Board check | [boardInfo.js](src/beginner-studio/micropython/boardInfo.js) | A `TB_INFO` line: language, MicroPython version, chip, firmware (`tinkerbit` or `stock`), library API and version. Refuses a chip that is not the one on the project's board. A board that only prints the ESP32 boot text is reported as Arduino |
-| Raw REPL link | [replLink.js](src/beginner-studio/micropython/replLink.js) | Ctrl-C, then the raw REPL; file writes as base64 in commands of about 2 KB, to `<name>.tmp` then renamed; hard reset; safe-mode recovery; soft reset into `main.py` |
+| Firmware build | [firmware/micropython/firmware/](firmware/micropython/firmware/) | `build.sh` builds MicroPython 1.24.1 `ESP32_GENERIC` in Docker (`build.sh s3` builds the TinkerBit ESP32-S3). `manifest.py` freezes the library in; `frozen/_boot.py` holds serial safe mode; C modules `tbsys` and `tbcloud`. The image is 1,781,600 bytes, with 15 % of the app partition free |
+| Bundled firmware | [static/firmware/](static/firmware/) | `tinkerbit-esp32-v1.24.1.bin` and `tinkerbit-esp32s3-v1.24.1.bin`, served with the site |
+| Board check | [boardInfo.js](src/beginner-studio/micropython/boardInfo.js) | A `TB_INFO` line: language, MicroPython version, chip, firmware (`tinkerbit` or `stock`), library API and version. Refuses a chip that is not the one on the project's board, and names the board that is plugged in, so Studio can offer to switch the project. A board that only prints the ESP32 boot text is reported as Arduino |
+| Raw REPL link | [replLink.js](src/beginner-studio/micropython/replLink.js) | Ctrl-C, then the raw REPL; file writes as base64 in commands of about 2 KB, to `<name>.tmp` then renamed; hard reset ([restart-board.js](src/lib/web-serial/restart-board.js)); safe-mode recovery; soft reset into `main.py` |
 | Upload | [upload.js](src/beginner-studio/micropython/upload.js), [libraryFiles.js](src/beginner-studio/micropython/libraryFiles.js) | Steps below. The library is the same for every board except `board.py`. A hash stamp in `/tb_lib.txt` decides when the library files are written again |
-| Update board | [installFirmware.js](src/beginner-studio/micropython/installFirmware.js), [UpdateBoardDialog.jsx](src/beginner-studio/components/layout/UpdateBoardDialog.jsx) | Account menu → Update board. Shows what the board runs. Fetches the board's bundled `.bin` (its file, SHA-256 and flash address are in `domain/boards`), checks its SHA-256, chip and partition table, and flashes it with [esptool-flash.js](src/lib/web-serial/esptool-flash.js) (the same four reset strategies as Arduino uploads). The only place the firmware is installed |
+| Update board | [installFirmware.js](src/beginner-studio/micropython/installFirmware.js), [UpdateBoardDialog.jsx](src/beginner-studio/components/layout/UpdateBoardDialog.jsx) | Account menu → Update board. Shows what the board runs. Reads the chip first, then fetches that board's bundled `.bin` (its file, SHA-256 and flash address are in `domain/boards`), checks its SHA-256, chip and partition table, and flashes it with [esptool-flash.js](src/lib/web-serial/esptool-flash.js) (the same four reset strategies as Arduino uploads). The ESP32-S3 is restarted with its watchdog afterwards, because RTS leaves it in install mode when BOOT was held. The only place the firmware is installed |
 
 **Upload, in order** ([upload.js](src/beginner-studio/micropython/upload.js)):
 

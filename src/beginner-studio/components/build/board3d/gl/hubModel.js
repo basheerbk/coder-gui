@@ -6,7 +6,6 @@ import {activeBoard} from '../../../../domain/boards';
 import {moduleById} from '../../../../domain/modules';
 import {
     CARD,
-    boardChip,
     boardOutline,
     boardPorts,
     cardCablePoint,
@@ -26,9 +25,10 @@ import {
     PCB_H,
     TABLE_Z,
     at,
-    buildBoard as buildHub,
+    buildHub,
     buildJack,
     buildModule,
+    buildS3,
     glowDecal,
     ownCopy,
     placeModule
@@ -45,15 +45,17 @@ const silkNames = () => boardPorts()
     .filter(port => port.hub)
     .reduce((all, port) => Object.assign(all, {[port.hub]: port.id}), {});
 
-/** The RJ11 Hub and everything soldered to it, placed at the board's corner. */
+const BUILDERS = {'maker-esp32': buildHub, 'tinkerbit-s3': buildS3};
+
+/** The open project's board and everything soldered to it, placed at the board's corner. */
 const buildBoard = kit => {
-    const hub = buildHub(kit, {labels: silkNames()});
+    const board = BUILDERS[activeBoard().id](kit, {labels: silkNames()});
     const group = new Group();
     const outline = boardOutline();
     const [bx, by] = at(outline.x, outline.y);
     group.position.set(bx, by, 0);
-    group.add(hub.group);
-    return {group, leds: hub.leds};
+    group.add(board.group);
+    return {group, leds: board.leds};
 };
 
 /** An RJ11 housing on a jack footprint, mouth towards its open edge. */
@@ -110,7 +112,7 @@ const lockDecal = (kit, port, pos, K, z) => {
 
 /**
  * Board jacks with highlight ring, glow and label; state is applied later by the controller.
- * ONBOARD is an invisible tap target over the ESP32 module (its meshes are marked hitOnly).
+ * A part on the board itself is an invisible tap target over it (its meshes are marked hitOnly).
  */
 const buildPorts = (kit, K) => boardPorts().map(port => {
     const color = portColor(port, K);
@@ -120,16 +122,16 @@ const buildPorts = (kit, K) => boardPorts().map(port => {
     let glow;
     let top;
     if (port.kind === 'onboard') {
-        const chip = boardChip();
-        top = chip.h;
-        const cx = chip.x + (chip.w / 2);
-        const cy = chip.y + (chip.d / 2);
+        const fp = pos.footprint;
+        top = pos.h;
+        const cx = fp.x + (fp.w / 2);
+        const cy = fp.y + (fp.d / 2);
         jack = kit.box({
-            x: chip.x - 3,
-            y: chip.y - 3,
-            w: chip.w + 6,
-            d: chip.d + 6,
-            h: chip.h + 0.5,
+            x: fp.x - 3,
+            y: fp.y - 3,
+            w: fp.w + 6,
+            d: fp.d + 6,
+            h: top + 0.5,
             color: '#000000',
             shadow: false
         });
@@ -140,10 +142,10 @@ const buildPorts = (kit, K) => boardPorts().map(port => {
                 obj.userData.hitOnly = true;
             }
         });
-        ring = new Mesh(kit.ring({w: chip.w + 8, d: chip.d + 8, r: 5, width: 2}), highlight(color));
+        ring = new Mesh(kit.ring({w: fp.w + 8, d: fp.d + 8, r: 5, width: 2}), highlight(color));
         const [rx, ry] = at(cx, cy);
         ring.position.set(rx, ry, top + 0.08);
-        glow = glowDecal(kit, {cx, cy, size: chip.d + 60, z: top + 0.05, color, opacity: 0});
+        glow = glowDecal(kit, {cx, cy, size: fp.d + 60, z: top + 0.05, color, opacity: 0});
         const holder = new Group();
         holder.add(jack, ring, glow);
         jack = holder;
@@ -231,7 +233,7 @@ const buildConnection = (kit, conn, K) => {
     const offY = conn.offsetY || 0;
     const mod = moduleById(conn.moduleId);
     const name = (mod || {}).name || conn.moduleId;
-    const model = MODELS[conn.moduleId];
+    const model = port.kind === 'onboard' ? null : MODELS[conn.moduleId];
     const dir = OUTWARD[port.side] || OUTWARD.right;
 
     let group = null;

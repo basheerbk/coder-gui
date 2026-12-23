@@ -6,6 +6,7 @@ import {boardPorts, portLinks, portPosition, portUiState, spareJacks, usedPortMa
 import {boardScene} from '../../domain/boardLayout';
 
 import BoardArt from './BoardArt.jsx';
+import BoardChip from './BoardChip.jsx';
 import ConnectionsLayer, {SceneDefs} from './ConnectionsLayer.jsx';
 import Port, {SpareJack} from './Port.jsx';
 
@@ -326,6 +327,7 @@ const BoardCanvas = () => {
             }}
             onClick={onClick}
         >
+            <BoardChip />
             {wireHint ? (
                 <div
                     role="status"

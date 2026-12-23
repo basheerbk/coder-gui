@@ -68,7 +68,7 @@ const Divider = ({K}) => <div style={{height: 1, background: K.border, margin: '
  * a "⋯" button in local dev where there is no account.
  */
 const AccountMenu = () => {
-    const {K, theme, setTheme, user} = useStudio();
+    const {K, theme, setTheme, setBoardPicker, user} = useStudio();
     const [open, setOpen] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
     const [updatingBoard, setUpdatingBoard] = useState(false);
@@ -196,6 +196,17 @@ const AccountMenu = () => {
                         style={itemStyle(K)}
                     >
                         {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                    </button>
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                            close();
+                            setBoardPicker({to: null});
+                        }}
+                        style={itemStyle(K)}
+                    >
+                        {'Change board'}
                     </button>
                     <button
                         type="button"

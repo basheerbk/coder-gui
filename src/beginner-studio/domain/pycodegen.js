@@ -76,10 +76,10 @@ const ALERT_MAX = 120;
 // tbcloud.set() refuses longer reading names.
 const READING_KEY_MAX = 23;
 
-// The jack's name in the tinkerbit library: the label on the board.
+// The jack's name in the tinkerbit library: mostly the label on the board.
 const jackName = conn => {
     const port = portById(conn.portId);
-    return port ? port.label : conn.portId;
+    return port ? port.library || port.label : conn.portId;
 };
 
 const IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -385,9 +385,9 @@ const emitLeaf = (block, ctx, level) => {
         const v = valueVar('distance');
         add(`${v} = ${obj}.cm()`);
         add(`if ${v} < 0:`);
-        say('HC-SR04: No valid echo', null, 1);
+        say(`HC-SR04${tag}: No valid echo`, null, 1);
         add('else:');
-        say('HC-SR04 cm=', `str(${v})`, 1);
+        say(`HC-SR04${tag} cm=`, `str(${v})`, 1);
         add('time.sleep_ms(100)');
         break;
     }

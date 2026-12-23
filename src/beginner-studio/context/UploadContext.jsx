@@ -23,13 +23,15 @@ const UploadContext = createContext(null);
 
 /** One board connection and upload state, shared by the top-bar button and the code panel. */
 const UploadProvider = ({children}) => {
-    const {connections, program, cloud, ai, generatedCode, view, boardTarget} = useStudio();
+    const {board, connections, program, cloud, ai, generatedCode, view, boardTarget} = useStudio();
     const upload = useBoardUpload();
     const [cloudNote, setCloudNote] = useState('');
     const [aiNote, setAiNote] = useState('');
     const [boardNote, setBoardNote] = useState('');
     const uploadSecrets = useRef(null);
-    const {uploadCode, uploadPython} = upload;
+    const {uploadCode, uploadPython, connected, pluggedIn} = upload;
+    // The board on USB when the project is for another one, else null.
+    const wrongBoard = connected && pluggedIn && pluggedIn.id !== board ? pluggedIn : null;
     const cloudOn = hasCloud(connections);
     const python = boardTarget === MICROPYTHON;
     const cloudLive = useCloudLive({
@@ -125,11 +127,12 @@ const UploadProvider = ({children}) => {
         setAiNote,
         boardNote,
         setBoardNote,
+        wrongBoard,
         handleUpload,
         uploadRecorder,
         cloudLive,
         hasCode: Boolean(generatedCode)
-    }), [upload, message, log, cloudNote, aiNote, boardNote, handleUpload, uploadRecorder, cloudLive,
+    }), [upload, message, log, cloudNote, aiNote, boardNote, wrongBoard, handleUpload, uploadRecorder, cloudLive,
         generatedCode]);
 
     return (

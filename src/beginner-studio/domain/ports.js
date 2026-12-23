@@ -32,11 +32,25 @@ const portById = (id, board = activeBoard()) => {
 const boardHasPart = (moduleDef, board = activeBoard()) =>
     Boolean(moduleDef) && board.parts.indexOf(moduleDef.id) !== -1;
 
-const neededKind = moduleDef => {
+/**
+ * Where a part that is on the board itself is: the radio for Bluetooth and Cloud, and what each board
+ * adds (the ESP32-S3's LED is its USR light).
+ * @param {object} moduleDef a part
+ * @param {object} [board] a board
+ * @returns {string|null} port id, or null for a part that plugs into a jack
+ */
+const builtInPort = (moduleDef, board = activeBoard()) => {
     if (!moduleDef) {
         return null;
     }
-    if (moduleDef.onboard || moduleDef.id === 'ble') {
+    return moduleDef.onboard ? 'ONBOARD' : (board.builtIn[moduleDef.id] || null);
+};
+
+const neededKind = (moduleDef, board = activeBoard()) => {
+    if (!moduleDef) {
+        return null;
+    }
+    if (builtInPort(moduleDef, board)) {
         return 'onboard';
     }
     if (moduleDef.id === 'hc05') {
@@ -82,7 +96,8 @@ const isPortCompatible = (port, moduleDef, usedIds, cloudActive, board = activeB
     if (isPortBlockedByConflicts(port.id, usedIds, board)) {
         return false;
     }
-    return port.takes.indexOf(neededKind(moduleDef)) !== -1;
+    const home = builtInPort(moduleDef, board);
+    return home ? port.id === home : port.takes.indexOf(neededKind(moduleDef, board)) !== -1;
 };
 
 // Can this part go anywhere at all while Cloud is on (ignoring what is already plugged)?
@@ -106,7 +121,7 @@ const compatibilityHint = (port, moduleDef, cloudActive, board = activeBoard()) 
     if (!boardHasPart(moduleDef, board)) {
         return `${moduleDef.name} does not work with this board`;
     }
-    const need = neededKind(moduleDef);
+    const need = neededKind(moduleDef, board);
     if (need === 'onboard') {
         return `${moduleDef.name} is built into the board, so it needs no cable`;
     }
@@ -120,14 +135,17 @@ const compatibilityHint = (port, moduleDef, cloudActive, board = activeBoard()) 
 };
 
 // The jacks Studio tries for a part, best first.
-const jackOrder = (moduleDef, board) => board.prefer[moduleDef.id] || board.prefer[neededKind(moduleDef)] || [];
+const jackOrder = (moduleDef, board) => {
+    const home = builtInPort(moduleDef, board);
+    return home ? [home] : (board.prefer[moduleDef.id] || board.prefer[neededKind(moduleDef, board)] || []);
+};
 
 const pickPortForModule = (moduleDef, usedIds, cloudActive, board = activeBoard()) => {
     const used = usedIds || {};
     const order = jackOrder(moduleDef, board);
     const fits = id => isPortCompatible(portById(id, board), moduleDef, used, cloudActive, board);
     const free = order.find(id => !used[id] && fits(id));
-    if (free || neededKind(moduleDef) !== 'i2c') {
+    if (free || neededKind(moduleDef, board) !== 'i2c') {
         return free;
     }
     // I2C is a bus: with no jack left, share the first one.
@@ -155,19 +173,26 @@ const cardSpot = (x, y, side) => {
 };
 
 // Jack geometry in world units: see portPosition.
-const positionOf = (port, {drawing}, outline, chip) => {
+const positionOf = (port, {drawing}, outline) => {
     const hub = drawing.jacks.find(jack => jack.id === port.hub);
     if (!hub) {
-        // ONBOARD: the ESP32 module; its card hangs below the board, wireless
-        const footprint = {x: chip.x, y: chip.y, w: chip.w, d: chip.d};
-        const cableX = chip.x + (chip.w / 2);
+        // Built into the board: its card hangs below the board, with no cable
+        const spot = drawing.spots[port.id];
+        const footprint = {
+            x: outline.x + (spot.x * drawing.scale),
+            y: outline.y + (spot.y * drawing.scale),
+            w: spot.w * drawing.scale,
+            d: spot.d * drawing.scale
+        };
+        const cableX = outline.x + (spot.cardX * drawing.scale);
         const cableY = outline.y + outline.h;
         return {
-            x: chip.x,
-            y: chip.y,
+            x: footprint.x,
+            y: footprint.y,
             footprint,
-            D: chip.d,
-            Wd: chip.w,
+            h: spot.h * drawing.scale,
+            D: footprint.d,
+            Wd: footprint.w,
             cableX,
             cableY,
             ...cardSpot(cableX, cableY, 'bottom')
@@ -192,18 +217,11 @@ const positionOf = (port, {drawing}, outline, chip) => {
 
 // Everything measured from a board's drawing, in world units.
 const geometry = oncePerBoard(board => {
-    const {size, scale, chip: art, jacks} = board.drawing;
+    const {size, scale, jacks} = board.drawing;
     const outline = {x: 0, y: 0, w: size.w * scale, h: size.h * scale};
-    const chip = {
-        x: outline.x + (art.x * scale),
-        y: outline.y + (art.y * scale),
-        w: art.w * scale,
-        d: art.d * scale,
-        h: art.h * scale
-    };
     const positions = {};
     board.ports.forEach(port => {
-        positions[port.id] = positionOf(port, board, outline, chip);
+        positions[port.id] = positionOf(port, board, outline);
     });
     const spare = jacks
         .filter(jack => !board.ports.some(port => port.hub === jack.id))
@@ -220,20 +238,18 @@ const geometry = oncePerBoard(board => {
             D: jack.jack.D,
             Wd: jack.jack.Wd
         }));
-    return {outline, chip, positions, spare};
+    return {outline, positions, spare};
 });
 
 // The board's outline {x, y, w, h}; jacks overhang its edges.
 const boardOutline = () => geometry().outline;
 
-// The ESP32 module on the board {x, y, w, d, h}: ONBOARD's tap target.
-const boardChip = () => geometry().chip;
-
 // Jacks on the drawing with no studio port (drawn, never used).
 const spareJacks = () => geometry().spare;
 
 // Jack geometry in world units: footprint {x, y, w, d} (x, y repeat its corner), D deep × Wd
-// across, open (W/E/N/S), the mouth cableX/Y where cables plug in and the default card corner.
+// across, open (W/E/N/S), the mouth cableX/Y where cables plug in and the default card corner. For
+// the board's own parts the footprint is the part, h tall.
 const portPosition = port => geometry().positions[port.id];
 
 /** Cable attach point on a module card at (cardX, cardY) for a given port side. */
@@ -332,7 +348,7 @@ export {
     isCloudOffJack,
     boardOutline,
     JACK,
-    boardChip,
+    builtInPort,
     spareJacks,
     CARD,
     STUB,

@@ -134,7 +134,7 @@ class SceneController {
         this.portStates = {};
         this.flashAt = {};
         this.focusPort = null;
-        this.anyLinked = false;
+        this.links = {};
         this.K = null;
         this.linkSig = '';
 
@@ -327,7 +327,7 @@ class SceneController {
             this.linkSig = sig;
             this.buildTraces(links);
         }
-        this.anyLinked = Object.keys(links).length > 0;
+        this.links = links;
 
         const states = {};
         boardPorts().forEach(port => {
@@ -819,14 +819,16 @@ class SceneController {
 
     updateLeds (now) {
         const t = now / 1000;
-        this.board.leds.forEach(({mode, glow}) => {
+        this.board.leds.forEach(({mode, port, glow}) => {
             let o = 0.9;
-            if (mode === 'heartbeat' && !this.reduced) {
+            if (mode === 'off' || (mode === 'part' && !this.links[port])) {
+                o = 0;
+            } else if (mode === 'heartbeat' && !this.reduced) {
                 const k = (t % 1.4) / 1.4;
                 o = 0.2 + (0.75 * Math.pow(Math.max(0, Math.sin(k * Math.PI * 2)), 6)) +
                     (0.45 * Math.pow(Math.max(0, Math.sin((k - 0.18) * Math.PI * 2)), 10));
             } else if (mode === 'activity') {
-                if (!this.anyLinked) {
+                if (!Object.keys(this.links).length) {
                     o = 0.15;
                 } else if (!this.reduced) {
                     o = 0.15 + (0.85 * (0.5 + (0.5 * Math.cos((t / 0.9) * TAU))));

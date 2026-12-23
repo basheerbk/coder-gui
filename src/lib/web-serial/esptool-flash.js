@@ -1,6 +1,8 @@
 import {ESPLoader, Transport, ClassicReset, UsbJtagSerialReset} from 'esptool-js';
 import CryptoJS from 'crypto-js';
 
+import {ESPRESSIF_USB} from './web-serial-port';
+
 const ESP_IMAGE_MAGIC = 0xe9;
 const ROM_BAUD = 115200;
 // CP210x (10c4:ea60) often corrupts SLIP above 115200. Stay at ROM baud.
@@ -162,6 +164,33 @@ const resetOutOfDownloadMode = async transport => {
     }
 };
 
+/**
+ * An ESP32-S3 on its own USB that was started with BOOT held stays in flashing mode through every
+ * reset the signals can give. Its watchdog resets the whole chip, so the board leaves USB and comes
+ * back (waitForRestart in web-serial-port.js). The same steps as esptool's watchdog_reset().
+ * @param {ESPLoader} loader connected to an ESP32-S3
+ */
+const restartS3 = async loader => {
+    const RTC_CNTL = 0x60008000;
+    await loader.writeReg(RTC_CNTL + 0xb0, 0x50d83aa1); // unlock the watchdog
+    await loader.writeReg(RTC_CNTL + 0x9c, 2000); // time until it fires
+    await loader.writeReg(RTC_CNTL + 0x98, 0xd0000102); // on, resets the whole chip
+    try {
+        await loader.writeReg(RTC_CNTL + 0xb0, 0); // lock it again
+    } catch (e) {
+        // The restart came first.
+    }
+};
+
+const startProgram = async (loader, transport, port) => {
+    if (loader.chip.CHIP_NAME === 'ESP32-S3' && port.getInfo().usbVendorId === ESPRESSIF_USB) {
+        await restartS3(loader);
+        return;
+    }
+    await loader.after();
+    await resetOutOfDownloadMode(transport);
+};
+
 const closeTransport = async (transport, port) => {
     try {
         if (transport && typeof transport.disconnect === 'function') {
@@ -271,7 +300,7 @@ const ensurePortClosed = async port => {
     await sleep(350);
 };
 
-const flashOnce = async (port, images, baudRate, firmware, onProgress, onLog, strategy) => {
+const flashOnce = async (port, prepared, baudRate, firmware, onProgress, onLog, strategy) => {
     const terminal = {
         clean () {},
         writeLine (data) {
@@ -325,6 +354,16 @@ const flashOnce = async (port, images, baudRate, firmware, onProgress, onLog, st
         if (strategy.holdBootHint && onLog) {
             onLog('Connected — you can release BOOT.\r\n');
         }
+        let images = prepared;
+        if (firmware.forChip) {
+            try {
+                images = prepareImages(await firmware.forChip(loader.chip.CHIP_NAME), onLog);
+            } catch (err) {
+                // Nothing was written: let the board run its program again.
+                await startProgram(loader, transport, port);
+                throw err;
+            }
+        }
         if (onLog) {
             onLog(`Connected to ${chip}\r\n`);
             onLog(
@@ -361,10 +400,14 @@ const flashOnce = async (port, images, baudRate, firmware, onProgress, onLog, st
             calculateMD5Hash: md5Hex
         });
 
-        if (typeof loader.after === 'function') {
-            await loader.after();
+        if (firmware.forChip) {
+            await startProgram(loader, transport, port);
+        } else {
+            if (typeof loader.after === 'function') {
+                await loader.after();
+            }
+            await resetOutOfDownloadMode(transport);
         }
-        await resetOutOfDownloadMode(transport);
         if (onProgress) onProgress('Upload complete.', 100);
         if (onLog) onLog('Flash OK. Hard-reset the board if it still loops.\r\n');
     } finally {
@@ -372,9 +415,18 @@ const flashOnce = async (port, images, baudRate, firmware, onProgress, onLog, st
     }
 };
 
+/**
+ * Write firmware to the ESP32 on a port. Closes the port.
+ * @param {SerialPort} port Web Serial port
+ * @param {object} firmware {images: [{address, data: base64, name}]}, or {forChip} when the chip
+ *   decides: an async function that takes its name ("ESP32", "ESP32-S3") and returns {images}. What
+ *   it throws ends the flash with nothing written
+ * @param {Function} onProgress (text, percent)
+ * @param {Function} onLog (text)
+ */
 const flashEspImagesOnPort = async (port, firmware, onProgress, onLog) => {
     if (onLog) onLog('Flash map:\r\n');
-    const images = prepareImages(firmware, onLog);
+    const images = firmware.forChip ? null : prepareImages(firmware, onLog);
 
     let lastError = null;
     for (let s = 0; s < BOOT_STRATEGIES.length; s++) {

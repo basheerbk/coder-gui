@@ -1,4 +1,4 @@
-import {activeBoard} from '../domain/boards';
+import {BOARDS} from '../domain/boards';
 
 const MICROPYTHON = 'micropython';
 const ARDUINO = 'arduino';
@@ -25,8 +25,16 @@ const INFO_SCRIPT = 'import sys, json\n' +
 // The ESP32 ROM prints this at 115200 after every reset, whatever program is on the chip:
 // "ets Jun  8 2016 00:22:57" and "rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)".
 const ROM_BOOT = /rst:0x[0-9a-f]+|ets [A-Z][a-z]{2} /;
+// And this when BOOT was held while it started: it runs no program until it starts again.
+const ROM_WAITING = /waiting for download/;
 
-class WrongChipError extends Error {}
+// The board on USB is not the project's; board is the one it is, null when Studio does not know it.
+class WrongChipError extends Error {
+    constructor (message, board) {
+        super(message);
+        this.board = board;
+    }
+}
 
 const askInfo = async link => {
     const out = await link.run(INFO_SCRIPT);
@@ -37,28 +45,44 @@ const askInfo = async link => {
     return JSON.parse(line.slice('TB_INFO '.length));
 };
 
-// sys.implementation._machine ends with the chip: "Generic ESP32 module with ESP32".
-const checkChip = (info, {chip} = activeBoard()) => {
-    const machine = String(info.machine || '').trim();
-    if (machine && !chip.machine.test(machine)) {
-        throw new WrongChipError(`This board is not the TinkerBit ${chip.name} (it reports "${machine}").`);
+const machineOf = info => String((info && info.machine) || '').trim();
+
+/**
+ * Which board (domain/boards) gave this info. sys.implementation._machine ends with the chip:
+ * "Generic ESP32 module with ESP32".
+ * @param {object} info board info (readBoardInfo)
+ * @returns {object|null} a board, or null for a chip that none of them has
+ */
+const boardOf = info => BOARDS.find(({chip}) => chip.machine.test(machineOf(info))) || null;
+
+const checkChip = (info, wanted) => {
+    const found = boardOf(info);
+    if (!machineOf(info) || (found && (!wanted || wanted === found))) {
+        return;
     }
+    throw new WrongChipError(found ?
+        `This project is for the ${wanted.name}, but a ${found.name} is plugged in.` :
+        `This board is not a TinkerBit board (it reports "${machineOf(info)}").`, found);
 };
 
 /**
  * Find out what the board runs before sending anything.
  * @param {ReplLink} link started raw REPL link
  * @param {object} [options] {freshFirmware: true right after MicroPython was installed, onLog,
- *   board: the project's board (domain/boards)}
+ *   board: the project's board (domain/boards); without it every board in there will do}
  * @returns {Promise<{lang: string, mpy: string, machine: string, lib: string, fw: string, api: number,
  *   ver: string}>} lang is micropython, arduino (no REPL but the ESP32 boot text) or unknown
- *   (silent board); fw is tinkerbit or stock, api and ver are the frozen library's
+ *   (silent board, or waiting: true when it started in its flashing mode); fw is tinkerbit or
+ *   stock, api and ver are the frozen library's
  */
 const readBoardInfo = async (link, options = {}) => {
     let ok = await link.tryEnterRaw(options.freshFirmware ? 20000 : 2500);
     if (!ok) {
         if (options.onLog) options.onLog('No answer from MicroPython: restarting the board in safe mode\r\n');
         ok = await link.recover();
+    }
+    if (!ok && ROM_WAITING.test(link.bootLog)) {
+        return {lang: UNKNOWN, waiting: true};
     }
     if (!ok) {
         return {lang: ROM_BOOT.test(link.bootLog) ? ARDUINO : UNKNOWN};
@@ -82,6 +106,9 @@ const describeBoard = info => {
         const lib = info.lib && info.lib !== 'none' ? `library ${info.lib}` : 'no TinkerBit library yet';
         return `MicroPython ${info.mpy} on ${info.machine}, ${lib}`;
     }
+    if (info.waiting) {
+        return 'waiting for new firmware (BOOT was held while it started)';
+    }
     return info.lang === ARDUINO ? 'Arduino program (no MicroPython)' : 'no answer from MicroPython';
 };
 
@@ -93,6 +120,7 @@ export {
     TINKERBIT_FW,
     UNKNOWN,
     WrongChipError,
+    boardOf,
     describeBoard,
     firmwareOutOfDate,
     hasTinkerBitFirmware,

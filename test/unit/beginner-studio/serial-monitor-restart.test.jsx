@@ -51,9 +51,11 @@ const encoder = new NodeTextEncoder();
 let root;
 let result;
 let now;
+let draws;
 
 const Harness = () => {
     result = useSerialMonitor({connected: true, baudRate: 9600});
+    draws++;
     return null;
 };
 
@@ -114,9 +116,12 @@ describe('Serial monitor Start restarts the board', () => {
     test('it holds EN low with GPIO 0 high, then lets go, so a board in flashing mode runs its program', async () => {
         await startMonitor();
         expect(result.monitoring).toBe(true);
+        // One signal per call and DTR last: on Windows an ESP32-S3 hears RTS only with the next DTR.
         expect(mockSignals).toEqual([
-            {dataTerminalReady: false, requestToSend: true},
-            {requestToSend: false}
+            {requestToSend: true},
+            {dataTerminalReady: false},
+            {requestToSend: false},
+            {dataTerminalReady: false}
         ]);
     });
 
@@ -127,6 +132,30 @@ describe('Serial monitor Start restarts the board', () => {
         await tick(500);
         boardSays('TinkerBit Beginner ready\r\n');
         expect(result.lines).toBe('TinkerBit Beginner ready\r\n');
+    });
+
+    // Button Lamp on an ESP32-S3 prints thousands of lines a second: drawing each froze the page.
+    test('a program that prints without a pause is drawn ten times a second, up to its last line', async () => {
+        await startMonitor();
+        await tick(1000);
+        boardSays('Push Button: open\n');
+        expect(result.lines).toBe('Push Button: open\n');
+        draws = 0;
+        for (let i = 0; i < 500; i++) {
+            boardSays(`line ${i}\n`);
+        }
+        expect(result.lines).toBe('Push Button: open\n');
+        await tick(100);
+        expect(draws).toBeLessThan(4);
+        expect(result.lines).toMatch(/line 499\n$/);
+        // Clear empties the panel at once, also while more is waiting to be drawn.
+        boardSays('left over\n');
+        act(() => result.clear());
+        expect(result.lines).toBe('');
+        await tick(100);
+        expect(result.lines).toBe('');
+        boardSays('next\n');
+        expect(result.lines).toBe('next\n');
     });
 
     test('a silent board gets the press-RST hint, which goes away when it prints', async () => {

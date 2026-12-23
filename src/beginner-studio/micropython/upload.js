@@ -37,6 +37,9 @@ const removeFiles = paths => 'import os\n' +
 const STAMP_PATH = '/tb_lib.txt';
 
 const NO_MICROPYTHON = 'This board does not have MicroPython. Choose Update board in the menu at the top right.';
+// A board in this state keeps its program: Update board would erase it for nothing.
+const WAITING = 'The board is waiting for new firmware, so it cannot run a program. ' +
+    'Press RST on the board once, without holding BOOT, then';
 const CLOUD_NEEDS_FIRMWARE = 'Cloud needs the TinkerBit firmware on the board. ' +
     'Choose Update board in the menu at the top right.';
 const OLDER_FIRMWARE = 'This board has an older TinkerBit firmware. Choose Update board in the menu at the top right.';
@@ -63,7 +66,7 @@ const withMicroPython = async ({port, board, isAborted, onLog, freshFirmware}, t
         const info = await readBoardInfo(link, {board, freshFirmware, onLog: log});
         log(`Board: ${describeBoard(info)}\r\n`);
         if (info.lang !== MICROPYTHON) {
-            throw new NoMicroPythonError(NO_MICROPYTHON, info);
+            throw new NoMicroPythonError(info.waiting ? `${WAITING} Upload again.` : NO_MICROPYTHON, info);
         }
         await link.run(REMOVE_TMP);
         return await task(link, info);
@@ -182,9 +185,9 @@ const uploadMicroPython = ({port, source, library, board, config, aiModel, onPro
 };
 
 /**
- * Read the board info for Update board. A MicroPython program that was stopped to ask is
- * started again.
- * @param {object} args {port, board, isAborted, onLog}
+ * Read the board info for Update board, which takes every board. A MicroPython program that was
+ * stopped to ask is started again.
+ * @param {object} args {port, isAborted, onLog}
  * @returns {Promise<object>} board info: lang is micropython, arduino or unknown
  */
 const checkBoard = async args => {
@@ -223,7 +226,8 @@ const installLibrary = async ({port, library, board, onProgress, onLog, isAborte
         });
     } catch (err) {
         if (err instanceof NoMicroPythonError) {
-            throw new Error('MicroPython did not start after installing. ' +
+            throw new Error(err.info.waiting ? `${WAITING} press Update board again.` :
+                'MicroPython did not start after installing. ' +
                 'Unplug the board, plug it back in, then press Update board again.');
         }
         throw err;

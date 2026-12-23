@@ -1,5 +1,5 @@
 import {moduleById} from './modules';
-import {neededKind} from './ports';
+import {boardPorts, neededKind} from './ports';
 
 /**
  * A student can plug in more than one of a part when it goes into the on/off or analog jacks.
@@ -8,8 +8,15 @@ import {neededKind} from './ports';
  * renames Button 2 or breaks its blocks.
  */
 
-/** Parts there can be more than one of (the others have a jack, bus address or radio of their own). */
-const canRepeat = mod => Boolean(mod) && !mod.onboard && ['digital', 'analog'].indexOf(neededKind(mod)) !== -1;
+// Sorts of part with a pin of their own for each copy. I2C parts have one address each, motor and radio
+// parts have one jack, and some parts are on the board itself.
+const REPEATS = ['digital', 'analog', 'ultra'];
+
+// Can the open project's board have more than one of this part?
+const canRepeat = mod => {
+    const kind = neededKind(mod);
+    return REPEATS.indexOf(kind) !== -1 && boardPorts().filter(port => port.takes.indexOf(kind) !== -1).length > 1;
+};
 
 const copyNo = conn => (conn && Number.isInteger(conn.n) && conn.n > 1 ? conn.n : 1);
 

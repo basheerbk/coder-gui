@@ -1,13 +1,6 @@
 import {flashEspImagesOnPort} from '../../lib/web-serial/esptool-flash';
 import {BOARDS, DEFAULT_BOARD, activeBoard} from '../domain/boards';
 
-// The Maker ESP32's firmware. Every board's is in domain/boards.
-const {
-    url: FIRMWARE_URL,
-    name: FIRMWARE_NAME,
-    sha256: FIRMWARE_SHA256
-} = DEFAULT_BOARD.firmware;
-
 const ESP_IMAGE_MAGIC = 0xE9;
 // A MicroPython .bin is one image meant for the board's firmware address: bootloader, then these.
 const PARTITIONS = 0x8000;
@@ -100,22 +93,33 @@ const forgetBundledFirmware = () => {
 };
 
 /**
- * Write MicroPython to the board. Closes the port, like every esptool flash.
+ * Write the TinkerBit firmware to the board on the port, whatever board the open project is for:
+ * its chip picks the file, so the wrong one is never written. Closes the port, like every esptool
+ * flash.
  * @param {SerialPort} port Web Serial port
  * @param {Function} onProgress (text, percent)
  * @param {Function} onLog (text)
- * @param {object} [board] the board on the port (domain/boards)
+ * @returns {Promise<object>} the board (domain/boards) it found
  */
-const installFirmware = async (port, onProgress, onLog, board = activeBoard()) => {
-    const images = await loadBundledFirmware(board);
-    if (onLog) onLog(`Installing ${board.firmware.name} on the board\r\n`);
-    await flashEspImagesOnPort(port, {images}, onProgress, onLog);
+const installFirmware = async (port, onProgress, onLog) => {
+    // Get the likely file before the board is touched: without internet nothing changes.
+    const {usbVendorId} = port.getInfo();
+    await loadBundledFirmware(BOARDS.find(board => board.usbVendorId === usbVendorId) || DEFAULT_BOARD);
+    let found = null;
+    await flashEspImagesOnPort(port, {
+        forChip: async chipName => {
+            found = BOARDS.find(board => board.chip.name === chipName);
+            if (!found) {
+                throw new Error(`This board is not a TinkerBit board (its chip is ${chipName}).`);
+            }
+            if (onLog) onLog(`Installing ${found.firmware.name} for the ${found.name}\r\n`);
+            return {images: await loadBundledFirmware(found)};
+        }
+    }, onProgress, onLog);
+    return found;
 };
 
 export {
-    FIRMWARE_NAME,
-    FIRMWARE_SHA256,
-    FIRMWARE_URL,
     firmwareImages,
     forgetBundledFirmware,
     installFirmware,

@@ -409,3 +409,19 @@ page that the simulator could not, both fixed:
 2. **Stuck in download mode.** If BOOT was held at power-on or RST, an RTS reset keeps the S3 in
    download mode, so the new firmware does not start after an install. The page now restarts it with
    the watchdog, and Connect says when a board is waiting in download mode.
+
+### From Beginner Studio (Phase 3)
+
+Same board and firmware, 2026-12-23, from Studio itself in Chrome 159 on Windows 11, again driven by a
+script with the port already allowed.
+
+| Test | Real board |
+|---|---|
+| S3 plugged in, project for the Maker ESP32 | Studio says so on connecting; an upload is refused; one button switches the project |
+| Upload LED Blink, Button Lamp | about 2.5 s each |
+| Board messages | start at the program's first line; go on by themselves after a watchdog restart (USB leaves and comes back, as with RST) |
+| 5 s off USB (deep sleep, as with a pulled cable) | Studio shows it within 1.6 s and connects again by itself |
+| Update board | 18 s, from click to "Your board is ready" |
+| LED Blink at the pin (GPIO 47) | on 400 ms, off 600 ms |
+| Button Lamp at the pins (GPIO 0, 47) | the light follows BOOT within 50 ms, also when nobody reads the messages |
+| Button Lamp prints without a pause (81 KB/s) | froze the page; fixed, longest pause now 8 ms |

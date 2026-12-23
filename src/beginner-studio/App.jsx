@@ -5,6 +5,7 @@ import BuildView from './components/build/BuildView.jsx';
 import CloudAddDialog from './components/cloud/CloudAddDialog.jsx';
 import CloudView from './components/cloud/CloudView.jsx';
 import CodeView from './components/code/CodeView.jsx';
+import BoardDialog from './components/layout/BoardDialog.jsx';
 import QuickStartBar from './components/layout/QuickStartBar.jsx';
 import TopBar from './components/layout/TopBar.jsx';
 import ProjectLibraryModal from './components/projects/ProjectLibraryModal.jsx';
@@ -77,6 +78,7 @@ const AppShell = () => {
             <AiView />
             <ProjectLibraryModal />
             <CloudAddDialog />
+            <BoardDialog />
         </div>
     );
 };

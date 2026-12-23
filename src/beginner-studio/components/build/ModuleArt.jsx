@@ -3,7 +3,8 @@ import React from 'react';
 import {MODULE_ART} from '../../assets/hub';
 import {CARD, STUB, portById, portPosition} from '../../domain/ports';
 
-const hasModuleArt = moduleId => Boolean(MODULE_ART[moduleId]);
+// Is the part drawn as a module? A part on the board itself (the S3's LED) has a card instead.
+const hasModuleArt = (moduleId, port) => port.kind !== 'onboard' && Boolean(MODULE_ART[moduleId]);
 
 const ROTATION_BY_SIDE = {top: -90, bottom: 90, right: 0, left: 180};
 
@@ -62,7 +63,7 @@ const connectionBox = (conn, offsetX = 0, offsetY = 0) => {
         return null;
     }
     const pos = portPosition(port);
-    if (hasModuleArt(conn.moduleId)) {
+    if (hasModuleArt(conn.moduleId, port)) {
         const {cx, cy, boxW, boxH} = artPlacement(conn.moduleId, port, pos, offsetX, offsetY);
         return {x: cx - (boxW / 2), y: cy - (boxH / 2), w: boxW, h: boxH};
     }

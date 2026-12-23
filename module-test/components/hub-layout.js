@@ -138,8 +138,8 @@ const jackBox = def => {
     return p;
 };
 
-/** Jack records in world units relative to the hub's top-left corner; pos.x/y is the mouth. */
-const HUB_PORTS = PORT_DEFS.map(def => {
+/** A jack in world units from its board's top-left corner; pos.x/y is the mouth. */
+const jackRecord = def => {
     const b = jackBox(def);
     const side = SIDE[def.open];
     const cx = (b.x + (b.w / 2)) * S;
@@ -164,7 +164,9 @@ const HUB_PORTS = PORT_DEFS.map(def => {
         jack: {D: (vertical ? b.d : b.w) * S, Wd: (vertical ? b.w : b.d) * S},
         colors: STRIPES[kind]
     };
-});
+};
+
+const HUB_PORTS = PORT_DEFS.map(jackRecord);
 
 /** Each jack's traces in world units (for lighting up the active one). */
 const TRACE_POINTS = Object.keys(TRACES).reduce((all, id) => {
@@ -188,6 +190,7 @@ export {
     pathD,
     portKind,
     jackBox,
+    jackRecord,
     HUB_PORTS,
     TRACE_POINTS
 };

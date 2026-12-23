@@ -6,7 +6,7 @@ import BoardCanvas from './BoardCanvas.jsx';
 import ComponentShelf from './ComponentShelf.jsx';
 
 const BuildView = () => {
-    const {clearSelection, K} = useStudio();
+    const {clearSelection, board, K} = useStudio();
 
     useEffect(() => {
         const onKey = event => {
@@ -22,7 +22,7 @@ const BuildView = () => {
         <div style={{flex: 1, display: 'flex', minHeight: 0, background: K.canvas}}>
             <ComponentShelf />
             <div style={{flex: 1, minWidth: 0, display: 'flex', position: 'relative'}}>
-                <BoardCanvas />
+                <BoardCanvas key={board} />
             </div>
         </div>
     );

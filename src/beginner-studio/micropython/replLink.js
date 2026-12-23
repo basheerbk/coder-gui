@@ -4,6 +4,8 @@
  * checked on a CH340 board: plain raw REPL with no pause between chunks is the fastest way to
  * send code, and Ctrl-D in the raw REPL skips main.py, so programs start from the friendly REPL.
  */
+import restartBoard from '../../lib/web-serial/restart-board';
+
 const RAW_BANNER = 'raw REPL; CTRL-B to exit\r\n>';
 // Each command is compiled on the board in its ~100 KB heap: keep file chunks small.
 const CHUNK_BYTES = 2048;
@@ -270,18 +272,12 @@ class ReplLink {
         await this.run(cmd + tail);
     }
 
-    async hardReset () {
-        await this.signals({dataTerminalReady: false, requestToSend: true});
-        await sleep(100);
-        await this.signals({requestToSend: false});
-    }
-
     // Hard reset, then repeat TB_SAFE until boot.py answers: main.py is skipped.
     // bootLog keeps what the board printed after the reset (the ESP32 ROM prints at 115200).
     async recover (ms = RECOVER_MS) {
         this.clear();
         this.bootLog = '';
-        await this.hardReset();
+        await restartBoard(this.port);
         const end = Date.now() + ms;
         while (Date.now() < end) {
             if (this.isAborted()) {

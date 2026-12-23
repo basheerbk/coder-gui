@@ -1,45 +1,20 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
+import restartBoard, {RESET_HOLD_MS} from '../../lib/web-serial/restart-board';
 import {isWebSerialSupported} from '../../lib/web-serial/supported-browsers';
 
 const BEGINNER_BAUD = 9600; // matches Serial.begin(9600) in codegen
 
-// EN held low this long restarts the ESP32.
-const RESET_HOLD_MS = 100;
 // The ROM prints its boot log at 115200 right after reset; at 9600 it is garbage, and it
 // means nothing to a student either way. The program's first line comes about 1 s later.
 const BOOT_LOG_MS = 400;
+// A loop without a pause prints thousands of lines a second over an ESP32-S3's own USB. Drawing each
+// piece would freeze the page, so it is drawn at most this often.
+const DRAW_MS = 100;
 // Silence this long after Start suggests the board is not running the program.
 const QUIET_HINT_MS = 4000;
 const QUIET_HINT = 'No messages from the board yet. If your program prints, press RST on the board once: ' +
     'some laptops start the board in its flashing mode when it is plugged in.';
-
-const delay = ms => new Promise(r => setTimeout(r, ms));
-
-/**
- * Restart the board into its program. The auto-reset circuit drives GPIO 0 from DTR and EN
- * from RTS (both inverted): DTR low keeps GPIO 0 high, so the board boots normally even if
- * it was sitting in its flashing mode after being plugged in.
- * @param {SerialPort} port open port
- * @returns {Promise<boolean>} false when the driver refused the signals
- */
-const restartBoard = async port => {
-    try {
-        await port.setSignals({dataTerminalReady: false, requestToSend: true});
-    } catch (e) {
-        return false;
-    }
-    try {
-        await delay(RESET_HOLD_MS);
-    } finally {
-        try {
-            await port.setSignals({requestToSend: false});
-        } catch (e) {
-            // Port closed meanwhile: closing releases RTS too.
-        }
-    }
-    return true;
-};
 
 /**
  * Beginner Studio serial monitor — reuses Advanced IDE Web Serial monitor helpers.
@@ -65,20 +40,38 @@ const useSerialMonitor = ({connected, baudRate = BEGINNER_BAUD} = {}) => {
         }
     }, []);
 
+    const drawTimerRef = useRef(null);
+    const drawnAtRef = useRef(0);
+
+    const draw = useCallback(() => {
+        clearTimeout(drawTimerRef.current);
+        drawTimerRef.current = null;
+        drawnAtRef.current = Date.now();
+        setLines(bufferRef.current);
+    }, []);
+
     const appendText = useCallback(chunk => {
         bufferRef.current += chunk;
         // Cap memory — keep last ~12k chars
         if (bufferRef.current.length > 12000) {
             bufferRef.current = bufferRef.current.slice(-10000);
         }
-        setLines(bufferRef.current);
-    }, []);
+        if (drawTimerRef.current) {
+            return;
+        }
+        if (Date.now() - drawnAtRef.current >= DRAW_MS) {
+            draw();
+        } else {
+            drawTimerRef.current = setTimeout(draw, DRAW_MS);
+        }
+    }, [draw]);
 
     const mountedRef = useRef(true);
     useEffect(() => {
         mountedRef.current = true;
         return () => {
             mountedRef.current = false;
+            clearTimeout(drawTimerRef.current);
         };
     }, []);
 
@@ -223,8 +216,8 @@ const useSerialMonitor = ({connected, baudRate = BEGINNER_BAUD} = {}) => {
 
     const clear = useCallback(() => {
         bufferRef.current = '';
-        setLines('');
-    }, []);
+        draw();
+    }, [draw]);
 
     const sendLine = useCallback(async text => {
         if (!text) {

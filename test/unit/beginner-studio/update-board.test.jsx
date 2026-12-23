@@ -108,6 +108,31 @@ describe('Update board dialog', () => {
         expect(status()).toMatch(/damaged/);
     });
 
+    test('it says which board is plugged in, whatever the project is for', () => {
+        const fw = {lang: 'micropython', mpy: '1.24.1', fw: 'tinkerbit', ver: '0.1.0', api: FIRMWARE_API};
+        render({boardInfo: Object.assign({machine: 'TinkerBit ESP32-S3 with ESP32S3'}, fw)});
+        expect(status()).toMatch(/up to date\.Your board: TinkerBit ESP32-S3$/);
+        render({boardInfo: Object.assign({machine: 'Generic ESP32 module with ESP32'}, fw)});
+        expect(status()).toMatch(/Your board: Maker ESP32$/);
+    });
+
+    test('a board that started with BOOT held can keep its program, and is asked again after RST', () => {
+        const checkBoard = jest.fn();
+        render({boardInfo: {lang: 'unknown', waiting: true}, returns: 0, checkBoard});
+        expect(status()).toMatch(/waiting for new firmware.*press RST on the board once, without holding BOOT/);
+        expect(button('Update board').disabled).toBe(false);
+        expect(checkBoard).toHaveBeenCalledTimes(1);
+        render({boardInfo: {lang: 'unknown', waiting: true}, returns: 1, checkBoard});
+        expect(checkBoard).toHaveBeenCalledTimes(2);
+    });
+
+    test('a board that leaves USB to restart does not end the update', () => {
+        render({connected: false, update: {phase: 'installing', message: 'MicroPython: Upload complete.', progress: 90}});
+        expect(status()).toMatch(/Putting the TinkerBit firmware on your board/);
+        expect(button('Connect board')).toBeUndefined();
+        expect(button('Updating… 90%').disabled).toBe(true);
+    });
+
     test('it tells TinkerBit firmware, stock MicroPython and an out-of-date firmware apart', () => {
         const fw = {lang: 'micropython', mpy: '1.24.1', fw: 'tinkerbit', ver: '0.1.0'};
         render({boardInfo: Object.assign({api: FIRMWARE_API}, fw)});

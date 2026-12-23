@@ -43,13 +43,14 @@ const PortLabel = ({port, cx, cy, color, K, opacity = 1}) => {
     );
 };
 
-/** Where a port's label chip goes: on the jack's housing, or on the ESP32's shield can. */
+/** Where a port's label chip goes: on the jack's housing or the ESP32's shield can, or below a small part. */
 const labelCenter = (port, pos) => {
     const fp = pos.footprint;
+    const cx = fp.x + (fp.w / 2);
     if (port.kind === 'onboard') {
-        return {cx: fp.x + (fp.w / 2), cy: fp.y + fp.d - 16};
+        return {cx, cy: fp.y + fp.d + (fp.w > labelWidth(port) ? -16 : 14)};
     }
-    return {cx: fp.x + (fp.w / 2), cy: fp.y + (fp.d / 2)};
+    return {cx, cy: fp.y + (fp.d / 2)};
 };
 
 const portTitle = (port, {occupied, compatible, dimmed, cloudLocked, moduleDef}) => {

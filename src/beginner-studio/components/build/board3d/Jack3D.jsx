@@ -1,6 +1,6 @@
 import React from 'react';
 
-import {boardChip, portColor, portPosition} from '../../../domain/ports';
+import {portColor, portPosition} from '../../../domain/ports';
 import {portTitle} from '../Port.jsx';
 
 import {Box, FaceSvg} from './Box.jsx';
@@ -179,7 +179,7 @@ const JackBox = ({x, y, w, d, z = 0, open, color, overlay, ...rest}) => {
     );
 };
 
-/** A board jack, or for ONBOARD a see-through tap target over the ESP32 module. */
+/** A board jack, or a see-through tap target over a part on the board itself. */
 const Jack3D = ({port, state, flashing, K}) => {
     const pos = portPosition(port);
     const fp = pos.footprint;
@@ -203,7 +203,7 @@ const Jack3D = ({port, state, flashing, K}) => {
                 y={fp.y - 3}
                 w={fp.w + 6}
                 d={fp.d + 6}
-                h={boardChip().h + 0.5}
+                h={pos.h + 0.5}
                 faces={{t: {radius: 'calc(5 * var(--u))', content: overlay}}}
                 {...common}
             />

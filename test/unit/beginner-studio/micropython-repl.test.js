@@ -18,8 +18,9 @@ const {flashEspImagesOnPort} = require('../../../src/lib/web-serial/esptool-flas
 const {ReplLink, lastLine} = require('../../../src/beginner-studio/micropython/replLink');
 const {CONFIG_PATH, NoMicroPythonError, STAMP_PATH, checkBoard, installLibrary, uploadMicroPython} =
     require('../../../src/beginner-studio/micropython/upload');
-const {FIRMWARE_SHA256, FIRMWARE_URL, firmwareImages, forgetBundledFirmware, installFirmware} =
+const {firmwareImages, forgetBundledFirmware, installFirmware} =
     require('../../../src/beginner-studio/micropython/installFirmware');
+const {BOARDS, boardById} = require('../../../src/beginner-studio/domain/boards');
 const {FIRMWARE_API} = require('../../../src/beginner-studio/micropython/boardInfo');
 const {friendlyUpload} = require('../../../src/beginner-studio/domain/friendlyUpload');
 
@@ -28,19 +29,26 @@ if (!global.crypto || !global.crypto.subtle) {
 }
 
 const ROM_TEXT = 'ets Jul 29 2019 12:21:46\r\n\r\nrst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)\r\n';
+const ROM_WAITING_TEXT = 'ESP-ROM:esp32s3-20210327\r\nBuild:Mar 27 2021\r\n' +
+    'rst:0x15 (USB_UART_CHIP_RESET),boot:0x0 (DOWNLOAD(USB/UART0))\r\nwaiting for download\r\n';
 
 /**
  * A MicroPython board behind a Web Serial port: friendly and raw REPL, files, soft reset,
  * and boot.py's TB_SAFE answer after a hard reset. `micropython: false` is an Arduino board;
  * `rom: false` is a board that prints nothing after a reset; `fw: 'tinkerbit'` has the TinkerBit
- * firmware with library API `api`.
+ * firmware with library API `api`. `ownUsb` is an ESP32-S3 on Windows: RTS reaches the chip only
+ * together with the next DTR. `waiting` is a board that started with BOOT held, which the signals
+ * cannot change on an ESP32-S3. `chipName` is what esptool finds.
  */
 class FakeBoard {
     constructor ({micropython = true, deaf = false, rom = true, machine = 'Generic ESP32 module with ESP32',
-        files = {}, fw = 'stock', api = FIRMWARE_API} = {}) {
+        files = {}, fw = 'stock', api = FIRMWARE_API, ownUsb = false, waiting = false, chipName = 'ESP32'} = {}) {
         this.micropython = micropython;
         this.deaf = deaf;
         this.rom = rom;
+        this.ownUsb = ownUsb;
+        this.waiting = waiting;
+        this.chipName = chipName;
         this.machine = machine;
         this.fw = fw;
         this.api = api;
@@ -51,13 +59,18 @@ class FakeBoard {
         this.code = '';
         this.line = '';
         this.ran = [];
-        this.signals = {dataTerminalReady: true, requestToSend: true};
+        this.rts = true;
+        this.chip = {dtr: true, rts: true};
         this.pending = [];
-        this.waiting = null;
+        this.reading = null;
         this.cancelled = false;
         this.opened = null;
         this.readable = {getReader: () => this.reader()};
         this.writable = {getWriter: () => ({write: data => this.receive(data), releaseLock: () => {}})};
+    }
+
+    getInfo () {
+        return this.ownUsb ? {usbVendorId: 0x303A, usbProductId: 0x1001} : {usbVendorId: 0x1A86, usbProductId: 0x7523};
     }
 
     reader () {
@@ -71,14 +84,14 @@ class FakeBoard {
                     return Promise.resolve({done: true});
                 }
                 return new Promise(resolve => {
-                    this.waiting = resolve;
+                    this.reading = resolve;
                 });
             },
             cancel: () => {
                 this.cancelled = true;
-                if (this.waiting) {
-                    this.waiting({done: true});
-                    this.waiting = null;
+                if (this.reading) {
+                    this.reading({done: true});
+                    this.reading = null;
                 }
                 return Promise.resolve();
             },
@@ -88,18 +101,25 @@ class FakeBoard {
 
     emit (text) {
         const value = new TextEncoder().encode(text);
-        if (this.waiting) {
-            this.waiting({value, done: false});
-            this.waiting = null;
+        if (this.reading) {
+            this.reading({value, done: false});
+            this.reading = null;
         } else {
             this.pending.push(value);
         }
     }
 
+    // Chrome sets DTR before RTS when both are in one call.
     setSignals (s) {
-        const wasReset = this.signals.requestToSend && !this.signals.dataTerminalReady;
-        Object.assign(this.signals, s);
-        if (wasReset && !this.signals.requestToSend) {
+        const wasReset = this.chip.rts && !this.chip.dtr;
+        if ('dataTerminalReady' in s) {
+            this.chip = {dtr: s.dataTerminalReady, rts: this.rts};
+        }
+        if ('requestToSend' in s) {
+            this.rts = s.requestToSend;
+            this.chip.rts = this.ownUsb ? this.chip.rts : this.rts;
+        }
+        if (wasReset && !this.chip.rts) {
             this.boot();
         }
         return Promise.resolve();
@@ -109,7 +129,11 @@ class FakeBoard {
         this.deaf = false;
         this.mode = this.micropython ? 'booting' : 'running';
         this.line = '';
-        if (this.rom) {
+        if (this.waiting) {
+            this.mode = 'running';
+            this.deaf = true;
+            this.emit(ROM_WAITING_TEXT);
+        } else if (this.rom) {
             this.emit(ROM_TEXT);
         }
     }
@@ -121,6 +145,8 @@ class FakeBoard {
             this.files = {};
         }
         this.micropython = true;
+        this.waiting = false;
+        this.deaf = false;
         this.fw = 'tinkerbit';
         this.api = FIRMWARE_API;
         this.mode = 'friendly';
@@ -359,6 +385,23 @@ describe('MicroPython upload over the raw REPL', () => {
         expect(board.files['/main.py']).toContain('while True:');
     }, 15000);
 
+    test('an ESP32-S3 on Windows is reset into safe mode too', async () => {
+        const board = new FakeBoard({deaf: true, ownUsb: true, files: {[STAMP_PATH]: 'studio-test1'}});
+        await upload(board);
+        expect(board.files['/main.py']).toContain('while True:');
+    }, 15000);
+
+    test('a board that started with BOOT held is not sent to Update board, which would erase it', async () => {
+        const board = new FakeBoard({deaf: true, waiting: true, files: {'/main.py': 'print(1)\n'}});
+        const err = await failure(upload(board));
+        expect(err).toBeInstanceOf(NoMicroPythonError);
+        expect(err.info).toEqual({lang: 'unknown', waiting: true});
+        const friendly = friendlyUpload({phase: 'error', message: err.message, connected: true, supported: true});
+        expect(friendly.text).toMatch(/Press RST on the board once, without holding BOOT, then Upload again/);
+        expect(friendly.tip).toBe('');
+        expect(board.files['/main.py']).toBe('print(1)\n');
+    }, 15000);
+
     test('a board running Arduino is reported as arduino from its boot text', async () => {
         const board = new FakeBoard({micropython: false});
         const err = await failure(upload(board));
@@ -484,37 +527,46 @@ describe('TinkerBit firmware and Cloud settings', () => {
         expect(Number(/^API = (\d+)$/m.exec(fs.readFileSync(initPath, 'utf8'))[1])).toBe(FIRMWARE_API);
     });
 
-    test('the bundled firmware file is the one the Studio checks for', () => {
-        const bin = fs.readFileSync(path.join(__dirname, '../../..', FIRMWARE_URL));
+    BOARDS.forEach(board => test(`${board.name}: the firmware file is the one the Studio checks for`, () => {
+        const {url, sha256, address} = board.firmware;
+        const bin = fs.readFileSync(path.join(__dirname, '../../..', url));
         expect(createHash('sha256')
             .update(bin)
-            .digest('hex')).toBe(FIRMWARE_SHA256);
-        expect(firmwareImages(new Uint8Array(bin)).map(i => i.address)).toEqual([0x1000, 0xe000, 0x10000]);
-    });
+            .digest('hex')).toBe(sha256);
+        expect(firmwareImages(new Uint8Array(bin), board).map(i => i.address)).toEqual([address, 0xe000, 0x10000]);
+    }));
 });
 
 describe('Update board installs MicroPython; Upload never does', () => {
-    const binPath = path.join(__dirname, '../../..', FIRMWARE_URL);
-    const serve = bytes => {
-        global.fetch = jest.fn(() => Promise.resolve({
-            ok: true,
-            status: 200,
-            arrayBuffer: () => Promise.resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
-        }));
+    const readBin = url => fs.readFileSync(path.join(__dirname, '../../..', url));
+    const serve = bytesOf => {
+        global.fetch = jest.fn(url => {
+            const bytes = bytesOf(url);
+            return Promise.resolve({
+                ok: true,
+                status: 200,
+                arrayBuffer: () =>
+                    Promise.resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+            });
+        });
     };
-    const updateBoard = async (board, logs = []) => {
-        await installFirmware(board, null, text => logs.push(text));
-        return installLibrary({port: board, library, onLog: text => logs.push(text)});
+    let written;
+    const updateBoard = async (port, logs = []) => {
+        const board = await installFirmware(port, null, text => logs.push(text));
+        return installLibrary({port, board, library, onLog: text => logs.push(text)});
     };
+    const S3_BOARD = {ownUsb: true, chipName: 'ESP32-S3', machine: 'TinkerBit ESP32-S3 with ESP32S3'};
 
     beforeEach(() => {
         forgetBundledFirmware();
+        written = null;
         flashEspImagesOnPort.mockReset();
-        flashEspImagesOnPort.mockImplementation(port => {
+        // The flasher asks for the images once it knows the chip.
+        flashEspImagesOnPort.mockImplementation(async (port, firmware) => {
+            written = (await firmware.forChip(port.chipName)).images;
             port.installMicroPython();
-            return Promise.resolve();
         });
-        serve(fs.readFileSync(binPath));
+        serve(readBin);
     });
 
     afterEach(() => {
@@ -562,8 +614,7 @@ describe('Update board installs MicroPython; Upload never does', () => {
         const board = new FakeBoard({micropython: false});
         const info = await updateBoard(board);
         expect(flashEspImagesOnPort).toHaveBeenCalledTimes(1);
-        const images = flashEspImagesOnPort.mock.calls[0][1].images;
-        expect(images.map(i => i.address)).toEqual([0x1000, 0xe000, 0x10000]);
+        expect(written.map(i => i.address)).toEqual([0x1000, 0xe000, 0x10000]);
         expect(info).toEqual(firmwareInfo(board, 'fw-test1'));
         expect(board.files[STAMP_PATH]).toBe('fw-test1');
         expect(board.files['/boot.py']).toBe('import tinkerbit\n');
@@ -587,23 +638,62 @@ describe('Update board installs MicroPython; Upload never does', () => {
         expect(logs.join('')).not.toContain(CLOUD_CONFIG.wifi_password);
     }, 20000);
 
-    test('a board with another chip is refused by the check', async () => {
-        const board = new FakeBoard({machine: 'Generic ESP32S3 module with ESP32S3'});
-        const err = await failure(checkBoard({port: board}));
-        expect(err.message).toMatch(/not the TinkerBit ESP32/);
+    test('the chip picks the firmware, whatever board the project is for', async () => {
+        const s3 = boardById('tinkerbit-s3');
+        const board = new FakeBoard(Object.assign({deaf: true, waiting: true}, S3_BOARD));
+        expect(await checkBoard({port: board})).toEqual({lang: 'unknown', waiting: true});
+        const logs = [];
+        const info = await updateBoard(board, logs);
+        expect(global.fetch.mock.calls).toEqual([[s3.firmware.url]]);
+        expect(written.map(i => i.address)).toEqual([0, 0xe000, 0x10000]);
+        expect(logs.join('')).toContain('for the TinkerBit ESP32-S3');
+        expect(info).toEqual(firmwareInfo(board, 'fw-test1'));
+        expect(await checkBoard({port: board})).toEqual(firmwareInfo(board, 'fw-test1'));
+    }, 20000);
+
+    test('an ESP32-S3 behind a USB-serial chip gets its firmware too, once the chip is known', async () => {
+        await updateBoard(new FakeBoard(Object.assign({}, S3_BOARD, {ownUsb: false})));
+        expect(global.fetch.mock.calls).toEqual(BOARDS.map(board => [board.firmware.url]));
+        expect(written.map(i => i.address)).toEqual([0, 0xe000, 0x10000]);
+    }, 20000);
+
+    test('a chip Studio has no firmware for is refused, and nothing is written', async () => {
+        const board = new FakeBoard({ownUsb: true, chipName: 'ESP32-C3', machine: 'ESP32C3 module with ESP32C3'});
+        const err = await failure(updateBoard(board));
+        expect(err.message).toBe('This board is not a TinkerBit board (its chip is ESP32-C3).');
+        expect(written).toBeNull();
+        const asked = await failure(checkBoard({port: board}));
+        expect(asked.message).toBe('This board is not a TinkerBit board (it reports "ESP32C3 module with ESP32C3").');
+        [err, asked].forEach(({message}) => {
+            const friendly = friendlyUpload({phase: 'error', message, connected: true, supported: true});
+            expect(friendly).toEqual({tone: 'error', text: message, tip: ''});
+        });
     });
 
-    test('a damaged firmware download is not flashed', async () => {
-        const bytes = fs.readFileSync(binPath);
-        bytes[0x20000] ^= 0xff;
-        serve(bytes);
-        const err = await failure(updateBoard(new FakeBoard({micropython: false})));
-        expect(err.message).toMatch(/damaged/);
+    test('Upload refuses a project for the other board and says which one is plugged in', async () => {
+        const board = new FakeBoard(Object.assign({files: {'/main.py': 'print(1)\n'}}, S3_BOARD));
+        const err = await failure(upload(board, {board: boardById('maker-esp32')}));
+        expect(err.message).toBe('This project is for the Maker ESP32, but a TinkerBit ESP32-S3 is plugged in.');
+        expect(err.board.id).toBe('tinkerbit-s3');
+        expect(board.files['/main.py']).toBe('print(1)\n');
+    });
+
+    test('a damaged or missing firmware download leaves the board alone', async () => {
+        serve(url => {
+            const bytes = readBin(url);
+            bytes[0x20000] ^= 0xff;
+            return bytes;
+        });
+        const damaged = await failure(updateBoard(new FakeBoard({micropython: false})));
+        expect(damaged.message).toMatch(/damaged/);
+        global.fetch = jest.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+        const offline = await failure(updateBoard(new FakeBoard({micropython: false})));
+        expect(offline.message).toMatch(/Check your internet/);
         expect(flashEspImagesOnPort).not.toHaveBeenCalled();
     }, 20000);
 
     test('MicroPython that does not start after flashing says so', async () => {
-        flashEspImagesOnPort.mockImplementation(() => Promise.resolve());
+        flashEspImagesOnPort.mockImplementation((port, firmware) => firmware.forChip(port.chipName));
         const err = await failure(updateBoard(new FakeBoard({micropython: false})));
         expect(err.message).toMatch(/did not start after installing/);
     }, 40000);
@@ -672,8 +762,8 @@ describe('raw REPL link', () => {
         expect(at('uploading', 'Checking your board…').text).toBe('Checking your board…');
         expect(at('error', 'The downloaded TinkerBit firmware is damaged. Reload the page.').text)
             .toMatch(/damaged/);
-        expect(at('error', 'This board is not the TinkerBit ESP32 (it reports "ESP32S3").').text)
-            .toMatch(/not the TinkerBit ESP32/);
+        expect(at('error', 'This board is not a TinkerBit board (it reports "ESP32C3").').text)
+            .toMatch(/not a TinkerBit board/);
         expect(at('uploading', 'Sending your program…').text).toBe('Sending to your board…');
         const crash = at('error', 'Your program stopped: TinkerBitError: D13 is already used by Led');
         expect(crash.text).toMatch(/D13 is already used/);

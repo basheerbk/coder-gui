@@ -13,7 +13,21 @@
  *   - I2C1 and I2C2 are two separate buses.
  *   - No jack uses a strapping pin, and none shares a wire with another.
  *   - There is no jack for the stepper, the RFID reader or the HC-05.
+ *   - There are no LED and button modules for it. The LED is the board's USR light and the button is
+ *     its BOOT button.
  */
+
+import {HUB_SCALE} from '../../../../module-test/components/hub-layout.js';
+import {
+    LEDS,
+    S3,
+    S3_JACKS,
+    SPOTS,
+    TRACES
+} from '../../../../module-test/components/s3-layout.js';
+
+// Where a jack is on the drawing: the board edge its plug enters from.
+const onBoard = id => ({hub: id, side: S3_JACKS.find(jack => jack.id === id).side});
 
 const dJack = (id, pin3, pin4) => ({
     id,
@@ -24,7 +38,8 @@ const dJack = (id, pin3, pin4) => ({
     pins: [pin3, pin4],
     ultra: {trig: pin3, echo: pin4},
     takes: ['digital', 'ultra'],
-    about: `${id}: for the servo, buzzer, distance sensor and more`
+    about: `${id}: for the servo, buzzer, distance sensor and more`,
+    ...onBoard(id)
 });
 
 const analogJack = (id, pin) => ({
@@ -36,7 +51,8 @@ const analogJack = (id, pin) => ({
     pins: [pin],
     adc: 1,
     takes: ['analog'],
-    about: `${id}: for the soil or gas sensor`
+    about: `${id}: for the soil or gas sensor`,
+    ...onBoard(id)
 });
 
 const i2cJack = (id, sda, scl) => ({
@@ -47,7 +63,23 @@ const i2cJack = (id, sda, scl) => ({
     pin: sda,
     pins: [sda, scl],
     takes: ['i2c'],
-    about: `${id}: for the OLED screen or motion sensor`
+    about: `${id}: for the OLED screen or motion sensor`,
+    ...onBoard(id)
+});
+
+// The board's own light and button.
+const ownPart = (id, label, pin, about) => ({
+    id,
+    label,
+    kind: 'onboard',
+    signal: 'digital',
+    pin,
+    pins: [pin],
+    takes: ['onboard'],
+    about,
+    refuses: about,
+    hub: null,
+    side: 'bottom'
 });
 
 const ports = [
@@ -67,7 +99,8 @@ const ports = [
         pin: '4',
         pins: ['4', '5', '6'],
         takes: ['mic'],
-        about: 'MIC: for the digital microphone'
+        about: 'MIC: for the digital microphone',
+        ...onBoard('MIC')
     },
     {
         id: 'AMP',
@@ -77,7 +110,8 @@ const ports = [
         pin: '15',
         pins: ['15', '16', '7'],
         takes: ['amp'],
-        about: 'AMP: for the speaker'
+        about: 'AMP: for the speaker',
+        ...onBoard('AMP')
     },
     {
         id: 'MD',
@@ -92,8 +126,12 @@ const ports = [
             B: {in1: '11', in2: '13'}
         },
         takes: ['motor'],
-        about: 'MD: for the motor driver'
+        about: 'MD: for the motor driver',
+        ...onBoard('MD')
     },
+    // The NET light (GPIO 48) is not here: it is kept for showing Cloud's state.
+    ownPart('USR', 'USR', '47', 'USR: the light on the board'),
+    Object.assign(ownPart('BTN', 'BOOT', '0', 'BOOT: the button on the board'), {library: 'BTN'}),
     {
         id: 'ONBOARD',
         label: 'ESP',
@@ -111,18 +149,19 @@ const ports = [
 const tinkerbitS3 = {
     id: 'tinkerbit-s3',
     name: 'TinkerBit ESP32-S3',
+    looks: '10 jacks, including MIC and AMP',
     ports,
     aliases: {},
     conflicts: {},
     cloudOff: {jacks: [], words: ''},
     // Only modules checked against this board (docs/ESP32_S3_PLAN.md, "The parts").
     parts: [
-        'relay', 'buzzer', 'servo', 'l293d', 'oled', 'mq2', 'soil', 'dht', 'ultra', 'ir', 'ldr', 'flame', 'mpu6050',
-        'ble', 'cloud'
+        'btn', 'led', 'relay', 'buzzer', 'servo', 'l293d', 'oled', 'mq2', 'soil', 'dht', 'ultra', 'ir', 'ldr', 'flame',
+        'mpu6050', 'ble', 'cloud'
     ],
-    notes: {},
+    builtIn: {led: 'USR', btn: 'BTN'},
+    notes: {led: '(USR on the board)', btn: '(BOOT on the board)'},
     prefer: {
-        onboard: ['ONBOARD'],
         i2c: ['I2C1', 'I2C2'],
         motor: ['MD'],
         ultra: ['D1', 'D2', 'D3'],
@@ -137,15 +176,25 @@ const tinkerbitS3 = {
         digital: name => `The ${name} goes into D1, D2 or D3`
     },
     chip: {name: 'ESP32-S3', id: 9, machine: /\bESP32S3$/},
-    // Built by GitHub Actions (firmware/micropython/firmware), not shipped with Studio yet.
+    usbVendorId: 0x303A,
+    // MicroPython v1.24.1 for boards/TINKERBIT_S3 (firmware/micropython/firmware), built by GitHub
+    // Actions from 4668f540. The same extras as the Maker ESP32's.
     firmware: {
-        url: null,
+        url: '/static/firmware/tinkerbit-esp32s3-v1.24.1.bin',
         name: 'TinkerBit firmware (MicroPython 1.24.1)',
-        sha256: null,
+        sha256: '8587c00323476149d7943f185f9b9805cbe60dd44c444137bc29fcd3c474bd16',
         address: 0x0
     },
     arduinoDevice: null,
-    drawing: null
+    drawing: {
+        size: S3,
+        scale: HUB_SCALE,
+        jacks: S3_JACKS,
+        spots: SPOTS,
+        traces: TRACES,
+        leds: LEDS,
+        scene: {x: -262, y: -60, w: 750, h: 460}
+    }
 };
 
 export default tinkerbitS3;
