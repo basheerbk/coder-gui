@@ -1,10 +1,8 @@
 import {
-    cEscape,
     cloudAddProblem,
     cloudUploadProblem,
     validateWifi
 } from '../../../src/beginner-studio/domain/cloud';
-import {generateArduino} from '../../../src/beginner-studio/domain/codegen';
 import {buildSensorOptions, defaultIfParams} from '../../../src/beginner-studio/domain/condition';
 import {moduleById} from '../../../src/beginner-studio/domain/modules';
 import {
@@ -16,6 +14,7 @@ import {
     portUiState,
     usedPortMap
 } from '../../../src/beginner-studio/domain/ports';
+import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 
 const TOKEN = `tbd_${'A'.repeat(43)}`;
 const CLOUD = {deviceId: 'd_abcdefgh23', intervalSec: 10};
@@ -36,17 +35,6 @@ const program = [
     },
     {uid: 'b5', type: 'cloud_alert', cid: 'c_cloud', params: {text: 'Too "close" \\ now?'}}
 ];
-
-describe('cEscape', () => {
-    test('escapes quotes, backslashes, trigraph starters and non-ASCII as octal', () => {
-        expect(cEscape('a"b\\c')).toBe('a\\"b\\\\c');
-        expect(cEscape('??=')).toBe('\\?\\?=');
-        expect(cEscape('é')).toBe('\\303\\251');
-        expect(cEscape('line\nnext')).toBe('line\\012next');
-        // An octal escape followed by a digit stays unambiguous (always 3 digits).
-        expect(cEscape('\u00011')).toBe('\\0011');
-    });
-});
 
 describe('validateWifi', () => {
     test('length limits are in bytes', () => {
@@ -121,82 +109,24 @@ describe('dashboard controls in the If picker', () => {
     });
 });
 
-describe('Cloud firmware codegen', () => {
+describe('Cloud in the program', () => {
     const connections = [cloudConn, ultraConn, ledConn];
 
-    test('masks secrets in the code panel', () => {
-        const code = generateArduino(connections, program, {cloud: CLOUD});
-        expect(code).toContain('#define CLOUD_TOKEN "********"');
-        expect(code).toContain('#define CLOUD_WIFI_PASS "********"');
-        expect(code).toContain('#define CLOUD_DEVICE_ID "d_abcdefgh23"');
-        expect(code).not.toContain(TOKEN);
+    test('starts Cloud, follows the dashboard switch, sends the alert and the reading', () => {
+        const code = generatePython(connections, program);
+        expect(code).toContain('cloud.begin()');
+        expect(code).toContain('if cloud.switch(1):');
+        expect(code).toContain('cloud.alert("Too \\"close\\" \\\\ now?")');
+        expect(code).toContain('cloud.set("distance", distance if distance >= 0 else None)');
     });
 
-    test('upload build embeds escaped secrets', () => {
-        const code = generateArduino(connections, program, {
-            cloud: CLOUD,
-            secrets: {ssid: 'Café "Lab"', password: 'pa\\ss word', token: TOKEN}
-        });
-        expect(code).toContain(`#define CLOUD_TOKEN "${TOKEN}"`);
-        expect(code).toContain('#define CLOUD_WIFI_SSID "Caf\\303\\251 \\"Lab\\""');
-        expect(code).toContain('#define CLOUD_WIFI_PASS "pa\\\\ss word"');
+    test('a reading the program never measures is not sent', () => {
+        expect(generatePython(connections, program.slice(1))).not.toContain('cloud.set(');
     });
 
-    test('supports both ESP32 core config layouts', () => {
-        const code = generateArduino(connections, program, {cloud: CLOUD});
-        expect(code).toContain('#if ESP_IDF_VERSION_MAJOR >= 5');
-        expect(code).toContain('cfg.broker.address.uri = cloudUri;');
-        expect(code).toContain('cfg.uri = cloudUri;');
-        expect(code).toContain('esp_mqtt_client_subscribe_single');
-        expect(code.match(/BEGIN CERTIFICATE/g)).toHaveLength(2);
-    });
-
-    test('sends only readings the program measures, with validity checks', () => {
-        const code = generateArduino(connections, program, {cloud: CLOUD});
-        expect(code).toContain('"distance", (double)distance, true, distance >= 0');
-        const noRead = generateArduino(connections, program.slice(1), {cloud: CLOUD});
-        expect(noRead).not.toContain('(double)distance');
-    });
-
-    test('always sends a heartbeat so boards without sensors stay online', () => {
-        const noRead = generateArduino(connections, program.slice(1), {cloud: CLOUD});
-        expect(noRead).not.toContain('nothing measured');
-        expect(noRead).toContain('(void)withReadings;');
-        expect(noRead).toContain('cloudSendTelemetry(cloudLoopDone);');
-        expect(noRead).toContain('#define CLOUD_FW "studio-2"');
-        expect(noRead).toContain('WiFi.setSleep(false);');
-        const withRead = generateArduino(connections, program, {cloud: CLOUD});
-        expect(withRead).toContain('  if (withReadings) {');
-    });
-
-    test('recovers by itself from a stuck WiFi driver or a stuck cloud connection', () => {
-        const code = generateArduino(connections, program, {cloud: CLOUD});
-        expect(code).toContain('Cloud: WiFi stuck - restarting WiFi');
-        expect(code).toContain('Cloud: reconnect stuck - starting a fresh connection');
-        expect(code.indexOf('static void cloudWifiBegin()')).toBeLessThan(code.indexOf('static void cloudTask('));
-        expect(code.match(/WiFi\.begin\(CLOUD_WIFI_SSID/g)).toHaveLength(2);
-    });
-
-    test('wires setup, loop, controls and alert blocks', () => {
-        const code = generateArduino(connections, program, {cloud: CLOUD});
-        expect(code).toContain('  cloudSetup();');
-        expect(code).toContain('  cloudLoopDone = true;');
-        expect(code).toContain('if (cloudSwitch1) {');
-        expect(code).toContain('cloudAlert("Too \\"close\\" \\\\ now\\?");');
-        expect(code).not.toContain('BLEDevice::init');
-        expect(code).not.toMatch(/#error/);
-    });
-
-    test('stale states fail compilation with a readable reason', () => {
-        const stale = generateArduino(connections.concat([conn('c_soil', 'soil', 'A1')]), program, {cloud: CLOUD});
-        expect(stale).toContain('#error "Unplug Capacitive Soil Moisture from A1: A1-A4 are off while Cloud is on"');
-        const notSetUp = generateArduino(connections, program, {});
-        expect(notSetUp).toContain('#error "Cloud is not set up yet');
-    });
-
-    test('sketches without Cloud are unchanged', () => {
-        const code = generateArduino([ledConn], [{uid: 'x', type: 'set_on', cid: 'c_led', params: {on: true}}]);
-        expect(code).not.toContain('mqtt_client.h');
-        expect(code).not.toContain('cloudLoopDone');
+    test('a program without Cloud does not load it', () => {
+        const code = generatePython([ledConn], [{uid: 'x', type: 'set_on', cid: 'c_led', params: {on: true}}]);
+        expect(code).toContain('led.on()');
+        expect(code).not.toContain('cloud');
     });
 });

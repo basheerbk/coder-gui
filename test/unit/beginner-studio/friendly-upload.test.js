@@ -6,7 +6,8 @@ const at = (phase, message) => friendlyUpload(Object.assign({}, base, {phase, me
 
 describe('friendlyUpload', () => {
     test('progress steps become plain words', () => {
-        expect(at('uploading', 'Compiling on server…').text).toBe('Getting your program ready…');
+        expect(at('uploading', 'Checking your board…').text).toBe('Checking your board…');
+        expect(at('uploading', 'Sending your program…').text).toBe('Sending to your board…');
         expect(at('uploading', 'Opening bootloader (classic)…').text).toBe('Waking up your board…');
         expect(at('uploading', 'Flashing ESP32…').text).toBe('Sending to your board…');
         expect(at('uploading', 'Hold BOOT on the board now…').text).toBe('Hold the BOOT button on the board now…');
@@ -31,8 +32,8 @@ describe('friendlyUpload', () => {
         expect(boot.tip).not.toBe('');
     });
 
-    test('a compile-server timeout is not blamed on the BOOT button', () => {
-        const msg = normalizeWebSerialError(new Error('Compile server timed out. Try a smaller sketch or try again.'));
+    test('a download without internet is not blamed on the BOOT button', () => {
+        const msg = normalizeWebSerialError(new TypeError('Failed to fetch'));
         expect(at('error', msg).text).toMatch(/Cannot reach TinkerBit/);
     });
 

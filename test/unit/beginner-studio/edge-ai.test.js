@@ -1,16 +1,16 @@
 import {AI_LIMITS, aiProblem, aiSignature, sensorInputs, thingKeys, thingNameProblem} from '../../../src/beginner-studio/domain/ai/aiKinds';
-import {aiUploadProblem, usesAi} from '../../../src/beginner-studio/domain/ai/aiFirmware';
 import {parseAiLine} from '../../../src/beginner-studio/domain/ai/aiLine';
+import {aiPythonUploadProblem, usesAi} from '../../../src/beginner-studio/domain/ai/aiPython';
 import {addTake, addThing, cleanAi, removeThing, renameThing, setKind} from '../../../src/beginner-studio/domain/ai/aiState';
 import {checkModel, classify, trainModel} from '../../../src/beginner-studio/domain/ai/knn';
 import {loadProject, saveProject} from '../../../src/beginner-studio/domain/autosave';
 import {keyTitles} from '../../../src/beginner-studio/domain/cloudPanel';
-import {telemetryReadings} from '../../../src/beginner-studio/domain/cloudFirmware';
-import {generateArduino} from '../../../src/beginner-studio/domain/codegen';
+import {telemetryReadings} from '../../../src/beginner-studio/domain/cloudReadings';
 import {buildSensorOptions, ifParamsFor} from '../../../src/beginner-studio/domain/condition';
+import {generatePython, generatePythonRecorder} from '../../../src/beginner-studio/domain/pycodegen';
 import {TEMPLATES, templateById} from '../../../src/beginner-studio/domain/templates';
 
-const conn = (id, moduleId, portId, pin) => ({id, moduleId, portId, pin});
+const conn = (id, moduleId, portId) => ({id, moduleId, portId});
 const ifBlock = (params, children, elseChildren) => ({
     uid: `if-${params.value}`,
     type: 'if_then',
@@ -19,7 +19,6 @@ const ifBlock = (params, children, elseChildren) => ({
     elseChildren: elseChildren || []
 });
 const ledOn = {uid: 'l1', type: 'set_on', cid: 'led', params: {on: true}};
-const count = (text, needle) => text.split(needle).length - 1;
 
 /** Same numbers every run. */
 const rng = seed => {
@@ -31,8 +30,8 @@ const rng = seed => {
 };
 const cluster = (rand, center, spread, n) => Array.from({length: n}, () => center.map(c => c + ((rand() - 0.5) * spread)));
 
-const MOTION = [conn('mpu', 'mpu6050', 'I2C', '21'), conn('led', 'led', 'D13', '33')];
-const SIG = 'motion:mpu6050';
+const MOTION = [conn('mpu', 'mpu6050', 'I2C1'), conn('led', 'led', 'A1')];
+const SIG = 'motion:mpu6050+py';
 const WAVE = new Array(24).fill(0).map((_, i) => i % 3);
 const CIRCLE = WAVE.map(v => v + 4);
 
@@ -50,31 +49,17 @@ const taughtMotion = () => {
 };
 
 describe('MPU6050 motion sensor', () => {
-    test('starts the sensor on the I2C bus and declares its readings', () => {
-        const code = generateArduino(MOTION, []);
-        expect(code).toContain('#include <Wire.h>');
-        expect(code).toContain('Wire.begin(SDA_PIN, SCL_PIN);');
-        expect(code).toContain('mpuReady = mpuBegin();');
-        expect(code).toContain('int tiltAngle');
-        expect(code).toContain('int shakeLevel');
-        expect(count(code, 'bool mpuBegin()')).toBe(1);
-    });
-
-    test('shares the bus with the screen without starting it twice', () => {
-        const code = generateArduino(MOTION.concat([conn('oled', 'oled', 'I2C1', '21')]), []);
-        expect(count(code, 'Wire.begin(SDA_PIN, SCL_PIN);')).toBe(1);
-        expect(count(code, '#include <Wire.h>')).toBe(1);
-    });
-
     test('an If on the tilt reads the sensor right before checking it', () => {
-        const code = generateArduino(MOTION, [ifBlock({sensor: 'tiltAngle', op: '>', value: 30}, [ledOn])]);
-        const read = code.indexOf('readMotion();', code.indexOf('void loop()'));
+        const code = generatePython(MOTION, [ifBlock({sensor: 'tiltAngle', op: '>', value: 30}, [ledOn])]);
+        expect(code).toContain('mpu6050 = tinkerbit.Motion("');
+        expect(code).toContain('tiltAngle = 0\nshakeLevel = 0\n');
+        const read = code.indexOf('tiltAngle, shakeLevel = mpu6050.read()');
         expect(read).toBeGreaterThan(-1);
-        expect(read).toBeLessThan(code.indexOf('if (tiltAngle > 30)'));
+        expect(read).toBeLessThan(code.indexOf('if tiltAngle > 30:'));
     });
 
     test('Cloud only sends the shake when the sensor answered', () => {
-        const wires = [conn('cloud', 'cloud', 'ONBOARD', '-'), MOTION[0]];
+        const wires = [conn('cloud', 'cloud', 'ONBOARD'), MOTION[0]];
         const readings = telemetryReadings(wires, [{uid: 'r', type: 'read_motion', cid: 'mpu', params: {}}]);
         expect(readings.map(r => r.key)).toEqual(['tiltAngle', 'shakeLevel']);
         expect(readings[1].valid).toBe('shakeLevel >= 0');
@@ -84,10 +69,10 @@ describe('MPU6050 motion sensor', () => {
 describe('what the AI can learn from', () => {
     test('sensor readings come in a fixed order and skip parts that are not a moment', () => {
         const wires = [
-            conn('u', 'ultra', 'D5', '25'),
-            conn('d', 'dht', 'D13', '33'),
-            conn('b', 'btn', 'A1', '4'),
-            conn('r', 'rfid', 'I2C', '21')
+            conn('u', 'ultra', 'A1'),
+            conn('d', 'dht', 'A2'),
+            conn('b', 'btn', 'I2C1'),
+            conn('r', 'rfid', 'MD')
         ];
         const names = sensorInputs(wires).map(i => i.name);
         expect(names).toEqual(names.slice().sort());
@@ -95,7 +80,7 @@ describe('what the AI can learn from', () => {
         expect(names).toContain('temperature');
         expect(names).toContain('humidity');
         expect(names).not.toContain('buttonState');
-        expect(aiSignature('sensors', wires)).toBe(`sensors:${names.join('+')}`);
+        expect(aiSignature('sensors', wires)).toBe(`sensors:${names.join('+')}+py`);
         expect(aiSignature('motion', wires)).toBe(SIG);
     });
 
@@ -182,9 +167,9 @@ describe('the model', () => {
     });
 });
 
-describe('lines from the recorder sketch', () => {
+describe('lines from the recorder', () => {
     test('reads hello, examples, levels and problems', () => {
-        expect(parseAiLine('TBAI1,H,motion,motion:mpu6050,24')).toEqual({type: 'hello', kind: 'motion', sig: SIG, n: 24});
+        expect(parseAiLine(`TBAI1,H,motion,${SIG},24`)).toEqual({type: 'hello', kind: 'motion', sig: SIG, n: 24});
         expect(parseAiLine(' TBAI1,F,1.5,-2,0.0001\r')).toEqual({type: 'example', f: [1.5, -2, 0.0001]});
         expect(parseAiLine('TBAI1,L,150')).toEqual({type: 'level', value: 100});
         expect(parseAiLine('TBAI1,E,no_sensor')).toEqual({type: 'error', code: 'no_sensor'});
@@ -298,66 +283,31 @@ describe('If the AI thinks it is', () => {
         expect(buildSensorOptions(MOTION, null).some(o => o.id === 'aiAnswer')).toBe(false);
     });
 
-    test('asks the AI once per pass and checks the answer number', () => {
-        const code = generateArduino(MOTION, program, {ai});
-        expect(usesAi(program)).toBe(true);
-        expect(count(code, '  aiAsk();')).toBe(1);
-        expect(code.indexOf('aiAsk();', code.indexOf('void loop()'))).toBeLessThan(code.indexOf('if (aiAnswer == 1)'));
-        expect(code).toContain('if (aiAnswer == 2)');
-        expect(code).toContain('const char *const AI_NAMES[] = {"Nothing", "Wave", "Circle"};');
-    });
-
-    test('the learned examples go in only for Upload and Copy', () => {
-        const preview = generateArduino(MOTION, program, {ai});
-        expect(preview).not.toContain('AI_X[AI_N][AI_F]');
-        expect(preview).toContain('The 40 recorded examples are added here when you press Upload or Copy.');
-        const upload = generateArduino(MOTION, program, {ai, aiModel: true});
-        expect(upload).toContain('#define AI_N 40');
-        expect(upload).toContain('const float AI_X[AI_N][AI_F] = {');
-        expect(upload.match(/[^.\w]\d+f\b/g) || []).toEqual([]);
-    });
-
     test('an If about a removed thing never runs and blocks Upload', () => {
         const stale = [ifBlock({sensor: 'aiAnswer', op: 'is', value: 'ghost'}, [ledOn])];
-        const code = generateArduino(MOTION, stale, {ai});
-        expect(code).toContain('if (false) {');
-        expect(aiUploadProblem(MOTION, stale, ai)).toMatch(/does not know any more/);
-        expect(aiUploadProblem(MOTION, program, ai)).toBeNull();
-        expect(aiUploadProblem(MOTION, program, setKind(null, 'motion'))).toMatch(/at least 2 things/);
-        expect(aiUploadProblem(MOTION, [], null)).toBeNull();
-    });
-
-    test('Nothing and Not sure have their own answers', () => {
-        const code = generateArduino(MOTION, [
-            ifBlock({sensor: 'aiAnswer', op: 'is', value: 'nothing'}, [ledOn]),
-            ifBlock({sensor: 'aiAnswer', op: 'is', value: 'unsure'}, [ledOn])
-        ], {ai});
-        expect(code).toContain('if (aiAnswer == AI_NOTHING)');
-        expect(code).toContain('if (aiAnswer == AI_NOT_SURE)');
+        expect(generatePython(MOTION, stale, {ai})).toContain('    if False:\n        led.on()');
+        expect(aiPythonUploadProblem(MOTION, stale, ai)).toMatch(/does not know any more/);
+        expect(aiPythonUploadProblem(MOTION, program, ai)).toBeNull();
+        expect(aiPythonUploadProblem(MOTION, program, setKind(null, 'motion'))).toMatch(/at least 2 things/);
+        expect(aiPythonUploadProblem(MOTION, [], null)).toBeNull();
     });
 
     test('Cloud gets one reading per thing, named after it', () => {
-        const wires = [conn('cloud', 'cloud', 'ONBOARD', '-')].concat(MOTION);
-        const readings = telemetryReadings(wires, program, ai);
-        expect(readings.map(r => r.key)).toEqual(['ai_wave', 'ai_circle']);
-        expect(readings[1].expr).toBe('(aiAnswer == 2 ? 1 : 0)');
+        const wires = [conn('cloud', 'cloud', 'ONBOARD')].concat(MOTION);
+        expect(telemetryReadings(wires, program, ai)).toEqual([
+            {key: 'ai_wave', valid: null, thing: 1},
+            {key: 'ai_circle', valid: null, thing: 2}
+        ]);
         expect(telemetryReadings(wires, [], ai)).toEqual([]);
         expect(keyTitles(wires, ai)('ai_circle')).toBe('AI: Circle');
-        const code = generateArduino(wires, program, {ai, cloud: {deviceId: 'd_abcdefghjk', intervalSec: 5}});
-        expect(code).toContain('(double)(aiAnswer == 1 ? 1 : 0)');
     });
 
-    test('the recorder sketch streams examples instead of running the program', () => {
-        const code = generateArduino(MOTION, program, {aiRecorder: 'motion'});
-        expect(code).toContain('Serial.println(F("TBAI1,H,motion,motion:mpu6050,24"));');
-        expect(code).toContain('int got = aiCaptureMotion(f, 200);');
-        expect(code).not.toContain('aiAsk');
-        const room = [conn('u', 'ultra', 'D5', '25'), conn('d', 'dht', 'D13', '33'), conn('m', 'mic', 'A1', '4')];
-        const sensors = generateArduino(room, [], {aiRecorder: 'sensors'});
-        expect(sensors).toContain(`TBAI1,H,sensors,${aiSignature('sensors', room)},4`);
-        expect(sensors).toContain('aiDhtRead(33, &lastDhtMs, &temperature, &humidity);');
-        expect(sensors).toContain('aiSoundSpan(4)');
-        expect(sensors).toContain('getDistanceTrigEcho(');
+    test('the recorder for a room reads every sensor the AI learns from', () => {
+        const room = [conn('u', 'ultra', 'A1'), conn('d', 'dht', 'A2'), conn('m', 'mic', 'MD')];
+        const code = generatePythonRecorder('sensors', room);
+        expect(code).toContain(`tbai.record(tbai.Sensors(_ai_read, 4), "${aiSignature('sensors', room)}")`);
+        ['ultra.cm()', 'dht.temperature()', 'dht.humidity()', 'tbai.span(mic)'].forEach(read => expect(code).toContain(read));
+        expect(code).not.toContain('while True');
     });
 });
 
@@ -369,9 +319,8 @@ describe('Edge AI projects', () => {
             const ai = cleanAi(tpl.ai);
             expect(ai.things.length).toBeGreaterThanOrEqual(AI_LIMITS.minThings);
             expect(usesAi(tpl.program)).toBe(true);
-            const code = generateArduino(tpl.connections, tpl.program, {ai});
-            expect(code).not.toContain('if (false)');
-            expect(aiUploadProblem(tpl.connections, tpl.program, ai)).toMatch(/Record 10 more examples/);
+            expect(generatePython(tpl.connections, tpl.program, {ai})).not.toContain('if False:');
+            expect(aiPythonUploadProblem(tpl.connections, tpl.program, ai)).toMatch(/Record 10 more examples/);
         });
         expect(TEMPLATES.filter(t => t.ai)).toHaveLength(3);
     });

@@ -33,7 +33,7 @@ const nextCopyNo = (connections, moduleId) => {
     return n;
 };
 
-/** A sketch name for this copy: `temperature`, `temperature2`, ... */
+/** The variable name for this copy: `temperature`, `temperature2`, ... */
 const copyVar = (name, conn) => (copyNo(conn) > 1 ? `${name}${copyNo(conn)}` : name);
 
 /** " 2" after a part's name when the board has more than one of it (or this is a later copy), else "". */

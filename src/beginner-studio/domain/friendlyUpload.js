@@ -1,13 +1,13 @@
 /**
- * Plain-language upload status for Beginner Studio. The raw text from the compile server and
- * esptool stays available under "Details"; beginners only see these short lines.
+ * Plain-language upload status for Beginner Studio. The raw text from the board and esptool stays
+ * available under "Details"; beginners only see these short lines.
  */
 
 const BOOT_TIP = 'Tip: some laptops need the BOOT button on the board held down while uploading.';
 
 const ERRORS = [
     {re: /chrome or edge|not supported/i, text: 'Open this page in Chrome or Edge on a computer to upload.'},
-    // MicroPython: the board's own error line is the most useful thing to show.
+    // The board's own error line is the most useful thing to show.
     {re: /^your program stopped:/i,
         raw: true,
         tip: 'Your program reached the board but stopped with this error. Check your blocks and Upload again.'},
@@ -29,7 +29,8 @@ const ERRORS = [
     {re: /no port selected|did not select|no web serial port/i,
         text: 'Pick your board in the list that pops up.'},
     {re: /already in progress/i, text: 'An upload is already running. Wait for it to finish.'},
-    {re: /reach the compile|compile server|failed to fetch|network|load failed/i,
+    // "Cannot reach the compile server" is web-serial/errors.js's text for any failed download.
+    {re: /cannot reach|failed to fetch|network|load failed/i,
         text: 'Cannot reach TinkerBit to get your program ready. Check the internet and try again.'},
     {re: /busy|in use|locked|already open|failed to open serial/i,
         text: 'Close other apps using the board (like Arduino IDE), then try again.'},
@@ -38,8 +39,7 @@ const ERRORS = [
         text: 'Hold the BOOT button on the board and press Upload again.'},
     {re: /connect your board first/i, text: 'Plug in your board with the USB cable, then press Connect board.'},
     {re: /no code|code is empty|add blocks/i, text: 'Add some blocks first, then press Upload.'},
-    {re: /cancel/i, text: 'Upload stopped.'},
-    {re: /compile/i, text: 'Your program could not be prepared. Check your blocks and try again.'}
+    {re: /cancel/i, text: 'Upload stopped.'}
 ];
 
 const UNKNOWN_ERROR = 'Something went wrong. Check the USB cable and try again.';

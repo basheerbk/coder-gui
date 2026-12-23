@@ -1,10 +1,8 @@
 /**
- * Edge AI for MicroPython boards: the Python lines Beginner Studio writes into main.py and the
- * recorder, and the model file Upload puts on the board. The board side is tbai.py
- * (firmware/micropython/tbai.py), which captures examples the same way the Arduino code did
- * and names them with the same k-nearest-neighbours steps as knn.js.
+ * Edge AI on the board: the Python lines Beginner Studio writes into main.py and the recorder, and
+ * the model file Upload puts on the board. The board side is tbai.py (firmware/micropython/tbai.py),
+ * which captures the examples and names them with the same k-nearest-neighbours steps as knn.js.
  */
-import {MICROPYTHON} from '../boardLanguage';
 import {moduleById} from '../modules';
 import {copyVar} from '../partCopies';
 import {walkBlocks} from '../sensorReads';
@@ -34,7 +32,7 @@ const partVar = conn => copyVar(moduleById(conn.moduleId).id, conn);
  * @param {Array} program block tree
  * @returns {boolean} true when an If block in the program asks the AI
  */
-const usesAiPython = program => {
+const usesAi = program => {
     let found = false;
     walkBlocks(program, block => {
         if (block.type === 'if_then' && block.params && block.params.sensor === AI_VAR) {
@@ -43,13 +41,6 @@ const usesAiPython = program => {
     });
     return found;
 };
-
-/**
- * @param {string} kind motion | sensors
- * @param {Array} connections wired parts
- * @returns {string} the signature the MicroPython recorder announces and its examples carry
- */
-const aiPythonSignature = (kind, connections) => aiSignature(kind, connections, MICROPYTHON);
 
 // One look at a reading for the Sensors AI, into v[i] (inside def _ai_read(v):).
 const readLines = (input, i, looked) => {
@@ -157,7 +148,7 @@ const aiPythonRecorder = (kind, connections) => {
         sensorsReadDef(connections).forEach(l => lines.push(l));
         lines.push('');
     }
-    lines.push(`tbai.record(${capture}, ${pyStr(aiPythonSignature(kind, connections))})`);
+    lines.push(`tbai.record(${capture}, ${pyStr(aiSignature(kind, connections))})`);
     return lines;
 };
 
@@ -181,17 +172,17 @@ const aiPythonCondition = (params, ai) => {
 };
 
 /**
- * Why a MicroPython program that asks the AI cannot be uploaded yet, or null.
+ * Why a program that asks the AI cannot be uploaded yet, or null.
  * @param {Array} connections wired parts
  * @param {Array} program block tree
  * @param {object} ai project AI
  * @returns {string|null} the next step
  */
 const aiPythonUploadProblem = (connections, program, ai) => {
-    if (!usesAiPython(program)) {
+    if (!usesAi(program)) {
         return null;
     }
-    const problem = aiProblem(ai, connections, MICROPYTHON);
+    const problem = aiProblem(ai, connections);
     if (problem) {
         return problem;
     }
@@ -255,7 +246,6 @@ export {
     aiPythonCondition,
     aiPythonRecorder,
     aiPythonSetup,
-    aiPythonSignature,
     aiPythonUploadProblem,
-    usesAiPython
+    usesAi
 };

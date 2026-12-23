@@ -1,6 +1,5 @@
 import {CLOUD_LOCKED_PORTS, cloudUploadProblem} from '../../../src/beginner-studio/domain/cloud';
-import {generateArduino} from '../../../src/beginner-studio/domain/codegen';
-import {telemetryReadings, usedCloudControls} from '../../../src/beginner-studio/domain/cloudFirmware';
+import {telemetryReadings, usedCloudControls} from '../../../src/beginner-studio/domain/cloudReadings';
 import {
     forgetAll,
     maskSecrets,
@@ -12,6 +11,7 @@ import {
     writeToken,
     writeWifi
 } from '../../../src/beginner-studio/domain/cloudSecrets';
+import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 import {CLOUD_SPECS, templateById} from '../../../src/beginner-studio/domain/templates';
 
 const TOKEN = `tbd_${'B'.repeat(43)}`;
@@ -52,12 +52,12 @@ describe('cloud templates', () => {
         });
     });
 
-    test('templates compile into Cloud sketches without #error lines', () => {
+    test('templates become Cloud programs with every block in them', () => {
         CLOUD_SPECS.forEach(spec => {
             const tpl = templateById(spec.id);
-            const code = generateArduino(tpl.connections, tpl.program, {cloud: {deviceId: 'd_abcdefgh23', intervalSec: 10}});
-            expect(code).toContain('cloudSetup();');
-            expect(code).not.toMatch(/#error/);
+            const code = generatePython(tpl.connections, tpl.program);
+            expect(code).toContain('cloud.begin()');
+            expect(code).not.toMatch(/unknown block|not on the board/);
         });
     });
 
@@ -74,8 +74,8 @@ describe('cloud templates', () => {
 
     test('doorbell sends an alert from the button', () => {
         const tpl = templateById('cloud-doorbell');
-        const code = generateArduino(tpl.connections, tpl.program, {cloud: {deviceId: 'd_abcdefgh23'}});
-        expect(code).toContain('cloudAlert("Someone is at the door!");');
+        const code = generatePython(tpl.connections, tpl.program);
+        expect(code).toContain('cloud.alert("Someone is at the door!")');
     });
 });
 
@@ -136,13 +136,11 @@ describe('cloud secrets storage', () => {
 });
 
 describe('maskSecrets', () => {
-    test('hides raw and C-escaped secrets in compiler output', () => {
+    test('hides the WiFi password and the device key in the upload log, as text and as in /config.json', () => {
         const secrets = {token: TOKEN, password: 'pa"ss\\word'};
-        const log = `#define CLOUD_TOKEN "${TOKEN}"\n#define CLOUD_WIFI_PASS "pa\\"ss\\\\word"\nplain pa"ss\\word`;
-        const out = maskSecrets(log, secrets);
-        expect(out).not.toContain(TOKEN);
-        expect(out).not.toContain('pa\\"ss');
-        expect(out).not.toContain('pa"ss');
+        const file = JSON.stringify({wifi_password: secrets.password, token: TOKEN});
+        expect(maskSecrets(`${file}\nplain ${secrets.password}`, secrets))
+            .toBe('{"wifi_password":"********","token":"********"}\nplain ********');
         expect(maskSecrets('nothing here', null)).toBe('nothing here');
     });
 });

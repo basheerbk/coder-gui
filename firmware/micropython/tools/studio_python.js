@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 // Prints the MicroPython that Beginner Studio writes for every built-in template of a board, plus
 // "extra-" projects for what no template covers yet, as JSON:
-//   {"<template id>": {"name": ..., "code": ..., "gaps": [...]}}
+//   {"<template id>": {"name": ..., "code": ...}}
 // Usage (repo root): node firmware/micropython/tools/studio_python.js [board id]
 const path = require('path');
 
@@ -12,7 +12,7 @@ const {DEFAULT_BOARD, boardById, setActiveBoard} = require(path.join(DOMAIN, 'bo
 const {moduleById} = require(path.join(DOMAIN, 'modules.js'));
 const {isPortCompatible, portById} = require(path.join(DOMAIN, 'ports.js'));
 const {templatesFor} = require(path.join(DOMAIN, 'templates.js'));
-const {generatePython, generatePythonRecorder, micropythonGaps} = require(path.join(DOMAIN, 'pycodegen.js'));
+const {generatePython, generatePythonRecorder} = require(path.join(DOMAIN, 'pycodegen.js'));
 const {createBlock} = require(path.join(DOMAIN, 'tree.js'));
 
 const board = process.argv[2] ? boardById(process.argv[2]) : DEFAULT_BOARD;
@@ -87,8 +87,7 @@ templates.concat(extras).forEach(t => {
     out[t.id] = {
         name: t.name,
         // Edge AI templates come with their things named and no examples yet.
-        code: generatePython(t.connections, t.program, {ai: t.ai}),
-        gaps: micropythonGaps(t.connections, t.program)
+        code: generatePython(t.connections, t.program, {ai: t.ai})
     };
 });
 // The Edge AI recorders Studio puts on the board while a student teaches the AI.
@@ -97,8 +96,7 @@ templates.concat(extras).forEach(t => {
     if (t && t.ai) {
         out[`extra-recorder-${t.ai.kind}`] = {
             name: `${t.name} recorder`,
-            code: generatePythonRecorder(t.ai.kind, t.connections),
-            gaps: []
+            code: generatePythonRecorder(t.ai.kind, t.connections)
         };
     }
 });

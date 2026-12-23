@@ -2,7 +2,7 @@ import {FIRMWARE_API, MICROPYTHON, describeBoard, hasTinkerBitFirmware, readBoar
 import {ReplLink} from './replLink';
 
 // Ctrl-C stops the Python code but not the hardware: PWM keeps a motor spinning, a servo
-// holding and a tone sounding. Arduino never had this, because every upload reset the chip.
+// holding and a tone sounding.
 const STOP_ALL = "import sys\n_tb_m=sys.modules.get('tinkerbit')\nif _tb_m:\n _tb_m.stop_all()\ndel _tb_m\n";
 
 // Files a cut cable left half-written (writeFile writes <name>.tmp, then renames).

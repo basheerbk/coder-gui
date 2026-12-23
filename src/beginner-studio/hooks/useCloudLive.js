@@ -13,7 +13,6 @@ const FAST_POLL_MS = 3000;
 const WATCH_POLL_MS = 4000;
 const SLOW_POLL_MS = 30000;
 const GIVE_UP_MS = 75000;
-const ARDUINO_BAUD = 9600;
 
 const progressReducer = (state, action) => (action.type === 'reset' ? initialProgress() : reduceProgress(state, action));
 
@@ -50,13 +49,12 @@ const listenToBoard = (onLine, baud) => {
  * @param {string} options.uploadPhase phase from useBoardUpload
  * @param {boolean} options.enabled the project has the Cloud part and a linked board
  * @param {boolean} options.watching the Cloud tab is open, so readings should update quickly
- * @param {number} [options.baud] serial speed of the board's prints: 9600 for Arduino, 115200
- *   for MicroPython
+ * @param {number} options.baud serial speed of the board's prints
  * @param {string} [options.startOutput] what the program printed while the upload still held the
- *   port (MicroPython starts it before the upload ends)
+ *   port (it starts before the upload ends)
  * @returns {object} live session state and controls
  */
-const useCloudLive = ({cloud, uploadPhase, enabled, watching, baud = ARDUINO_BAUD, startOutput = ''}) => {
+const useCloudLive = ({cloud, uploadPhase, enabled, watching, baud, startOutput = ''}) => {
     const deviceId = enabled && cloud ? cloud.deviceId : null;
     const baudRef = useRef(baud);
     baudRef.current = baud;

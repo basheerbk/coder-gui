@@ -6,11 +6,11 @@ import {aiSignature, sensorInputs} from '../../../src/beginner-studio/domain/ai/
 import {loadProject, saveProject} from '../../../src/beginner-studio/domain/autosave';
 import {blockMeta} from '../../../src/beginner-studio/domain/blockMeta';
 import {keyTitles} from '../../../src/beginner-studio/domain/cloudPanel';
-import {telemetryReadings} from '../../../src/beginner-studio/domain/cloudFirmware';
-import {generateArduino} from '../../../src/beginner-studio/domain/codegen';
+import {telemetryReadings} from '../../../src/beginner-studio/domain/cloudReadings';
 import {buildSensorOptions, ifParamsFor} from '../../../src/beginner-studio/domain/condition';
 import {MODULES} from '../../../src/beginner-studio/domain/modules';
 import {canRepeat, nextCopyNo, partName} from '../../../src/beginner-studio/domain/partCopies';
+import {generatePython, generatePythonRecorder} from '../../../src/beginner-studio/domain/pycodegen';
 import useStudioActions from '../../../src/beginner-studio/hooks/useStudioActions';
 
 jest.mock('../../../src/beginner-studio/domain/sound', () => ({
@@ -61,22 +61,21 @@ describe('two of the same part in a program', () => {
         expect(ifParamsFor(options[1])).toEqual({sensor: 'buttonState2', op: 'is', value: 0});
     });
 
-    test('the sketch reads both buttons into separate variables and drives each LED', () => {
+    test('the program reads both buttons into separate variables and drives each LED', () => {
         const program = [ifOn('buttonState', [set('a', 'l1', true)]), ifOn('buttonState2', [set('b', 'l2', true)])];
-        const code = generateArduino(TWO_BUTTONS, program);
-        expect(code).toContain('int buttonState = 0;');
-        expect(code).toContain('int buttonState2 = 0;');
-        expect(code).toContain('buttonState = digitalRead(33) == LOW;');
-        expect(code).toContain('buttonState2 = digitalRead(4) == LOW;');
-        expect(code).toContain('if (buttonState) {');
-        expect(code).toContain('if (buttonState2) {');
-        expect(code).toContain('digitalWrite(15, HIGH);');
-        expect(code).toContain('digitalWrite(2, HIGH);');
-        expect(code).toContain('Serial.print(F("Push Button 2: "));');
-        expect(code).toContain('Serial.print(F("LED 2: "));');
+        const code = generatePython(TWO_BUTTONS, program);
+        ['btn', 'btn2'].forEach(name => expect(code).toContain(`${name} = tinkerbit.Button("`));
+        ['led', 'led2'].forEach(name => expect(code).toContain(`${name} = tinkerbit.Led("`));
+        expect(code).toContain('buttonState = 0\nbuttonState2 = 0\n');
+        expect(code).toContain('buttonState = int(btn.pressed())');
+        expect(code).toContain('buttonState2 = int(btn2.pressed())');
+        expect(code).toContain('    if buttonState:\n        led.on()\n');
+        expect(code).toContain('    if buttonState2:\n        led2.on()\n');
+        expect(code).toContain('print("Push Button 2: " + ');
+        expect(code).toContain('print("LED 2: ON")');
     });
 
-    test('two DHT11s keep their own readings and 2-second timers', () => {
+    test('two DHT11s keep their own readings', () => {
         const options = buildSensorOptions(TWO_DHT);
         expect(options.map(o => [o.id, o.label])).toEqual([
             ['temperature', 'Temperature 1'],
@@ -85,16 +84,13 @@ describe('two of the same part in a program', () => {
             ['humidity2', 'Humidity 2']
         ]);
         const program = [{uid: 'i', type: 'if_then', params: {sensor: 'humidity2', op: '>', value: 70}, children: [], elseChildren: []}];
-        const code = generateArduino(TWO_DHT, program);
-        expect(code).toContain('unsigned long lastDhtMs = 0;');
-        expect(code).toContain('unsigned long lastDhtMs2 = 0;');
-        expect(code).toContain('float humidity2 = 0;');
-        expect(code).toContain('bool dhtOk = sampleDht11(15, &dhtT, &dhtH);');
-        expect(code).toContain('lastDhtMs2 = millis();');
-        expect(code).toContain('humidity2 = dhtH;');
-        expect(code).toContain('if (humidity2 > 70) {');
+        const code = generatePython(TWO_DHT, program);
+        expect(code).toContain('humidity2 = 0.0');
+        expect(code).toContain('_h = dht2.humidity()');
+        expect(code).toContain('humidity2 = _h');
+        expect(code).toContain('if humidity2 > 70:');
         // Only the DHT the program uses is read.
-        expect(code).not.toContain('sampleDht11(4, &dhtT, &dhtH)');
+        expect(code).not.toContain('dht.humidity()');
     });
 
     test('blocks name their copy and can be pointed at the other one', () => {
@@ -122,10 +118,11 @@ describe('two of the same part in a program', () => {
             ['temperature', 'DHT11 Temp & Humid 1'],
             ['temperature2', 'DHT11 Temp & Humid 2']
         ]);
-        const code = generateArduino(TWO_DHT, [], {aiRecorder: 'sensors'});
-        expect(code).toContain(`TBAI1,H,sensors,${aiSignature('sensors', TWO_DHT)},4`);
-        expect(code).toContain('aiDhtRead(4, &lastDhtMs, &temperature, &humidity);');
-        expect(code).toContain('aiDhtRead(15, &lastDhtMs2, &temperature2, &humidity2);');
+        const code = generatePythonRecorder('sensors', TWO_DHT);
+        expect(code).toContain(`tbai.record(tbai.Sensors(_ai_read, 4), "${aiSignature('sensors', TWO_DHT)}")`);
+        ['dht.temperature()', 'dht.humidity()', 'dht2.temperature()', 'dht2.humidity()'].forEach(read => {
+            expect(code).toContain(read);
+        });
     });
 
     test('autosave keeps the copy numbers', () => {

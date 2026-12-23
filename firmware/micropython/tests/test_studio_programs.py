@@ -1,5 +1,5 @@
 """The MicroPython Beginner Studio writes (src/beginner-studio/domain/pycodegen.js), run on the
-simulated board with the tinkerbit library: every built-in template it fully supports must start,
+simulated board with the tinkerbit library: every built-in template must start,
 loop with its sensors both idle and triggered, and stop on Ctrl-C without any error. Cloud
 templates run on the TinkerBit firmware (Stage B) with the files Studio puts there: boot.py and
 /config.json. So does everything Studio writes for the TinkerBit ESP32-S3, which also gets
@@ -41,7 +41,7 @@ def _programs(board):
 
 
 PROGRAMS = _programs("maker-esp32")
-RUNNABLE = sorted(k for k, v in PROGRAMS.items() if not v["gaps"] and not k.startswith("extra-"))
+RUNNABLE = sorted(k for k in PROGRAMS if not k.startswith("extra-"))
 S3_PROGRAMS = _programs("tinkerbit-s3")
 S3_RUNNABLE = sorted(k for k in S3_PROGRAMS if not k.startswith("extra-recorder-"))
 needs_node = pytest.mark.skipif(not NODE, reason="node is not installed")
@@ -128,11 +128,6 @@ def test_every_template_is_valid_python():
 
 
 @needs_node
-def test_most_templates_need_nothing_missing():
-    assert len(RUNNABLE) > len(PROGRAMS) / 2
-
-
-@needs_node
 @pytest.mark.parametrize("tid", RUNNABLE)
 def test_template_runs_on_the_board(make_board, tid):
     run_program(make_board, PROGRAMS[tid]["code"])
@@ -140,7 +135,6 @@ def test_template_runs_on_the_board(make_board, tid):
 
 @needs_node
 def test_s3_programs_use_every_jack_a_part_can_go_into():
-    assert not [tid for tid, p in S3_PROGRAMS.items() if p["gaps"]]
     used = set(re.findall(r'tinkerbit\.(\w+)\("(\w+)"\)', "\n".join(p["code"] for p in S3_PROGRAMS.values())))
     on_d = ("Relay", "Buzzer", "Servo", "DHT11", "Ultrasonic", "Obstacle", "Light", "Flame")
     assert {(part, jack) for part in on_d for jack in ("D1", "D2", "D3")} <= used
@@ -164,7 +158,6 @@ def test_s3_reads_two_distance_sensors(make_board):
 @needs_node
 def test_hc05_project_talks_at_9600_and_safe_mode_gets_the_board_back(make_board):
     p = PROGRAMS["extra-hc05-echo"]
-    assert not p["gaps"]
     b, h = make_board()
     h.read_until(">>> ")
     h.enter_raw()

@@ -3,10 +3,8 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import restartBoard, {RESET_HOLD_MS} from '../../lib/web-serial/restart-board';
 import {isWebSerialSupported} from '../../lib/web-serial/supported-browsers';
 
-const BEGINNER_BAUD = 9600; // matches Serial.begin(9600) in codegen
-
-// The ROM prints its boot log at 115200 right after reset; at 9600 it is garbage, and it
-// means nothing to a student either way. The program's first line comes about 1 s later.
+// The ROM prints its boot log right after reset, and it means nothing to a student. The program's
+// first line comes about 1 s later.
 const BOOT_LOG_MS = 400;
 // A loop without a pause prints thousands of lines a second over an ESP32-S3's own USB. Drawing each
 // piece would freeze the page, so it is drawn at most this often.
@@ -19,10 +17,10 @@ const QUIET_HINT = 'No messages from the board yet. If your program prints, pres
 /**
  * Beginner Studio serial monitor — reuses Advanced IDE Web Serial monitor helpers.
  * Start restarts the board, so the student sees the program from its first line.
- * @param {object} [options] {connected, baudRate}
+ * @param {object} options {connected, baudRate}
  * @returns {object} monitor state and actions
  */
-const useSerialMonitor = ({connected, baudRate = BEGINNER_BAUD} = {}) => {
+const useSerialMonitor = ({connected, baudRate}) => {
     const [lines, setLines] = useState('');
     const [monitoring, setMonitoring] = useState(false);
     const [error, setError] = useState('');
@@ -105,7 +103,7 @@ const useSerialMonitor = ({connected, baudRate = BEGINNER_BAUD} = {}) => {
                     setMonitoring(false);
                 };
                 flashDone = () => {
-                    // User restarts monitor after upload (baud back to 9600).
+                    // The student starts the monitor again after an upload.
                 };
                 // The Cloud go-live checklist can start reading by itself after an upload.
                 monitorOn = () => setMonitoring(true);
@@ -248,4 +246,3 @@ const useSerialMonitor = ({connected, baudRate = BEGINNER_BAUD} = {}) => {
 };
 
 export default useSerialMonitor;
-export {BEGINNER_BAUD};

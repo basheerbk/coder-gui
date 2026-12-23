@@ -31,7 +31,7 @@ import {
     portById,
     portPosition
 } from '../../../src/beginner-studio/domain/ports';
-import {generatePython, micropythonGaps} from '../../../src/beginner-studio/domain/pycodegen';
+import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 import {
     TEMPLATES,
     quickStartTemplates,
@@ -267,7 +267,7 @@ describe('the TinkerBit ESP32-S3', () => {
                 expect(S3.parts).toContain(c.moduleId);
                 expect(isPortCompatible(portById(c.portId, S3), moduleById(c.moduleId), {}, t.cloud, S3)).toBe(true);
             });
-            expect([t.id, micropythonGaps(t.connections, t.program)]).toEqual([t.id, []]);
+            expect(generatePython(t.connections, t.program)).not.toMatch(/unknown block|not on the board/);
         });
         expect(list.some(t => t.id === 'rfid-door')).toBe(false);
         setActiveBoard(S3.id);
@@ -388,11 +388,9 @@ describe('a saved project and its board', () => {
             expect(JSON.parse(store.data[KEY])).toMatchObject({board: 'maker-esp32', projectName: 'Lamp 2'});
         });
 
-        test('everything follows the project\'s board, and one without Arduino gets MicroPython', () => {
-            store.data['tb.boardLanguage'] = 'arduino';
+        test('everything follows the project\'s board', () => {
             open({board: S3.id});
             expect(activeBoard()).toBe(S3);
-            expect(api.boardLanguage).toBe('micropython');
             act(() => api.selectModule('servo'));
             act(() => api.connectToPort('A1'));
             expect(api.wireHint).toBe('The Servo Motor goes into D1, D2 or D3');

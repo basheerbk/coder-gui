@@ -1,5 +1,5 @@
 /**
- * Turns what a freshly uploaded Cloud board prints over USB (see cloudFirmware.js) and what
+ * Turns what a freshly uploaded Cloud board prints over USB (tinkerbit/cloud.py) and what
  * the Cloud service reports into the steps of the "going live" checklist.
  */
 

@@ -1,6 +1,6 @@
 /* eslint-disable import/no-unresolved */
 // The TinkerBit library lives in firmware/micropython, where its pytest suite runs.
-// Loaded with a dynamic import() so jest and the Arduino path never pull it in.
+// Loaded with a dynamic import(), so only an upload pulls it in.
 import tinkerbitInit from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/__init__.py';
 import tinkerbitCloud from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/cloud.py';
 import tinkerbitRc522 from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/rc522.py';

@@ -180,36 +180,12 @@ const ifParamsFor = option => {
 
 const defaultIfParams = connections => ifParamsFor(buildSensorOptions(connections)[0]);
 
-const formatCondition = params => {
-    if (!params) {
-        return 'true';
-    }
-    // Legacy free-text
-    if (params.condition && !params.sensor) {
-        return params.condition;
-    }
-    const sensor = params.sensor;
-    if (!sensor) {
-        return 'true';
-    }
-    if (TEXT_VALUES[sensor]) {
-        return `${sensor}.length() > 0`;
-    }
-    if (params.op === 'is' || params.boolean) {
-        return sensor;
-    }
-    const op = COMPARE_OPS.some(o => o.value === params.op) ? params.op : '<';
-    const value = Number(params.value);
-    return `${sensor} ${op} ${Number.isFinite(value) ? value : 0}`;
-};
-
 export {
     COMPARE_OPS,
     TEXT_VALUES,
     buildSensorOptions,
     buildValueOptions,
     defaultIfParams,
-    formatCondition,
     ifParamsFor,
     isBooleanModule,
     isOnOffSensor

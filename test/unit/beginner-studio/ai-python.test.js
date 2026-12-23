@@ -1,13 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 
-import {MICROPYTHON} from '../../../src/beginner-studio/domain/boardLanguage';
 import {aiProblem, aiSignature} from '../../../src/beginner-studio/domain/ai/aiKinds';
 import {
     aiModelBytes,
     aiPythonCondition,
     aiPythonUploadProblem,
-    usesAiPython
+    usesAi
 } from '../../../src/beginner-studio/domain/ai/aiPython';
 import {classify, trainModel} from '../../../src/beginner-studio/domain/ai/knn';
 import {generatePython, generatePythonRecorder} from '../../../src/beginner-studio/domain/pycodegen';
@@ -36,18 +35,15 @@ const examples = (thing, at, n) => Array.from({length: n}, (_, i) => ({
 const motionAi = sig => ({kind: 'motion', things, samples: examples('w', 0, 10).concat(examples('c', 1, 10)), sig});
 const wand = [conn('mpu', 'mpu6050', 'I2C'), conn('led', 'led', 'D13')];
 
-describe('Edge AI signatures per platform', () => {
-    test('MicroPython recordings carry their own mark', () => {
-        expect(aiSignature('motion', wand)).toBe('motion:mpu6050');
-        expect(aiSignature('motion', wand, MICROPYTHON)).toBe('motion:mpu6050+py');
-        expect(aiSignature('nope', wand, MICROPYTHON)).toBe('');
+describe('what an example was recorded with', () => {
+    test('the recorder marks its examples', () => {
+        expect(aiSignature('motion', wand)).toBe('motion:mpu6050+py');
+        expect(aiSignature('nope', wand)).toBe('');
     });
 
-    test('examples from the Arduino recorder are recorded again on MicroPython', () => {
-        const arduino = motionAi('motion:mpu6050');
-        expect(aiProblem(arduino, wand)).toBeNull();
-        expect(aiProblem(arduino, wand, MICROPYTHON)).toMatch(/Record the examples again/);
-        expect(aiProblem(motionAi('motion:mpu6050+py'), wand, MICROPYTHON)).toBeNull();
+    test('examples in an old project from the Arduino recorder are recorded again', () => {
+        expect(aiProblem(motionAi('motion:mpu6050'), wand)).toMatch(/Record the examples again/);
+        expect(aiProblem(motionAi('motion:mpu6050+py'), wand)).toBeNull();
     });
 });
 
@@ -105,8 +101,8 @@ describe('Edge AI in MicroPython programs', () => {
     test('programs that do not ask the AI do not load it', () => {
         const code = generatePython(wand, [ledOn], {ai: motionAi('motion:mpu6050+py')});
         expect(code).not.toContain('tbai');
-        expect(usesAiPython([ledOn])).toBe(false);
-        expect(usesAiPython([ifAi('w')])).toBe(true);
+        expect(usesAi([ledOn])).toBe(false);
+        expect(usesAi([ifAi('w')])).toBe(true);
     });
 
     test('the recorder streams examples instead of running the program, and never joins Cloud', () => {
@@ -123,7 +119,6 @@ describe('Edge AI in MicroPython programs', () => {
             const code = generatePython(t.connections, t.program, {ai: t.ai});
             expect(code).toContain('ai = tbai.Ai(tbai.');
             expect(code).toContain('aiAnswer = ai.ask()');
-            expect(code).not.toContain('Not in MicroPython yet');
         });
     });
 });

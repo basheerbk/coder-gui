@@ -52,7 +52,7 @@ const UploadButton = () => {
     const {K, setShowCloudSetup, view, setView, chooseBoard} = useStudio();
     const upload = useUpload();
     const {phase, progress, connected, busy, cloudNote, setCloudNote, aiNote, setAiNote} = upload;
-    const {boardNote, setBoardNote, wrongBoard} = upload;
+    const {wrongBoard} = upload;
     const noteAction = {
         marginTop: 8,
         border: 'none',
@@ -125,7 +125,7 @@ const UploadButton = () => {
             {`Switch to ${wrongBoard.name}`}
         </button>
     ) : null;
-    const quiet = !cloudNote && !aiNote && !boardNote;
+    const quiet = !cloudNote && !aiNote;
 
     const pct = uploading ? Math.max(4, progress || 0) : 100;
 
@@ -229,16 +229,6 @@ const UploadButton = () => {
                     >
                         Open Edge AI
                     </button>
-                </Popover>
-            ) : null}
-
-            {boardNote ? (
-                <Popover
-                    K={K}
-                    tone="warn"
-                    onClose={() => setBoardNote('')}
-                >
-                    <div>{boardNote}</div>
                 </Popover>
             ) : null}
 

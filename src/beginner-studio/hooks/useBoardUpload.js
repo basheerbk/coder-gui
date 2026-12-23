@@ -117,63 +117,7 @@ const useBoardUpload = () => {
     const haveBoard = useCallback(async portMod =>
         portMod.isConnected() || Boolean(await portMod.waitForPort(GONE_MS)) || connectBoard(), [connectBoard]);
 
-    const uploadCode = useCallback(async source => {
-        if (!source || !String(source).trim()) {
-            setPhase('error');
-            setMessage('No code to upload yet.');
-            return;
-        }
-        if (!isWebSerialSupported()) {
-            setPhase('error');
-            setMessage('Use Chrome or Edge on a computer for Upload.');
-            return;
-        }
-
-        const uploadState = await import('../../lib/web-serial/upload-state');
-        if (uploadState.isUploadInProgress()) {
-            return;
-        }
-
-        const portMod = await import('../../lib/web-serial/web-serial-port');
-        if (!(await haveBoard(portMod))) {
-            return;
-        }
-
-        setPhase('uploading');
-        setMessage('Compiling…');
-        setProgress(null);
-        setLog('');
-        setStartOutput('');
-
-        try {
-            const {uploadSketchWebSerial} = await import('../../lib/web-serial/upload-pipeline');
-            await uploadSketchWebSerial(
-                activeBoard().arduinoDevice,
-                source,
-                (text, pct) => {
-                    setMessage(text);
-                    if (pct != null) {
-                        setProgress(pct);
-                    }
-                },
-                chunk => {
-                    setLog(prev => `${prev}${chunk}`);
-                }
-            );
-            setPhase('success');
-            setMessage('Upload complete');
-            await refreshConnection();
-        } catch (err) {
-            setPhase('error');
-            setMessage((err && err.message) || 'Upload failed');
-            if (err && err.log) {
-                setLog(prev => `${prev}${err.log}\n`);
-            }
-            await refreshConnection();
-        }
-    }, [haveBoard, refreshConnection]);
-
-    // Put a MicroPython program on the board: no compile, only files over the REPL. The board
+    // Put a program on the board: files over MicroPython's REPL, nothing to compile. The board
     // info comes first; a board without MicroPython stops with a pointer to Update board.
     // config is the Cloud settings file (WiFi, device key) for a Cloud project, else null.
     // aiModel is /ai_model.bin (Uint8Array) for a program that asks the Edge AI, else null.
@@ -367,7 +311,6 @@ const useBoardUpload = () => {
         updateBoard,
         clearUpdate,
         connectBoard,
-        uploadCode,
         uploadPython,
         cancelUpload,
         refreshConnection

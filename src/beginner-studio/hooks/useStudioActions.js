@@ -3,7 +3,6 @@ import {useCallback} from 'react';
 import {clearOffset, spreadConnections} from '../components/build/ModuleArt.jsx';
 
 import {cleanAi} from '../domain/ai/aiState';
-import {MICROPYTHON} from '../domain/boardLanguage';
 import {activeBoard, boardById, setActiveBoard} from '../domain/boards';
 import {cloudAddProblem, hasCloud} from '../domain/cloud';
 import {buildSensorOptions, buildValueOptions, defaultIfParams, ifParamsFor} from '../domain/condition';
@@ -18,7 +17,6 @@ import {
     isPortCompatible,
     portById
 } from '../domain/ports';
-import {COMING_SOON, comingSoonPart, micropythonGaps} from '../domain/pycodegen';
 import {SILENT_READS} from '../domain/sensorReads';
 import {playConnect, playDisconnect, playTick} from '../domain/sound';
 import {moveToBoard, rememberBoard} from '../domain/switchBoard';
@@ -66,11 +64,9 @@ const onBoard = (state, boardId) => {
 /**
  * @param {object} state studio state
  * @param {Function} setState state setter
- * @param {string} [language] board language (boardLanguage.js); MicroPython refuses parts and
- *   templates it cannot run yet
  * @returns {object} studio actions
  */
-const useStudioActions = (state, setState, language) => {
+const useStudioActions = (state, setState) => {
     const patch = useCallback(partial => {
         setState(prev => Object.assign({}, prev, partial));
     }, [setState]);
@@ -78,9 +74,6 @@ const useStudioActions = (state, setState, language) => {
     const selectModule = useCallback(moduleId => {
         setState(prev => {
             const mod = moduleById(moduleId);
-            if (comingSoonPart(language, moduleId)) {
-                return Object.assign({}, prev, {selectedModule: null, wireHint: `${mod.name}: ${COMING_SOON}`});
-            }
             const cloudOn = hasCloud(prev.connections);
             // Parts on the board itself snap in without picking a jack.
             const home = builtInPort(mod);
@@ -144,7 +137,7 @@ const useStudioActions = (state, setState, language) => {
         setTimeout(() => {
             setState(prev => (prev.wireHint ? Object.assign({}, prev, {wireHint: null}) : prev));
         }, 4000);
-    }, [setState, language]);
+    }, [setState]);
 
     const clearSelection = useCallback(() => {
         setState(prev => (
@@ -308,7 +301,7 @@ const useStudioActions = (state, setState, language) => {
 
     const loadTemplate = useCallback(templateId => {
         const tpl = templateById(templateId);
-        if (!tpl || (language === MICROPYTHON && micropythonGaps(tpl.connections, tpl.program).length)) {
+        if (!tpl) {
             return;
         }
         playConnect();
@@ -324,7 +317,7 @@ const useStudioActions = (state, setState, language) => {
             showCloudSetup: false,
             view: 'build'
         }));
-    }, [setState, language]);
+    }, [setState]);
 
     /** Put the project on another board; parts that have no place there are unplugged. */
     const switchBoard = useCallback(boardId => {

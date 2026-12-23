@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {CLOUD_DEFAULTS, DEVICE_TOKEN_RE, clampInterval, validateWifi} from '../domain/cloud';
-import {telemetryReadings, usedCloudControls} from '../domain/cloudFirmware';
+import {telemetryReadings, usedCloudControls} from '../domain/cloudReadings';
 import {CONTROL_NAME_MAX, cloudLabels, keyTitles} from '../domain/cloudPanel';
 import {uniqueBoardName} from '../domain/cloudProgress';
 import {

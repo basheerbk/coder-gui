@@ -1,8 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
-import {act} from 'react-dom/test-utils';
+import {Simulate, act} from 'react-dom/test-utils';
 import {TextDecoder as NodeTextDecoder, TextEncoder as NodeTextEncoder} from 'util';
 
+import SerialMonitorPanel from '../../../src/beginner-studio/components/code/SerialMonitorPanel.jsx';
 import useSerialMonitor from '../../../src/beginner-studio/hooks/useSerialMonitor';
 
 let mockHandler = null;
@@ -42,6 +43,9 @@ jest.mock('../../../src/lib/web-serial/web-serial-port', () => ({
 }));
 jest.mock('../../../src/lib/web-serial/upload-state', () => ({isUploadInProgress: () => mockUploading}));
 jest.mock('../../../src/lib/web-serial/supported-browsers', () => ({isWebSerialSupported: () => true}));
+jest.mock('../../../src/beginner-studio/context/StudioContext.jsx', () => ({
+    useStudio: () => ({K: {}, connections: []})
+}));
 
 if (typeof global.TextDecoder === 'undefined') {
     global.TextDecoder = NodeTextDecoder;
@@ -212,4 +216,18 @@ describe('Serial monitor Start restarts the board', () => {
         await act(() => Promise.all([first, second]));
         expect(mockSignals.filter(s => s.requestToSend === true)).toHaveLength(1);
     });
+});
+
+test('the panel shows the press-RST hint when the board stays silent', async () => {
+    act(() => {
+        ReactDOM.render(<SerialMonitorPanel connected />, root);
+    });
+    await flush();
+    act(() => Simulate.click([...root.querySelectorAll('button')].find(b => b.textContent === 'Start')));
+    await flush();
+    await tick(100);
+    expect(root.textContent).toMatch(/Listening/);
+    expect(root.textContent).not.toMatch(/press RST/);
+    await tick(4200);
+    expect(root.textContent).toMatch(/press RST on the board once/);
 });

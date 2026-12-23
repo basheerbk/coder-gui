@@ -1,12 +1,8 @@
-import {ARDUINO, MICROPYTHON, readBoardLanguage} from '../../../src/beginner-studio/domain/boardLanguage';
 import {
-    boardTarget,
-    comingSoonNote,
-    comingSoonPart,
+    PY_CLASS,
     generatePython,
     micropythonBaud,
-    micropythonCloudConfig,
-    micropythonGaps
+    micropythonCloudConfig
 } from '../../../src/beginner-studio/domain/pycodegen';
 import {MODULES} from '../../../src/beginner-studio/domain/modules';
 import {TEMPLATES, templateById} from '../../../src/beginner-studio/domain/templates';
@@ -22,72 +18,6 @@ const ifBlock = (params, children, elseChildren) => ({
 const ledOn = {uid: 'l1', type: 'set_on', cid: 'c2', params: {on: true}};
 const JACKS = ['D13', '3D', 'D5', 'ST', 'MD', 'I2C', 'I2C1', 'A1', 'A2', 'A3', 'A4', 'UART', 'ESP'];
 
-const memoryStorage = () => {
-    const data = {};
-    return {
-        getItem: k => {
-            if (k in data) {
-                return data[k];
-            }
-            return null;
-        },
-        setItem: (k, v) => {
-            data[k] = String(v);
-        }
-    };
-};
-
-describe('board language setting', () => {
-    test('MicroPython unless asked for Arduino', () => {
-        expect(readBoardLanguage('', memoryStorage())).toBe(MICROPYTHON);
-        expect(readBoardLanguage('?board=python', memoryStorage())).toBe(MICROPYTHON);
-    });
-
-    test('?board=arduino switches back and is remembered; ?board=micropython switches again', () => {
-        const store = memoryStorage();
-        expect(readBoardLanguage('?board=arduino', store)).toBe(ARDUINO);
-        expect(readBoardLanguage('', store)).toBe(ARDUINO);
-        expect(readBoardLanguage('?board=micropython', store)).toBe(MICROPYTHON);
-        expect(readBoardLanguage('', store)).toBe(MICROPYTHON);
-    });
-
-    test('a browser without storage stays on MicroPython unless the address asks', () => {
-        const broken = {
-            getItem: () => {
-                throw new Error('blocked');
-            },
-            setItem: () => {
-                throw new Error('blocked');
-            }
-        };
-        expect(readBoardLanguage('', broken)).toBe(MICROPYTHON);
-        expect(readBoardLanguage('?board=arduino', broken)).toBe(ARDUINO);
-    });
-});
-
-describe('upload target', () => {
-    test('MicroPython never falls back to Arduino; what it lacks is coming soon instead', () => {
-        expect(boardTarget(MICROPYTHON)).toBe(MICROPYTHON);
-        // Edge AI runs in MicroPython now: nothing is missing.
-        expect(micropythonGaps([], [{uid: 'q', type: 'ai_ask', params: {}}])).toEqual([]);
-        expect(comingSoonNote(['Edge AI'])).toBe('Edge AI is coming soon in MicroPython. ' +
-            'Remove it from your project to upload.');
-        expect(comingSoonNote(['Edge AI', 'Something'])).toMatch(/^Edge AI, Something are coming soon.*Remove them/);
-        expect(comingSoonNote([])).toBe('');
-    });
-
-    test('every kit part runs in MicroPython', () => {
-        MODULES.forEach(m => {
-            expect(comingSoonPart(MICROPYTHON, m.id)).toBe(false);
-            expect(comingSoonPart(ARDUINO, m.id)).toBe(false);
-        });
-    });
-
-    test('the Arduino setting always uploads Arduino', () => {
-        expect(boardTarget(ARDUINO)).toBe(ARDUINO);
-    });
-});
-
 describe('MicroPython for every template', () => {
     test('every block is known and parts only name jacks', () => {
         TEMPLATES.forEach(t => {
@@ -102,14 +32,9 @@ describe('MicroPython for every template', () => {
         });
     });
 
-    test('only Edge AI projects have gaps', () => {
-        expect(TEMPLATES.some(t => t.cloud && micropythonGaps(t.connections, t.program).length === 0)).toBe(true);
-        const full = TEMPLATES.filter(t => micropythonGaps(t.connections, t.program).length === 0);
-        TEMPLATES.forEach(t => {
-            micropythonGaps(t.connections, t.program).forEach(g => expect(g).toBe('Edge AI'));
-        });
-        expect(TEMPLATES.length - full.length).toBeLessThanOrEqual(3);
-        full.forEach(t => expect(generatePython(t.connections, t.program)).not.toMatch(/Not in MicroPython yet/));
+    test('every part of the kit has a class in the library', () => {
+        // Cloud is not a part with a jack: the program calls tinkerbit.cloud for it.
+        expect(MODULES.map(m => m.id).filter(id => !PY_CLASS[id])).toEqual(['cloud']);
     });
 
     test('button lamp reads the button, then checks it', () => {
@@ -179,7 +104,7 @@ describe('MicroPython blocks', () => {
         expect(code).toContain('obstacleNear = int(ir.detected())');
     });
 
-    test('floats print with two decimals like Arduino', () => {
+    test('floats print with two decimals', () => {
         const code = generatePython([conn('d1', 'dht', 'A1')], [
             {uid: 'v', type: 'serial_var', params: {varName: 'temperature'}}
         ]);
@@ -208,7 +133,7 @@ describe('MicroPython blocks', () => {
         expect(code.split('\n').filter(l => /^\s*import/.test(l))).toEqual(['import time', 'import tinkerbit']);
     });
 
-    test('hand-typed C conditions carry over only when they are plain comparisons', () => {
+    test('hand-typed conditions of old projects carry over only when they are plain comparisons', () => {
         const ir = [conn('c1', 'btn', 'D13'), conn('i1', 'ir', 'A2'), conn('c2', 'led', 'A1')];
         const ok = generatePython(ir, [ifBlock({condition: 'buttonState && !obstacleNear || false'}, [ledOn])]);
         expect(ok).toContain('if buttonState and not obstacleNear or False:');
@@ -224,11 +149,9 @@ describe('MicroPython blocks', () => {
             ifBlock({sensor: 'aiAnswer', op: 'is', value: 'gone'}, [ledOn])
         ];
         const code = generatePython(wired, program, {ai: {kind: 'sensors', things: [], samples: [], sig: null}});
-        expect(micropythonGaps(wired, program)).toEqual([]);
         expect(code).toContain('# This If asks the AI about something it does not know any more');
         expect(code).toContain('    if False:');
         expect(code).toContain('if len(rfidUid) > 0:');
-        expect(code).not.toContain('Not in MicroPython yet');
     });
 });
 
@@ -278,7 +201,7 @@ describe('MicroPython RFID, heartbeat, Bluetooth and HC-05', () => {
         expect(generatePython([conn('b', 'ble', 'ONBOARD')], [])).toContain('ble.advertise("TinkerBit")');
     });
 
-    test('HC-05 starts before the first print and keeps the last message, like the Arduino code', () => {
+    test('HC-05 starts before the first print and keeps the last message', () => {
         const hc = conn('h', 'hc05', 'UART');
         const code = generatePython([hc, conn('c2', 'led', 'D13')], [
             {uid: 'r', type: 'hc05_read', cid: 'h', params: {}},
@@ -313,7 +236,6 @@ describe('MicroPython Cloud', () => {
 
     test('Cloud starts after the parts, from /config.json, with no secrets in main.py', () => {
         const code = generatePython([ultra, cloudConn], []);
-        expect(micropythonGaps([ultra, cloudConn], [])).toEqual([]);
         expect(code).toContain('from tinkerbit import cloud');
         expect(code.indexOf('ultra = tinkerbit.Ultrasonic("D13")')).toBeLessThan(code.indexOf('cloud.begin()'));
         expect(code.indexOf('cloud.begin()')).toBeLessThan(code.indexOf('while True:'));
@@ -365,10 +287,10 @@ describe('MicroPython Cloud', () => {
     });
 
     test('/config.json carries the WiFi, device and timing the board needs', () => {
-        const secrets = {ssid: 'SchoolNet', password: 'test-wifi-pass', token: `tbd_${'T'.repeat(43)}`};
+        const secrets = {ssid: 'Café "Lab"', password: 'te\\st wifi', token: `tbd_${'T'.repeat(43)}`};
         expect(micropythonCloudConfig({deviceId: 'd_abcdefghij', intervalSec: 2}, secrets)).toEqual({
-            wifi_ssid: 'SchoolNet',
-            wifi_password: 'test-wifi-pass',
+            wifi_ssid: 'Café "Lab"',
+            wifi_password: 'te\\st wifi',
             host: 'api.tinkerbit.io',
             port: 8883,
             ws_path: '/mqtt',

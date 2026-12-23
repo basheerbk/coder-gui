@@ -3,7 +3,7 @@ import {kindById} from './aiKinds';
 const MAX_FEATURES = 64;
 
 /**
- * One line from the Edge AI recorder sketch, or null for anything else the board prints.
+ * One line from the Edge AI recorder, or null for anything else the board prints.
  *   TBAI1,H,<kind>,<signature>,<feature count>   hello, every 2 s
  *   TBAI1,F,<f1>,<f2>,...                        one example (a move, or one second of readings)
  *   TBAI1,L,<0-100>                              how much it is moving (50 starts a move)

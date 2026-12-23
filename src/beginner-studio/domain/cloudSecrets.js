@@ -4,7 +4,6 @@
  *  - device key: localStorage (losing it means regenerating, which breaks the old board)
  *  - WiFi: sessionStorage unless the student ticks "remember on this computer"
  */
-import {cEscape} from './cText';
 
 const PREFIX = 'tb_cloud';
 
@@ -122,7 +121,7 @@ const forgetSessionSecrets = email => {
     write('session', `${ns(email)}:wifi`, null);
 };
 
-/** Replace secret values in text shown to the student (compile logs). */
+/** Replace secret values in text shown to the student (the upload log). */
 const maskSecrets = (text, secrets) => {
     let out = String(text || '');
     if (!secrets) {
@@ -130,8 +129,8 @@ const maskSecrets = (text, secrets) => {
     }
     [secrets.token, secrets.password].forEach(secret => {
         if (secret && secret.length >= 4) {
-            // The sketch holds the C-escaped form, so compiler output may echo either.
-            [secret, cEscape(secret)].forEach(form => {
+            // /config.json holds the JSON form, so a message from the board could quote either.
+            [secret, JSON.stringify(secret).slice(1, -1)].forEach(form => {
                 out = out.split(form).join('********');
             });
         }

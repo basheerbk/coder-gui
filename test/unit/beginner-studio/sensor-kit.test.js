@@ -1,14 +1,14 @@
 import {MODULE_ART} from '../../../src/beginner-studio/assets/hub';
-import {generateArduino} from '../../../src/beginner-studio/domain/codegen';
 import {lockedPortParts} from '../../../src/beginner-studio/domain/cloud';
-import {telemetryReadings} from '../../../src/beginner-studio/domain/cloudFirmware';
+import {telemetryReadings} from '../../../src/beginner-studio/domain/cloudReadings';
 import {buildSensorOptions} from '../../../src/beginner-studio/domain/condition';
 import {moduleById} from '../../../src/beginner-studio/domain/modules';
 import {fitsWithCloud, pickPortForModule} from '../../../src/beginner-studio/domain/ports';
+import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 import {templateById} from '../../../src/beginner-studio/domain/templates';
 
 const NEW_PARTS = ['ir', 'pir', 'reed', 'ldr', 'flame', 'water', 'buzzer', 'pump', 'solenoid'];
-const conn = (id, moduleId, portId, pin) => ({id, moduleId, portId, pin});
+const conn = (id, moduleId, portId) => ({id, moduleId, portId});
 const ifBlock = (sensor, children, elseChildren) => ({
     uid: 'if1',
     type: 'if_then',
@@ -39,42 +39,41 @@ describe('sensor kit parts', () => {
         expect(moduleById('buzz').id).toBe('buzzer');
     });
 
-    test('active-low sensors read LOW as "detected", the others read HIGH', () => {
-        const read = (moduleId, sensor) => generateArduino(
-            [conn('s1', moduleId, 'D13', '33')],
-            [ifBlock(sensor)]
-        );
-        expect(read('ir', 'obstacleNear')).toContain('obstacleNear = digitalRead(33) == LOW;');
-        expect(read('reed', 'magnetNear')).toContain('magnetNear = digitalRead(33) == LOW;');
-        expect(read('flame', 'flameSeen')).toContain('flameSeen = digitalRead(33) == LOW;');
-        expect(read('pir', 'motionSeen')).toContain('motionSeen = digitalRead(33) == HIGH;');
-        expect(read('ldr', 'isDark')).toContain('isDark = digitalRead(33) == HIGH;');
+    test('every on/off sensor is asked whether it detects something, just before the If', () => {
+        const parts = {
+            ir: ['Obstacle', 'obstacleNear'],
+            reed: ['Reed', 'magnetNear'],
+            flame: ['Flame', 'flameSeen'],
+            pir: ['Pir', 'motionSeen'],
+            ldr: ['Light', 'isDark']
+        };
+        Object.keys(parts).forEach(id => {
+            const [name, value] = parts[id];
+            const code = generatePython([conn('s1', id, 'A1')], [ifBlock(value)]);
+            expect(code).toContain(`${id} = tinkerbit.${name}("A1")`);
+            const asked = code.indexOf(`${value} = int(${id}.detected())`);
+            expect(asked).toBeGreaterThan(-1);
+            expect(asked).toBeLessThan(code.indexOf(`if ${value}:`));
+        });
     });
 
     test('on/off sensors offer a yes/no condition with a friendly phrase', () => {
-        const [option] = buildSensorOptions([conn('s1', 'pir', 'D13', '33')]);
+        const [option] = buildSensorOptions([conn('s1', 'pir', 'A1')]);
         expect(option).toMatchObject({id: 'motionSeen', boolean: true, label: 'Motion sensor', phrase: 'sees movement'});
     });
 
-    test('buzzer beeps, and pump / lock / buzzer start switched off', () => {
-        const code = generateArduino(
-            [conn('b1', 'buzzer', 'D13', '33'), conn('p1', 'pump', 'A1', '4'), conn('l1', 'solenoid', 'A2', '15')],
-            [{uid: 'bp', type: 'beep', cid: 'b1', params: {ms: 300}}]
-        );
-        ['33', '4', '15'].forEach(pin => {
-            expect(code).toContain(`pinMode(${pin}, OUTPUT);\n  digitalWrite(${pin}, LOW);`);
-        });
-        expect(code).toContain('digitalWrite(33, HIGH);\n  delay(300);\n  digitalWrite(33, LOW);');
-        expect(code).not.toContain('unknown block');
+    test('the buzzer beeps for as long as the block says', () => {
+        const code = generatePython([conn('b1', 'buzzer', 'A1')], [{uid: 'bp', type: 'beep', cid: 'b1', params: {ms: 300}}]);
+        expect(code).toContain('    buzzer.on()\n    time.sleep_ms(300)\n    buzzer.off()\n');
     });
 
-    test('the water sensor averages its analog reading', () => {
-        const code = generateArduino(
-            [conn('w1', 'water', 'A1', '4')],
+    test('the water sensor is read as a number', () => {
+        const code = generatePython(
+            [conn('w1', 'water', 'A1')],
             [{uid: 'if1', type: 'if_then', params: {sensor: 'waterLevel', op: '>', value: 1000}, children: [], elseChildren: []}]
         );
-        expect(code).toContain('waterLevel = readAnalogAvg(4, 12);');
-        expect(code).toContain('if (waterLevel > 1000) {');
+        expect(code).toContain('waterLevel = water.read()');
+        expect(code).toContain('if waterLevel > 1000:');
     });
 });
 
@@ -89,10 +88,10 @@ describe('sensor kit projects', () => {
 
     test('the plant waterer pumps in short bursts', () => {
         const t = templateById('plant-waterer');
-        const code = generateArduino(t.connections, t.program);
-        expect(code).toContain('if (soilMoisture < 40) {');
-        expect(code).toContain('delay(2000);');
-        expect(code).toContain('delay(5000);');
+        const code = generatePython(t.connections, t.program);
+        expect(code).toContain('if soilMoisture < 40:');
+        expect(code).toContain('time.sleep_ms(2000)');
+        expect(code).toContain('time.sleep_ms(5000)');
     });
 
     test('Cloud projects with the new parts are valid and send their reading', () => {
@@ -113,7 +112,7 @@ describe('sensor kit projects', () => {
             'fire-alarm', 'flood-alarm', 'water-meter', 'plant-waterer', 'card-lock', 'button-lock'].forEach(id => {
             const t = templateById(id);
             expect(t).not.toBeNull();
-            expect(generateArduino(t.connections, t.program)).not.toContain('unknown block');
+            expect(generatePython(t.connections, t.program)).not.toContain('unknown block');
         });
     });
 });

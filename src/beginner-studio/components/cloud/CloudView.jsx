@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
-import {usedCloudControls} from '../../domain/cloudFirmware';
+import {usedCloudControls} from '../../domain/cloudReadings';
 import {CONTROL_NAME_MAX, blockName, keyTitles} from '../../domain/cloudPanel';
 import useCloudSetup from '../../hooks/useCloudSetup';
 import {KNOWN_UNITS, formatValue, labelFor, statusText} from '../../../iot/format';

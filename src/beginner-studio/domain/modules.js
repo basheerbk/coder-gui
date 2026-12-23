@@ -7,9 +7,6 @@ import {K} from './tokens';
  *   RFID → 3D (SPI) | BLE → onboard (no RJ11) | HC-05 → UART RX=3 TX=1 | analogs → A1–A4
  *   One-wire on/off parts (IR, PIR, reed, LDR, flame, buzzer, pump, solenoid) → D13 or A1–A4
  *   Cloud → onboard WiFi; A1–A4 are locked while it is wired (ADC2 + WiFi) and it excludes BLE.
- *
- * `activeLow` sensors pull their output LOW when they detect something; `offAtStart` outputs are
- * driven LOW in setup so a pump or lock never runs while the board boots.
  */
 const MODULES = [
     {
@@ -22,7 +19,6 @@ const MODULES = [
         description: 'Press it to make something happen',
         valueName: 'buttonState',
         valueType: 'int',
-        pinMode: 'INPUT_PULLUP',
         actions: [
             {type: 'is_pressed', label: 'Is pressed?'}
         ]
@@ -75,7 +71,6 @@ const MODULES = [
         category: 'output',
         color: K.orange,
         description: 'Beeps loudly when you turn it on',
-        offAtStart: true,
         actions: [
             {type: 'beep', label: 'Beep', params: {ms: 200}},
             {type: 'set_on', label: 'On / Off', params: {on: true}}
@@ -89,7 +84,6 @@ const MODULES = [
         category: 'output',
         color: K.cyan,
         description: 'A small water pump for plants (plug its power adapter in too)',
-        offAtStart: true,
         actions: [
             {type: 'set_on', label: 'On / Off', params: {on: true}}
         ]
@@ -102,7 +96,6 @@ const MODULES = [
         category: 'output',
         color: K.dim,
         description: 'A door lock that opens while it is on (needs its 12 V power plug; open it for a few seconds at a time)',
-        offAtStart: true,
         onOffWords: ['Open', 'Closed'],
         actions: [
             {type: 'set_on', label: 'Open / Close', params: {on: true}}
@@ -116,7 +109,6 @@ const MODULES = [
         category: 'output',
         color: K.accent,
         description: 'A motor arm that turns to the angle you choose',
-        includes: ['ESP32Servo.h'],
         actions: [
             {type: 'set_angle', label: 'Set angle', params: {angle: 90}}
         ]
@@ -155,7 +147,6 @@ const MODULES = [
         category: 'output',
         color: K.dim,
         description: 'A motor that turns in small, exact steps',
-        includes: ['Stepper.h'],
         actions: [
             {type: 'stepper_move', label: 'Move steps', params: {steps: 100, rpm: 12}}
         ]
@@ -169,7 +160,6 @@ const MODULES = [
         color: K.cyan,
         description: 'A tiny screen for words and numbers',
         i2c: true,
-        includes: ['Wire.h', 'Adafruit_SSD1306.h', 'Adafruit_GFX.h'],
         actions: [
             {type: 'show_text', label: 'Show text', params: {text: 'Hello'}},
             {type: 'show_number', label: 'Show number', params: {varName: 'value'}}
@@ -213,7 +203,6 @@ const MODULES = [
         color: K.red,
         description: 'Feels your heartbeat through your fingertip',
         i2c: true,
-        includes: ['Wire.h', 'MAX30105.h', 'heartRate.h'],
         valueName: 'heartRate',
         valueType: 'int',
         actions: [
@@ -243,7 +232,6 @@ const MODULES = [
         category: 'sensor',
         color: K.orange,
         description: 'Measures how warm and how damp the air is',
-        includes: [],
         valueName: 'temperature',
         valueType: 'float',
         humidityName: 'humidity',
@@ -279,7 +267,6 @@ const MODULES = [
         description: 'Sees when something is right in front of it (its little screw sets how close)',
         valueName: 'obstacleNear',
         valueType: 'int',
-        activeLow: true,
         actions: [
             {type: 'is_detected', label: 'Something in front?'}
         ]
@@ -308,7 +295,6 @@ const MODULES = [
         description: 'Feels when a magnet is close, great for door and window alarms',
         valueName: 'magnetNear',
         valueType: 'int',
-        activeLow: true,
         actions: [
             {type: 'is_detected', label: 'Magnet near?'}
         ]
@@ -337,7 +323,6 @@ const MODULES = [
         description: 'Spots the light of a flame nearby',
         valueName: 'flameSeen',
         valueType: 'int',
-        activeLow: true,
         actions: [
             {type: 'is_detected', label: 'Fire seen?'}
         ]
@@ -365,7 +350,6 @@ const MODULES = [
         color: K.purple,
         description: 'Feels tilting and shaking, and lets Edge AI learn your moves',
         i2c: true,
-        includes: ['Wire.h'],
         extraValues: [{name: 'tiltAngle', type: 'int', label: 'Tilt'}, {name: 'shakeLevel', type: 'int', label: 'Shake'}],
         actions: [
             {type: 'read_motion', label: 'Read motion'}
@@ -379,7 +363,6 @@ const MODULES = [
         category: 'sensor',
         color: K.purple,
         description: 'Reads tag cards and key fobs',
-        includes: ['SPI.h', 'MFRC522.h'],
         valueName: 'rfidUid',
         valueType: 'String',
         actions: [
@@ -395,7 +378,6 @@ const MODULES = [
         color: K.cyan,
         description: 'Talk to a phone with Bluetooth, built into the board (no cable)',
         onboard: true,
-        includes: ['BLEDevice.h', 'BLEServer.h', 'BLEUtils.h'],
         actions: [
             {type: 'ble_advertise', label: 'Turn on Bluetooth', params: {name: 'TinkerBit'}},
             {type: 'ble_send', label: 'Send text', params: {text: 'Hello'}}

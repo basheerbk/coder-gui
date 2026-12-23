@@ -11,7 +11,7 @@ import {BOARDS, DEFAULT_BOARD, boardById, setActiveBoard} from '../../../src/beg
 import {hasCloud} from '../../../src/beginner-studio/domain/cloud';
 import {moduleById} from '../../../src/beginner-studio/domain/modules';
 import {isPortCompatible, neededKind, portById} from '../../../src/beginner-studio/domain/ports';
-import {generatePython, micropythonGaps} from '../../../src/beginner-studio/domain/pycodegen';
+import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 import {moveToBoard} from '../../../src/beginner-studio/domain/switchBoard';
 import {templatesFor} from '../../../src/beginner-studio/domain/templates';
 import {createBlock} from '../../../src/beginner-studio/domain/tree';
@@ -77,8 +77,9 @@ describe('moving a project to another board', () => {
                     whole += 1;
                     expect(cids(program)).toEqual(cids(tpl.program));
                     setActiveBoard(to.id);
-                    problems.push(...micropythonGaps(connections, program));
-                    expect(generatePython(connections, program)).toContain(`for the ${to.name} RJ11 kit`);
+                    const code = generatePython(connections, program);
+                    problems.push(...(code.match(/unknown block|not on the board/g) || []));
+                    expect(code).toContain(`for the ${to.name} RJ11 kit`);
                     setActiveBoard(from.id);
                 }
                 if (problems.length) {

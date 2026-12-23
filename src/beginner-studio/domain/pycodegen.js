@@ -1,17 +1,16 @@
 import {AI_VAR} from './ai/aiKinds';
-import {aiPythonCondition, aiPythonRecorder, aiPythonSetup, usesAiPython} from './ai/aiPython';
-import {ARDUINO, MICROPYTHON} from './boardLanguage';
+import {aiPythonCondition, aiPythonRecorder, aiPythonSetup, usesAi} from './ai/aiPython';
 import {activeBoard} from './boards';
 import {CLOUD_DEFAULTS, CLOUD_SLIDERS, CLOUD_SWITCHES, clampInterval, hasCloud} from './cloud';
-import {telemetryReadings} from './cloudFirmware';
-import {buildValueOptions, COMPARE_OPS, TEXT_VALUES} from './condition';
+import {telemetryReadings} from './cloudReadings';
+import {COMPARE_OPS, TEXT_VALUES} from './condition';
 import {moduleById} from './modules';
 import {copyTag, copyVar, partValues} from './partCopies';
 import {portById} from './ports';
 import {sensorReaders, varsReadBy, varsUsedBy, walkBlocks} from './sensorReads';
 
 /**
- * MicroPython for the same blocks as codegen.js, written against the tinkerbit library
+ * The blocks as a MicroPython program, written against the tinkerbit library
  * (firmware/micropython/lib). The library owns the pin numbers; the program only names jacks.
  */
 
@@ -49,20 +48,14 @@ const PY_CLASS = {
 
 const DETECTORS = {ir: true, pir: true, reed: true, ldr: true, flame: true};
 
-/** Parts the MicroPython library cannot run yet, by the name a student sees. */
-const NOT_YET_PARTS = {};
-
-/** Blocks the MicroPython library cannot run yet, by the name a student sees (none today). */
-const NOT_YET_BLOCKS = {};
-
-// Same limit as ble_send in codegen.js (one BLE value).
+// One BLE value holds this much.
 const BLE_TEXT_MAX = 20;
 
 // print() goes to the REPL at 115200; an HC-05 program moves the shared UART to 9600.
 const REPL_BAUD = 115200;
 const HC05_BAUD = 9600;
 
-/** Dashboard controls: Arduino keeps them in globals, MicroPython asks tinkerbit.cloud. */
+/** How the program asks tinkerbit.cloud for each dashboard control. */
 const CLOUD_CONTROL_EXPR = {};
 CLOUD_SWITCHES.forEach((c, i) => {
     CLOUD_CONTROL_EXPR[c.id] = `cloud.switch(${i + 1})`;
@@ -71,7 +64,7 @@ CLOUD_SLIDERS.forEach((c, i) => {
     CLOUD_CONTROL_EXPR[c.id] = `cloud.slider(${i + 1})`;
 });
 
-// Same limit as cloud_alert in codegen.js.
+// The Cloud service cuts longer alerts.
 const ALERT_MAX = 120;
 // tbcloud.set() refuses longer reading names.
 const READING_KEY_MAX = 23;
@@ -124,10 +117,6 @@ const makeContext = (connections, ai) => {
             });
         }
     });
-    const known = {};
-    buildValueOptions(connections).forEach(o => {
-        known[o.id] = true;
-    });
     const cloud = hasCloud(connections);
     const exprs = {};
     if (cloud) {
@@ -136,18 +125,13 @@ const makeContext = (connections, ai) => {
             exprs[name] = CLOUD_CONTROL_EXPR[name];
         });
     }
-    return {connections: connections || [], connById, pyValues, known, exprs, cloud, ai: ai || null, notYet: {}};
+    return {connections: connections || [], connById, pyValues, exprs, cloud, ai: ai || null};
 };
 
 // How the program reads a value: its variable, or a call for a dashboard control.
 const ref = (ctx, name) => ctx.exprs[name] || name;
 
-const noteNotYet = (ctx, what, level) => {
-    ctx.notYet[what] = true;
-    return indent(level, `# Not in MicroPython yet: ${what}`);
-};
-
-// A value as text the way Arduino's Serial.print shows it (floats with 2 decimals).
+// A value as text (floats with 2 decimals).
 const asText = (ctx, name) => (ctx.pyValues[name] === 'float' ? `"%.2f" % ${name}` : `str(${ref(ctx, name)})`);
 
 // 0-4095 sensor value -> 0-255, like map(constrain(v, 0, 4095), 0, 4095, 0, 255).
@@ -159,9 +143,6 @@ const emitLeaf = (block, ctx, level) => {
     const lines = [];
     const p = block.params || {};
     const add = (text, extra = 0) => lines.push(indent(level + extra, text));
-    if (NOT_YET_BLOCKS[block.type]) {
-        return [noteNotYet(ctx, NOT_YET_BLOCKS[block.type], level)];
-    }
     if (block.type === 'ai_ask') {
         // Added before an If that asks the AI: one example per pass of the loop.
         return [indent(level, `${AI_VAR} = ai.ask()`)];
@@ -179,10 +160,6 @@ const emitLeaf = (block, ctx, level) => {
         return lines;
     }
     const conn = block.cid ? ctx.connById[block.cid] : null;
-    const rawMod = conn ? moduleById(conn.moduleId) : null;
-    if (rawMod && NOT_YET_PARTS[rawMod.id]) {
-        return [noteNotYet(ctx, NOT_YET_PARTS[rawMod.id], level)];
-    }
     const mod = partOf(conn);
     const obj = mod ? partVar(conn) : null;
     const tag = conn ? copyTag(conn, ctx.connections) : '';
@@ -322,7 +299,7 @@ const emitLeaf = (block, ctx, level) => {
         add(`${obj}.send(${pyStr(p.text || '')})`);
         break;
     case 'hc05_read': {
-        // Like the Arduino code, the last message stays in the value until a new one arrives.
+        // The last message stays in the value until a new one arrives.
         const v = valueVar('hc05Line');
         add(`_line = ${obj}.read_line()`);
         add('if _line is not None:');
@@ -440,12 +417,8 @@ const emitLeaf = (block, ctx, level) => {
         add(`print(${pyStr(p.text || '')})`);
         break;
     case 'serial_var':
-        if (!IDENT_RE.test(p.varName || '') || !ctx.known[p.varName]) {
+        if (!IDENT_RE.test(p.varName || '') || !ctx.pyValues[p.varName]) {
             add('# Print value: pick a value to print');
-            break;
-        }
-        if (!ctx.pyValues[p.varName]) {
-            lines.push(noteNotYet(ctx, 'that value', level));
             break;
         }
         add(`print(${asText(ctx, p.varName)})`);
@@ -506,15 +479,8 @@ const pyCondition = (params, ctx) => {
         const cond = aiPythonCondition(params, ctx.ai);
         return cond ? {cond} : {cond: 'False', note: '# This If asks the AI about something it does not know any more'};
     }
-    if (!IDENT_RE.test(sensor) || !ctx.known[sensor]) {
+    if (!IDENT_RE.test(sensor) || !ctx.pyValues[sensor]) {
         return {cond: 'False', note: '# This If uses a sensor that is not on the board any more'};
-    }
-    if (!ctx.pyValues[sensor]) {
-        const gaps = ctx.connections.map(c => moduleById(c.moduleId)).filter(m => m && NOT_YET_PARTS[m.id]);
-        const owner = gaps.find(m => m.valueName === sensor) || gaps.find(m => m.id === 'cloud');
-        const what = owner ? NOT_YET_PARTS[owner.id] : 'that value';
-        ctx.notYet[what] = true;
-        return {cond: 'False', note: `# Not in MicroPython yet: ${what}`};
     }
     if (TEXT_VALUES[sensor]) {
         return {cond: `len(${sensor}) > 0`};
@@ -571,7 +537,7 @@ const emitBlocks = (blocks, ctx, level, readers, fresh = {}) => {
     return lines;
 };
 
-// The name the Arduino code advertises from setup(): the first Turn on Bluetooth block's.
+// The name to advertise from the start: the first Turn on Bluetooth block's.
 const firstBleName = program => {
     let name = null;
     walkBlocks(program, block => {
@@ -611,37 +577,29 @@ const setupLines = (conn, program) => {
     return [];
 };
 
-// Readings for the dashboard, set after every pass of the loop (Arduino sends its globals once
-// the loop ran). A reading that is not valid right now (no echo) is left out with None.
-// The Arduino reading for "the AI says thing n" is (aiAnswer == n ? 1 : 0).
-const AI_READING = new RegExp(`^\\(${AI_VAR} == (\\d+) \\? 1 : 0\\)$`);
-
+// Readings for the dashboard, set after every pass of the loop. A reading that is not valid right now
+// (no echo) is left out with None.
 const telemetryLines = (connections, program, ctx) => telemetryReadings(connections, program, ctx.ai)
     .filter(r => r.key.length <= READING_KEY_MAX)
-    .map(r => {
-        const ai = AI_READING.exec(r.expr);
-        if (ai) {
+    .map(({key, valid, thing}) => {
+        let value = valid ? `${key} if ${valid} else None` : key;
+        if (thing) {
             // One 0/1 reading per thing the AI knows (ai_wave ...), titled "AI: Wave" on the dashboard.
-            return indent(1, `cloud.set("${r.key}", 1 if ${AI_VAR} == ${ai[1]} else 0)`);
+            value = `1 if ${AI_VAR} == ${thing} else 0`;
         }
-        if (!ctx.pyValues[r.key]) {
-            return null;
-        }
-        const valid = /^[A-Za-z_][A-Za-z0-9_]* >= 0$/.test(r.valid) ? r.valid : null;
-        return indent(1, `cloud.set("${r.key}", ${valid ? `${r.key} if ${valid} else None` : r.key})`);
-    })
-    .filter(Boolean);
+        return indent(1, `cloud.set("${key}", ${value})`);
+    });
 
 /**
  * @param {Array} connections wired parts
  * @param {Array} program block tree
  * @param {object} [options] {ai: project AI, aiRecorder: 'motion' | 'sensors'}. aiRecorder makes
  *   the Edge AI recorder (it streams examples to Studio) instead of the student's program.
- * @returns {{code: string, notYet: Array<string>}} main.py and what it leaves out
+ * @returns {string} main.py
  */
 const build = (connections, program, options = {}) => {
     const recorder = options.aiRecorder || null;
-    const withAi = !recorder && usesAiPython(program);
+    const withAi = !recorder && usesAi(program);
     const ai = withAi ? options.ai || null : null;
     const ctx = makeContext(connections, ai);
     // The recorder never joins Cloud: it only talks to Studio over USB.
@@ -654,11 +612,6 @@ const build = (connections, program, options = {}) => {
     const values = [];
     const setup = [];
     ctx.connections.forEach(c => {
-        const raw = moduleById(c.moduleId);
-        if (raw && NOT_YET_PARTS[raw.id]) {
-            ctx.notYet[NOT_YET_PARTS[raw.id]] = true;
-            return;
-        }
         const mod = partOf(c);
         if (!mod || !portById(c.portId)) {
             return;
@@ -694,14 +647,10 @@ const build = (connections, program, options = {}) => {
         setup.push('cloud.begin()');
         telemetryLines(connections, program, ctx).forEach(l => loop.push(l));
     }
-    const notYet = Object.keys(ctx.notYet);
 
     const out = [];
     out.push(`# Made with TinkerBit Beginner Studio for the ${activeBoard().name} RJ11 kit.`);
     out.push('# Runs on TinkerBit MicroPython with the tinkerbit library.');
-    if (notYet.length) {
-        out.push(`# Not in MicroPython yet: ${notYet.join(', ')}. Those blocks are left out.`);
-    }
     out.push('');
     out.push('import time');
     out.push('import tinkerbit');
@@ -730,12 +679,12 @@ const build = (connections, program, options = {}) => {
     if (recorder) {
         aiPythonRecorder(recorder, connections).forEach(l => out.push(l));
         out.push('');
-        return {code: out.join('\n'), notYet};
+        return out.join('\n');
     }
     out.push('while True:');
     loop.forEach(l => out.push(l));
     out.push('');
-    return {code: out.join('\n'), notYet};
+    return out.join('\n');
 };
 
 /**
@@ -744,7 +693,7 @@ const build = (connections, program, options = {}) => {
  * @param {object} [options] {ai: project AI} for programs whose If blocks ask the AI
  * @returns {string} main.py for the board
  */
-const generatePython = (connections, program, options) => build(connections, program, options).code;
+const generatePython = (connections, program, options) => build(connections, program, options);
 
 /**
  * The Edge AI recorder for these parts, as main.py: it prints TBAI1 lines for the Edge AI page
@@ -753,15 +702,7 @@ const generatePython = (connections, program, options) => build(connections, pro
  * @param {Array} connections wired parts
  * @returns {string} main.py
  */
-const generatePythonRecorder = (kind, connections) => build(connections, [], {aiRecorder: kind}).code;
-
-/**
- * Parts and blocks of this project the MicroPython library leaves out.
- * @param {Array} connections wired parts
- * @param {Array} program block tree
- * @returns {Array<string>} names a student knows, empty when it runs all of it
- */
-const micropythonGaps = (connections, program) => build(connections, program).notYet;
+const generatePythonRecorder = (kind, connections) => build(connections, [], {aiRecorder: kind});
 
 /**
  * The baud rate the board talks at once this project's main.py runs.
@@ -774,34 +715,7 @@ const micropythonBaud = connections => ((connections || []).some(c => {
 }) ? HC05_BAUD : REPL_BAUD);
 
 /**
- * What the board runs: the Studio's language. A MicroPython project with parts MicroPython
- * does not have yet (micropythonGaps) is not uploaded; there is no Arduino fallback, because
- * flashing Arduino would wipe the board's MicroPython. Teachers switch with ?board=arduino.
- * @param {string} language ARDUINO or MICROPYTHON (boardLanguage.js)
- * @returns {string} ARDUINO or MICROPYTHON
- */
-const boardTarget = language => (language === MICROPYTHON ? MICROPYTHON : ARDUINO);
-
-// Parts a student cannot add while the Studio writes MicroPython.
-const comingSoonPart = (language, moduleId) => {
-    const mod = moduleById(moduleId);
-    return language === MICROPYTHON && Boolean(mod && NOT_YET_PARTS[mod.id]);
-};
-
-const COMING_SOON = 'Coming soon in MicroPython';
-
-/**
- * Why this project cannot go on a MicroPython board yet, or ''.
- * @param {Array<string>} gaps micropythonGaps of the project
- * @returns {string} a sentence for the Upload button
- */
-const comingSoonNote = gaps => (gaps.length ?
-    `${gaps.join(', ')} ${gaps.length > 1 ? 'are' : 'is'} coming soon in MicroPython. ` +
-    `Remove ${gaps.length > 1 ? 'them' : 'it'} from your project to upload.` :
-    '');
-
-/**
- * /config.json for a MicroPython Cloud board (read by tinkerbit.cloud.begin()). Holds the WiFi
+ * /config.json for a Cloud board (read by tinkerbit.cloud.begin()). Holds the WiFi
  * password and device key: Studio writes it over USB at Upload and never shows or logs it.
  * @param {object} cloud the project's Cloud link (deviceId, intervalSec, ...)
  * @param {{ssid: string, password: string, token: string}} secrets from cloudSecrets.readSecrets
@@ -824,14 +738,9 @@ const micropythonCloudConfig = (cloud, secrets) => {
 };
 
 export {
-    COMING_SOON,
     PY_CLASS,
-    boardTarget,
-    comingSoonNote,
-    comingSoonPart,
     generatePython,
     generatePythonRecorder,
     micropythonBaud,
-    micropythonCloudConfig,
-    micropythonGaps
+    micropythonCloudConfig
 };

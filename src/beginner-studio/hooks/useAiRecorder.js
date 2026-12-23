@@ -4,8 +4,6 @@ import {AI_LIMITS} from '../domain/ai/aiKinds';
 import {parseAiLine} from '../domain/ai/aiLine';
 import {createLineSplitter} from '../domain/cloudProgress';
 
-// The Arduino recorder prints at 9600; the MicroPython one at the REPL's 115200 (options.baud).
-const ARDUINO_BAUD = 9600;
 // The recorder says hello every 2 s; after this long without one, it is not running.
 const HELLO_GONE_MS = 5000;
 const RESTART_MS = 600;
@@ -23,10 +21,10 @@ const loadUploadState = () => import('../../lib/web-serial/upload-state');
  * @param {number} options.count features per example for these parts
  * @param {Function} options.onTake (thingId, examples) when a recording ends with examples
  * @param {Function} options.setBusy tells the studio a recording is running (pauses undo)
- * @param {number} [options.baud] the rate the recorder prints at (default 9600, the Arduino one)
+ * @param {number} options.baud the rate the recorder prints at
  * @returns {object} board state, live readings and recording controls
  */
-const useAiRecorder = ({active, kind, sig, count, onTake, setBusy, baud = ARDUINO_BAUD}) => {
+const useAiRecorder = ({active, kind, sig, count, onTake, setBusy, baud}) => {
     const [board, setBoard] = useState('waiting');
     const [level, setLevel] = useState(0);
     const [latest, setLatest] = useState(null);

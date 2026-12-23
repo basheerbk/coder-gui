@@ -1,5 +1,4 @@
 import {DEFAULT_BOARD, activeBoard} from './boards';
-import {cEscape, utf8Bytes} from './cText';
 import {moduleById} from './modules';
 import {isCloudOffJack, portById} from './ports';
 
@@ -13,7 +12,6 @@ const CLOUD_DEFAULTS = {
 
 const DEVICE_ID_RE = /^d_[a-z2-9]{10}$/;
 const DEVICE_TOKEN_RE = /^tbd_[A-Za-z0-9_-]{43}$/;
-const MASK = '********';
 
 const CLOUD_SWITCHES = [1, 2, 3, 4].map(n => ({id: `cloudSwitch${n}`, key: `switch${n}`, label: `Dashboard switch ${n}`, boolean: true}));
 const CLOUD_SLIDERS = [1, 2].map(n => ({id: `cloudSlider${n}`, key: `slider${n}`, label: `Dashboard slider ${n} (0–100)`, boolean: false, defaultValue: 50}));
@@ -64,12 +62,15 @@ const cloudAddProblem = connections => {
     return unplugHint(lockedPortParts(connections));
 };
 
+// How long a text is in UTF-8, which is what WiFi counts.
+const byteCount = text => unescape(encodeURIComponent(text)).length;
+
 const validateWifi = ({ssid, password} = {}) => {
     const errors = {};
     const name = typeof ssid === 'string' ? ssid : '';
     const pass = typeof password === 'string' ? password : '';
-    const nameBytes = utf8Bytes(name).length;
-    const passBytes = utf8Bytes(pass).length;
+    const nameBytes = byteCount(name);
+    const passBytes = byteCount(pass);
     if (!name.trim()) {
         errors.ssid = 'Type the WiFi name';
     } else if (nameBytes > 32) {
@@ -90,7 +91,7 @@ const clampInterval = (value, min = CLOUD_DEFAULTS.minIntervalSec) => {
 };
 
 /**
- * Everything that must be true before a Cloud sketch can be uploaded.
+ * Everything that must be true before a Cloud program can be uploaded.
  * Returns a kid-readable message, or null when ready.
  */
 const cloudUploadProblem = (connections, cloud, secrets) => {
@@ -128,8 +129,6 @@ export {
     CLOUD_SWITCHES,
     DEVICE_ID_RE,
     DEVICE_TOKEN_RE,
-    MASK,
-    cEscape,
     clampInterval,
     cloudAddProblem,
     cloudUploadProblem,
@@ -137,6 +136,5 @@ export {
     hasCloud,
     lockedPortParts,
     unplugHint,
-    utf8Bytes,
     validateWifi
 };

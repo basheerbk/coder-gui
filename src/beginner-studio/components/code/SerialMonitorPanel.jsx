@@ -1,16 +1,12 @@
 import React, {useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
-import {MICROPYTHON} from '../../domain/boardLanguage';
 import {micropythonBaud} from '../../domain/pycodegen';
-import useSerialMonitor, {BEGINNER_BAUD} from '../../hooks/useSerialMonitor.js';
+import useSerialMonitor from '../../hooks/useSerialMonitor.js';
 
 const SerialMonitorPanel = ({connected, busy, fill}) => {
-    const {K, boardTarget, connections} = useStudio();
-    const serial = useSerialMonitor({
-        connected,
-        baudRate: boardTarget === MICROPYTHON ? micropythonBaud(connections) : BEGINNER_BAUD
-    });
+    const {K, connections} = useStudio();
+    const serial = useSerialMonitor({connected, baudRate: micropythonBaud(connections)});
     const [draft, setDraft] = useState('');
 
     const btn = (active, danger) => ({
@@ -139,13 +135,13 @@ const SerialMonitorPanel = ({connected, busy, fill}) => {
                     Send
                 </button>
             </div>
-            {serial.error ? (
-                <div style={{padding: '0 10px 6px', fontSize: 10, color: K.red, fontWeight: 600}}>
             {serial.hint && !serial.error ? (
                 <div style={{padding: '0 10px 6px', fontSize: 10, color: K.sub, fontWeight: 600}}>
                     {serial.hint}
                 </div>
             ) : null}
+            {serial.error ? (
+                <div style={{padding: '0 10px 6px', fontSize: 10, color: K.red, fontWeight: 600}}>
                     {serial.error}
                 </div>
             ) : null}

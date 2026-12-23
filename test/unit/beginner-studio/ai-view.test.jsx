@@ -15,7 +15,7 @@ jest.mock('../../../src/iot/hooks', () => ({useWidth: () => 1200}));
 
 const K = new Proxy({}, {get: () => '#888888'});
 const MPU = {id: 'mpu', moduleId: 'mpu6050', portId: 'I2C', pin: '21'};
-const SIG = 'motion:mpu6050';
+const SIG = 'motion:mpu6050+py';
 const WAVE = new Array(24).fill(0).map((_, i) => i % 3);
 const CIRCLE = WAVE.map(v => v + 4);
 const near = (center, n, offset) => Array.from({length: n}, (_, k) => center.map((v, i) => v + (((k * 7) + i + offset) % 5) * 0.1));

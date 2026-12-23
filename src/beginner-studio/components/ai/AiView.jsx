@@ -2,8 +2,6 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
-import {usesAi} from '../../domain/ai/aiFirmware';
-import {MICROPYTHON} from '../../domain/boardLanguage';
 import {
     AI_KINDS,
     AI_LIMITS,
@@ -16,6 +14,7 @@ import {
     sensorInputs,
     thingNameProblem
 } from '../../domain/ai/aiKinds';
+import {usesAi} from '../../domain/ai/aiPython';
 import {checkModel, classify, trainModel} from '../../domain/ai/knn';
 import {hasCloud} from '../../domain/cloud';
 import {friendlyUpload} from '../../domain/friendlyUpload';
@@ -23,7 +22,6 @@ import {moduleById} from '../../domain/modules';
 import {pickPortForModule, usualJack} from '../../domain/ports';
 import {micropythonBaud} from '../../domain/pycodegen';
 import useAiRecorder from '../../hooks/useAiRecorder';
-import {BEGINNER_BAUD} from '../../hooks/useSerialMonitor';
 import {useWidth} from '../../../iot/hooks';
 import {Button, Note, ui} from '../cloud/wizardUi.jsx';
 
@@ -154,11 +152,10 @@ const RenameForm = ({K, thing, things, onSave, onCancel}) => {
  */
 const AiPage = () => {
     const {
-        K, setView, ai, connections, program, undo, addBlock, boardTarget,
+        K, setView, ai, connections, program, undo, addBlock,
         setAiKind, addAiThing, renameAiThing, removeAiThing, clearAiThing, clearAiExamples, addAiTake, setAiBusy,
         selectModule, connectToPort
     } = useStudio();
-    const python = boardTarget === MICROPYTHON;
     const upload = useUpload();
     const s = ui(K);
     const wrapRef = useRef(null);
@@ -168,8 +165,7 @@ const AiPage = () => {
     const kind = ai && ai.kind;
     const things = (ai && ai.things) || [];
     const counts = countsFor(ai);
-    // MicroPython recordings carry their own mark, so Arduino recordings are recorded again.
-    const sig = kind ? aiSignature(kind, connections, boardTarget) : '';
+    const sig = kind ? aiSignature(kind, connections) : '';
     const count = kind ? featureCount(kind, connections) : 0;
     const partsProblem = kind ? kindProblem(kind, connections) : null;
     const stale = Boolean(ai && ai.samples.length && ai.sig !== sig);
@@ -188,8 +184,7 @@ const AiPage = () => {
         count,
         onTake: (thingId, examples) => addAiTake(thingId, examples, sig),
         setBusy: setAiBusy,
-        // The MicroPython recorder talks at the REPL's 115200 (9600 with an HC-05).
-        baud: python ? micropythonBaud(connections) : BEGINNER_BAUD
+        baud: micropythonBaud(connections)
     });
 
     // A thing just added is the one to teach next; otherwise keep a thing selected, the first
@@ -230,7 +225,7 @@ const AiPage = () => {
 
     const usable = !stale && ai ? ai : null;
     const model = useMemo(() => (usable ? trainModel(usable) : null), [usable]);
-    const ready = !aiProblem(ai, connections, boardTarget);
+    const ready = !aiProblem(ai, connections);
     const check = useMemo(() => (ready && !stale ? checkModel(ai) : null), [ai, ready, stale]);
 
     const thing = things.find(t => t.id === selected) || null;

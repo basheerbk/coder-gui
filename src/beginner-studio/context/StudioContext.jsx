@@ -2,13 +2,11 @@ import React, {createContext, useContext, useMemo, useState} from 'react';
 
 import useAiActions from '../hooks/useAiActions';
 import useAutosave from '../hooks/useAutosave';
-import useGeneratedCode from '../hooks/useGeneratedCode';
 import useStudioActions from '../hooks/useStudioActions';
 import useUndoHistory from '../hooks/useUndoHistory';
 import {loadProject} from '../domain/autosave';
-import {MICROPYTHON, readBoardLanguage} from '../domain/boardLanguage';
-import {activeBoard, setActiveBoard} from '../domain/boards';
-import {boardTarget} from '../domain/pycodegen';
+import {setActiveBoard} from '../domain/boards';
+import {generatePython} from '../domain/pycodegen';
 import {lastBoard} from '../domain/switchBoard';
 import {readStoredTheme, tokensFor} from '../domain/tokens';
 
@@ -57,21 +55,17 @@ const StudioProvider = ({user, children}) => {
     const [state, setState] = useState(() => initialState(email));
     // First of all: everything below reads the project's board.
     setActiveBoard(state.board);
-    const [wantedLanguage] = useState(readBoardLanguage);
-    const boardLanguage = activeBoard().arduinoDevice ? wantedLanguage : MICROPYTHON;
-    const actions = useStudioActions(state, setState, boardLanguage);
+    const actions = useStudioActions(state, setState);
     const aiActions = useAiActions(setState);
     const history = useUndoHistory(state, setState);
     const autosave = useAutosave(state, email);
-    const target = boardTarget(boardLanguage);
-    const {connections, program, cloud, ai, board} = state;
-    const generatedCode = useGeneratedCode(connections, program, cloud, ai, target, board);
+    const {connections, program, ai, board} = state;
+    // main.py. The WiFi password and device key are never in it: Upload sends them in a file of their own.
+    const generatedCode = useMemo(() => generatePython(connections, program, {ai}), [connections, program, ai, board]);
     const K = tokensFor(state.theme);
 
     const value = useMemo(() => Object.assign({}, state, actions, aiActions, history, autosave, {
         generatedCode,
-        boardLanguage,
-        boardTarget: target,
         K,
         user
     }), [
@@ -82,8 +76,6 @@ const StudioProvider = ({user, children}) => {
         autosave,
         user,
         generatedCode,
-        boardLanguage,
-        target,
         K
     ]);
 
