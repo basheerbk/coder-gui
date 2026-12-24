@@ -1,3 +1,5 @@
+import {portById} from '../ports';
+
 import {describeProject, projectFrom, readAnswer} from './answer';
 import {kitText} from './kit';
 import {answerFromWords, closeTo} from './words';
@@ -13,6 +15,8 @@ const MAX_WISH = 300;
 const TRIES = 2;
 // ... but not after a slow first answer: nobody waits a minute.
 const PATIENCE_MS = 15000;
+// How much of the chat goes along, so that "a bit slower again" makes sense.
+const REMEMBER = 6;
 const HAS_AI = process.env.NODE_ENV !== 'production';
 
 const TROUBLE = {
@@ -49,14 +53,18 @@ const post = async question => {
     }
 };
 
-const wishText = (wish, now) => [
-    now ? `The project now:\n${JSON.stringify({parts: now.parts, program: now.program})}\nChange it as the student wishes. Keep the ids of the parts, and answer with the whole project.` : '',
-    `The student's ${now ? 'change' : 'wish'}:\n${JSON.stringify(wish)}`
+const partsNow = now => now.parts.map(p => Object.assign({jack: (portById(now.keep[p.id].portId) || {}).label}, p));
+
+const wishText = (wish, now, earlier) => [
+    now ? `The project now:\n${JSON.stringify({parts: partsNow(now), program: now.program})}` : '',
+    now && earlier.length ? `The chat so far:\n${earlier.slice(-REMEMBER).map(m => `${m.from === 'me' ? 'Student' : 'You'}: ${JSON.stringify(m.text)}`).join('\n')}` : '',
+    now ? 'If the student wants a change, keep the ids of the parts and answer with the whole changed project. If it is a question, only answer it.' : '',
+    `The student's ${now ? 'message' : 'wish'}:\n${JSON.stringify(wish)}`
 ].filter(Boolean).join('\n\n');
 
 /** {project} | {no} | {trouble}, with the AI. */
-const askAi = async (wish, now) => {
-    const messages = [{role: 'student', text: wishText(wish, now)}];
+const askAi = async (wish, now, earlier) => {
+    const messages = [{role: 'student', text: wishText(wish, now, earlier)}];
     const start = Date.now();
     for (let i = 0; i < TRIES && Date.now() - start < PATIENCE_MS; i++) {
         const said = await post({system: kitText(), messages}); // eslint-disable-line no-await-in-loop
@@ -88,16 +96,17 @@ const byWords = wish => {
  * @param {string} wish what the student typed
  * @param {object} [open] {connections, program} of the open project, to change it
  * @param {boolean} [ai] is there an AI (aiReady)
+ * @param {Array} [earlier] the chat before this: {from: 'me' or 'ai', text}
  * @returns {Promise<{project, by, note}|{no, close}>} by is "ai" or "words"; `note` is why the AI was not
- *   used; `no` says why nothing was built, and `close` are ready-made projects that come near
+ *   used; `no` says why nothing was built, or answers a question, and `close` are ready-made projects that come near
  */
-const buildWish = async (wish, open, ai) => {
+const buildWish = async (wish, open, ai, earlier = []) => {
     const text = String(wish || '').trim().slice(0, MAX_WISH);
     const now = open ? describeProject(open.connections, open.program) : null;
     if (open && !now) {
         return {no: 'This project uses the Cloud or the AI, and a wish cannot change those yet.', close: []};
     }
-    const told = ai ? await askAi(text, now) : {};
+    const told = ai ? await askAi(text, now, earlier) : {};
     if (told.project) {
         return {project: told.project, by: 'ai'};
     }

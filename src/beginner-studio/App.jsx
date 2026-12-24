@@ -16,6 +16,7 @@ import StartView from './components/projects/StartView.jsx';
 import RunView from './components/run/RunView.jsx';
 import Keyframes from './components/shared/Keyframes.jsx';
 import WishBar from './components/wish/WishBar.jsx';
+import WishChat from './components/wish/WishChat.jsx';
 import {StudioProvider, useStudio} from './context/StudioContext.jsx';
 import {UploadProvider} from './context/UploadContext.jsx';
 import {hasCloud} from './domain/cloud';
@@ -73,6 +74,7 @@ class ErrorBoundary extends React.Component {
 const AppShell = () => {
     const {view, connections, K} = useStudio();
     const cloudPart = hasCloud(connections);
+    const building = view === 'build' || (view === 'cloud' && !cloudPart);
     return (
         <div style={baseApp(K)}>
             <Keyframes />
@@ -81,8 +83,13 @@ const AppShell = () => {
             <GuideLine />
             <WishBar />
             {view === 'start' ? <StartView /> : null}
-            {view === 'build' || (view === 'cloud' && !cloudPart) ? <BuildView /> : null}
-            {view === 'code' ? <CodeView /> : null}
+            <div style={{display: building || view === 'code' ? 'flex' : 'none', flex: 1, minHeight: 0, position: 'relative'}}>
+                <div style={{flex: 1, minWidth: 0, display: 'flex'}}>
+                    {building ? <BuildView /> : null}
+                    {view === 'code' ? <CodeView /> : null}
+                </div>
+                <WishChat />
+            </div>
             {view === 'run' ? <RunView /> : null}
             {cloudPart ? <CloudView /> : null}
             <AiView />

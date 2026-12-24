@@ -25,6 +25,8 @@ const blank = () => ({
     ai: null,
     moved: null,
     wish: null,
+    chat: [],
+    chatOpen: false,
     selectedModule: null,
     addTarget: null,
     wireHint: null,
@@ -104,29 +106,51 @@ const useProjects = (state, setState, email, saveNow) => {
     /**
      * Opens a project that was made from a wish (domain/wish).
      * @param {object} project {connections, program, name}
-     * @param {object} wish what to tell the student about it
+     * @param {object} told what to tell the student about it: {wish} or {chat, chatOpen}
      * @returns {boolean} false when the student stayed with the open project
      */
-    const openBuilt = useCallback(({connections, program, name}, wish) => {
+    const openBuilt = useCallback(({connections, program, name}, told) => {
         if (!leave()) {
             return false;
         }
         playConnect();
-        show({connections: spreadConnections(connections), program, projectName: freeName(email, name), wish});
+        show(Object.assign({connections: spreadConnections(connections), program, projectName: freeName(email, name)}, told));
         return true;
     }, [email, leave, show]);
 
-    /** Changes the open project as wished: one step for Undo. Nothing happens when another project is open by now. */
-    const changeBuilt = useCallback((projectId, {connections, program}, wish) => {
-        setState(prev => (prev.projectId === projectId ? Object.assign({}, prev, {
-            connections: spreadConnections(connections),
-            program,
-            activeTemplateId: null,
-            selectedModule: null,
-            addTarget: null,
-            wish
-        }) : prev));
+    /** Adds a line to the chat about a project, if that one is still open. */
+    const addChat = useCallback((projectId, line) => {
+        setState(prev => (prev.projectId === projectId ? Object.assign({}, prev, {chat: prev.chat.concat([line])}) : prev));
     }, [setState]);
+
+    /**
+     * Changes the open project as wished: one step for Undo.
+     * @param {object} basis {projectId, connections, program} the wish was about
+     * @param {object} project {connections, program} what came of it
+     * @param {object} done line for the chat
+     * @param {object} tooLate line for the chat when the student changed the project meanwhile: theirs stays
+     */
+    const changeBuilt = useCallback((basis, {connections, program}, done, tooLate) => {
+        setState(prev => {
+            if (prev.projectId !== basis.projectId) {
+                return prev;
+            }
+            if (prev.connections !== basis.connections || prev.program !== basis.program) {
+                return Object.assign({}, prev, {chat: prev.chat.concat([tooLate])});
+            }
+            return Object.assign({}, prev, {
+                connections: spreadConnections(connections),
+                program,
+                activeTemplateId: null,
+                selectedModule: null,
+                addTarget: null,
+                chat: prev.chat.concat([done])
+            });
+        });
+    }, [setState]);
+
+    const setChatOpen = useCallback(chatOpen => setState(prev => Object.assign({}, prev, {chatOpen},
+        chatOpen ? {showCodePanel: false, showSerial: false} : null)), [setState]);
 
     const closeWish = useCallback(() => setState(prev => Object.assign({}, prev, {wish: null})), [setState]);
 
@@ -178,8 +202,8 @@ const useProjects = (state, setState, email, saveNow) => {
     }, [email]);
 
     return useMemo(
-        () => ({loadTemplate, newProject, openBuilt, changeBuilt, closeWish, openSaved, openFile, deleteSaved, fileOf}),
-        [loadTemplate, newProject, openBuilt, changeBuilt, closeWish, openSaved, openFile, deleteSaved, fileOf]
+        () => ({loadTemplate, newProject, openBuilt, changeBuilt, addChat, setChatOpen, closeWish, openSaved, openFile, deleteSaved, fileOf}),
+        [loadTemplate, newProject, openBuilt, changeBuilt, addChat, setChatOpen, closeWish, openSaved, openFile, deleteSaved, fileOf]
     );
 };
 

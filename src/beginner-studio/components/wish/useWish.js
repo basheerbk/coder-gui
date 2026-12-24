@@ -2,68 +2,129 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {readBox} from '../../domain/autosave';
-import {aiReady, buildWish} from '../../domain/wish/ask';
+import {cables} from '../../domain/guide';
 import {moduleById} from '../../domain/modules';
+import {uid} from '../../domain/ids';
+import {aiReady, buildWish} from '../../domain/wish/ask';
 
-/** What the student should know about what was built, beside the AI's own sentence. */
-const toldAbout = ({project, by, note}, email) => {
-    const ids = project.connections.map(c => c.moduleId);
+const RELAY = 'Use the relay only for things with batteries, never for a wall socket.';
+
+const joined = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
+
+/** What the student has to know about the parts that are new, beside the AI's own sentence. */
+const aboutParts = (connections, before, email) => {
+    const old = (before || []).map(c => c.id);
+    const fresh = connections.filter(c => old.indexOf(c.id) === -1);
     const box = readBox(email);
-    return {
-        say: project.say,
-        by,
-        note: note || '',
-        missing: box.length ? ids.filter((id, i) => id !== 'ble' && box.indexOf(id) === -1 && ids.indexOf(id) === i).map(id => moduleById(id).name) : [],
-        relay: ids.indexOf('relay') !== -1
-    };
+    const missing = fresh.map(c => c.moduleId)
+        .filter((id, i, all) => box.length && id !== 'ble' && box.indexOf(id) === -1 && all.indexOf(id) === i)
+        .map(id => moduleById(id).name);
+    const lines = [];
+    if (before) {
+        const plugs = cables(connections).filter(w => fresh.some(c => c.id === w.id)).map(w => `the ${w.name} into ${w.jack}`);
+        const gone = cables(before).filter(w => !connections.some(c => c.id === w.id)).map(w => `the ${w.name}`);
+        if (plugs.length) {
+            lines.push(`Now plug ${joined(plugs)}.`);
+        }
+        if (gone.length) {
+            lines.push(`You can unplug ${joined(gone)}.`);
+        }
+    }
+    if (missing.length) {
+        lines.push(`You also need: ${joined(missing)}.`);
+    }
+    if (fresh.some(c => c.moduleId === 'relay')) {
+        lines.push(RELAY);
+    }
+    return lines;
+};
+
+/** One line of the chat: {id, from: 'me' or 'ai', text, lines, program}; `program` is what this answer built. */
+const line = (from, text, extra) => Object.assign({id: uid('chat'), from, text, lines: []}, extra);
+
+const useAiReady = () => {
+    const [ai, setAi] = useState(null);
+    useEffect(() => {
+        let alive = true;
+        aiReady().then(ready => alive && setAi(ready));
+        return () => {
+            alive = false;
+        };
+    }, []);
+    return ai;
 };
 
 /**
- * @param {boolean} change change the open project instead of building a new one
- * @returns {{ai, busy, no, close, ask, clear}} ai is null until it is known; ask(text) resolves to true when it was built
+ * The wish box of the start page: a new project from a wish.
+ * @returns {{ai, busy, no, close, ask, clear}} ai is null until it is known
  */
-const useWish = change => {
-    const {user, projectId, connections, program, openBuilt, changeBuilt} = useStudio();
+const useWish = () => {
+    const {user, openBuilt} = useStudio();
     const email = user && user.email;
-    const [ai, setAi] = useState(null);
+    const ai = useAiReady();
     const [busy, setBusy] = useState(false);
     const [answer, setAnswer] = useState({no: '', close: []});
     const alive = useRef(true);
-
-    useEffect(() => {
-        alive.current = true;
-        aiReady().then(ready => alive.current && setAi(ready));
-        return () => {
-            alive.current = false;
-        };
+    useEffect(() => () => {
+        alive.current = false;
     }, []);
 
     const ask = useCallback(async text => {
         if (busy || !text.trim()) {
-            return false;
+            return;
         }
         setBusy(true);
         setAnswer({no: '', close: []});
-        const made = await buildWish(text, change ? {connections, program} : null, ai);
+        const made = await buildWish(text, null, ai);
         // The student went on to something else meanwhile.
         if (!alive.current) {
-            return false;
+            return;
         }
         setBusy(false);
         if (made.no) {
             setAnswer(made);
-            return false;
+            return;
         }
-        if (change) {
-            changeBuilt(projectId, made.project, toldAbout(made, email));
-        } else {
-            openBuilt(made.project, toldAbout(made, email));
-        }
-        return true;
-    }, [ai, busy, change, projectId, connections, program, email, openBuilt, changeBuilt]);
+        const say = `${made.note ? `${made.note} Studio built this by your words instead. ` : ''}${made.project.say || 'Try it out.'}`;
+        const lines = aboutParts(made.project.connections, null, email);
+        openBuilt(made.project, ai ?
+            {chat: [line('me', text.trim()), line('ai', say, {lines})], chatOpen: true} :
+            {wish: {say, lines}});
+    }, [ai, busy, email, openBuilt]);
 
     const clear = useCallback(() => setAnswer({no: '', close: []}), []);
     return Object.assign({ai, busy, ask, clear}, answer);
 };
 
-export default useWish;
+/**
+ * The chat beside the open project: change it, or ask about it.
+ * @returns {{ai, busy, ask}} ask(text) puts the wish and what comes of it into the chat
+ */
+const useWishChat = () => {
+    const {user, projectId, connections, program, chat, addChat, changeBuilt} = useStudio();
+    const email = user && user.email;
+    const ai = useAiReady();
+    const [busyWith, setBusyWith] = useState(null);
+
+    const ask = useCallback(async text => {
+        if (busyWith || !text.trim()) {
+            return;
+        }
+        setBusyWith(projectId);
+        addChat(projectId, line('me', text.trim()));
+        const made = await buildWish(text, {connections, program}, ai, chat.map(({from, text: said}) => ({from, text: said})));
+        setBusyWith(null);
+        if (made.no) {
+            addChat(projectId, line('ai', made.no));
+            return;
+        }
+        const {project} = made;
+        changeBuilt({projectId, connections, program}, project,
+            line('ai', project.say || 'Done.', {lines: aboutParts(project.connections, connections, email), program: project.program}),
+            line('ai', 'You changed the project while I was thinking, so I left it alone. Ask me again.'));
+    }, [ai, busyWith, projectId, connections, program, chat, email, addChat, changeBuilt]);
+
+    return {ai, busy: busyWith === projectId, ask};
+};
+
+export {useWish, useWishChat};

@@ -37,8 +37,11 @@ const freshState = () => ({
     showCloudSetup: false,
     // {kind, things: [{id, name}], samples: [{thing, take, f}], sig} once Edge AI is used.
     ai: null,
-    // {say, by, missing, relay} after a wish built or changed the open project, until the student closes it.
+    // {say, lines} after Studio built the open project by the words of a wish, until the student closes it.
     wish: null,
+    // The chat with the AI about the open project (components/wish/useWish.js). It is not saved.
+    chat: [],
+    chatOpen: false,
     // Edge AI is recording: undo waits until the examples are saved.
     aiBusy: false,
     // {removed: part names} after a project of the older board was opened, until the student has seen it.

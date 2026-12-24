@@ -4,6 +4,7 @@ import {act} from 'react-dom/test-utils';
 
 import StartView from '../../../src/beginner-studio/components/projects/StartView.jsx';
 import WishBar from '../../../src/beginner-studio/components/wish/WishBar.jsx';
+import WishChat from '../../../src/beginner-studio/components/wish/WishChat.jsx';
 import {StudioProvider, useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import {UploadProvider} from '../../../src/beginner-studio/context/UploadContext.jsx';
 import {programSentence} from '../../../src/beginner-studio/domain/guide';
@@ -260,6 +261,18 @@ describe('asking', () => {
         expect(made.no).toContain('Your project is as it was');
     });
 
+    test('a question is answered with the jacks and the chat so far, and changes nothing', async () => {
+        const open = projectFrom(NIGHT);
+        said = [{text: '{"can": false, "say": "Cover the sensor with your hand."}'}];
+        const chat = Array(9).fill(null).map((x, i) => ({from: i % 2 ? 'ai' : 'me', text: `line ${i}`}));
+        const made = await buildWish('how do I try it?', open, true, chat);
+        expect(made.no).toBe('Cover the sensor with your hand.');
+        const told = sent[0].messages[0].text;
+        expect(told).toMatch(/"jack":"D\d"/);
+        expect(told).toContain('line 8');
+        expect(told).not.toContain('line 2');
+    });
+
     test('without the dev server there is no AI', async () => {
         global.fetch = () => Promise.reject(new Error('offline'));
         expect(await aiReady()).toBe(false);
@@ -361,7 +374,7 @@ describe('the wish box in Studio', () => {
         act(() => {
             ReactDOM.render(
                 <StudioProvider user={null}>
-                    <UploadProvider><Probe /><StartView /><WishBar /></UploadProvider>
+                    <UploadProvider><Probe /><StartView /><WishBar /><WishChat /></UploadProvider>
                 </StudioProvider>, root);
         });
         await settle();
@@ -420,9 +433,9 @@ describe('the wish box in Studio', () => {
         await submit('section form');
         expect(studio.view).toBe('build');
         expect(studio.connections.map(c => c.moduleId)).toEqual(['ldr', 'led']);
-        const bar = root.querySelector('[data-wish]');
-        expect(bar.textContent).toContain('Built from your wish');
-        expect(bar.querySelector('form')).toBe(null);
+        expect(root.querySelector('[data-wish]').textContent).toContain('Built from your wish');
+        expect(root.querySelector('aside')).toBe(null);
+        expect(root.textContent).not.toContain('Helper');
     });
 
     test('a wish nobody understands leaves everything as it is', async () => {
@@ -434,39 +447,95 @@ describe('the wish box in Studio', () => {
         expect(root.querySelector('[role=alert]').textContent).toContain('did not understand');
     });
 
-    test('with the AI: build, change, undo', async () => {
+    const said = () => [...root.querySelectorAll('[data-said]')].map(b => b.textContent);
+    const press = label => act(() => {
+        [...root.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.textContent) === label)
+            .dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    });
+    const builtByAi = async () => {
         useAi();
         await open();
-        expect(root.querySelector('[data-wish-by]').textContent).toContain('It can be wrong');
         answers = [{text: JSON.stringify(NIGHT)}];
         type('#tb-wish', 'a night light');
         await submit('section form');
-        expect(root.querySelector('[data-wish]').textContent).toContain('The AI built this: The light comes on when it is dark.');
+    };
+    const BEEP = {
+        say: 'It beeps too now.',
+        parts: NIGHT.parts.concat({id: 'buzzer1', part: 'buzzer'}),
+        program: NIGHT.program.concat({do: 'beep', part: 'buzzer1', seconds: 0.1})
+    };
+
+    test('with the AI there is a chat: build, change, undo', async () => {
+        await builtByAi();
+        expect(said()).toEqual(['a night light', 'The light comes on when it is dark.']);
+        expect(root.querySelector('[data-wish]')).toBe(null);
+        expect(root.textContent).toContain('It can be wrong');
         const id = studio.projectId;
         const jacks = studio.connections.map(c => c.portId);
 
-        answers = [{text: JSON.stringify(Object.assign({}, NIGHT, {say: 'It blinks now.', program: [{do: 'blink', part: 'led1', seconds: 0.2}]}))}];
-        type('[data-wish] input', 'make it blink');
-        await submit('[data-wish] form');
+        answers = [{text: JSON.stringify(Object.assign({}, NIGHT, BEEP))}];
+        type('aside textarea', 'and beep');
+        await submit('aside form');
         expect(studio.projectId).toBe(id);
-        expect(studio.program.map(b => b.type)).toEqual(['blink']);
-        expect(studio.connections.map(c => c.portId)).toEqual(jacks);
-        act(() => studio.undo());
-        expect(studio.program[0].type).toBe('if_then');
+        expect(studio.connections.map(c => c.portId).slice(0, 2)).toEqual(jacks);
+        expect(said()[2]).toBe('and beep');
+        expect(said()[3]).toMatch(/^It beeps too now\.Now plug the Buzzer into D\d\.$/);
+        press('Undo this change');
+        expect(studio.connections).toHaveLength(2);
+        expect(root.textContent).not.toContain('Undo this change');
     });
 
-    test('a change that fails says so and changes nothing', async () => {
-        useAi();
-        await open();
-        answers = [{text: JSON.stringify(NIGHT)}];
-        type('#tb-wish', 'a night light');
-        await submit('section form');
+    test('an answer in the chat changes nothing, nor does trouble', async () => {
+        await builtByAi();
         const {program} = studio;
-        answers = [{code: 'limit'}];
-        type('[data-wish] input', 'make it blink');
-        await submit('[data-wish] form');
-        expect(root.querySelector('[data-wish]').textContent).toContain('no answers left');
+        answers = [{text: '{"can": false, "say": "Cover the sensor."}'}, {code: 'limit'}];
+        press('How does it work?');
+        await settle();
+        type('aside textarea', 'make it blink');
+        await submit('aside form');
+        expect(said().slice(2, 5)).toEqual(['How does it work?', 'Cover the sensor.', 'make it blink']);
+        expect(said()[5]).toContain('no answers left');
         expect(studio.program).toBe(program);
+    });
+
+    test('what the student changes while the AI thinks is kept', async () => {
+        await builtByAi();
+        let answer;
+        global.fetch = () => Promise.resolve({ok: true, json: () => new Promise(resolve => {
+            answer = resolve;
+        })});
+        type('aside textarea', 'and beep');
+        await submit('aside form');
+        expect(root.textContent).toContain('Thinking…');
+        act(() => studio.deleteBlock(studio.program[1].uid));
+        const {program} = studio;
+        answer({text: JSON.stringify(Object.assign({}, NIGHT, BEEP))});
+        await settle();
+        expect(studio.program).toBe(program);
+        expect(said().pop()).toContain('You changed the project while I was thinking');
+    });
+
+    test('an answer for a project that is not open any more is dropped', async () => {
+        await builtByAi();
+        let answer;
+        global.fetch = () => Promise.resolve({ok: true, json: () => new Promise(resolve => {
+            answer = resolve;
+        })});
+        type('aside textarea', 'and beep');
+        await submit('aside form');
+        act(() => studio.newProject());
+        answer({text: JSON.stringify(Object.assign({}, NIGHT, BEEP))});
+        await settle();
+        expect(studio.connections).toEqual([]);
+        expect(studio.chat).toEqual([]);
+    });
+
+    test('the chat can be closed and opened again', async () => {
+        await builtByAi();
+        press('Close the helper');
+        expect(root.querySelector('aside')).toBe(null);
+        press('Helper');
+        expect(said()).toHaveLength(2);
     });
 
     test('the relay comes with a warning', async () => {

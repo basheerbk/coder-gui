@@ -4,14 +4,14 @@ import {useStudio} from '../../context/StudioContext.jsx';
 import {MAX_WISH} from '../../domain/wish/ask';
 import buttonStyle from '../shared/buttonStyle';
 
-import useWish from './useWish';
+import {useWish} from './useWish';
 
 const IDEAS = ['Turn on a light when it gets dark', 'Beep when something is close'];
 
 /** "What do you want to make?" on the start page: type it, and Studio builds a project from it. */
 const WishBox = () => {
     const {K, loadTemplate} = useStudio();
-    const {ai, busy, no, close, ask, clear} = useWish(false);
+    const {ai, busy, no, close, ask, clear} = useWish();
     const [text, setText] = useState('');
     const linkStyle = {border: 'none', background: 'transparent', color: K.accent, fontFamily: 'inherit', fontSize: 15, fontWeight: 600, padding: '6px 2px', cursor: 'pointer'};
     const submit = e => {
