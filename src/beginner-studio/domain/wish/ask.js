@@ -11,6 +11,8 @@ const PATH = '/api/wish';
 const MAX_WISH = 300;
 // The AI hears once what was wrong with its answer.
 const TRIES = 2;
+// ... but not after a slow first answer: nobody waits a minute.
+const PATIENCE_MS = 15000;
 const HAS_AI = process.env.NODE_ENV !== 'production';
 
 const TROUBLE = {
@@ -55,7 +57,8 @@ const wishText = (wish, now) => [
 /** {project} | {no} | {trouble}, with the AI. */
 const askAi = async (wish, now) => {
     const messages = [{role: 'student', text: wishText(wish, now)}];
-    for (let i = 0; i < TRIES; i++) {
+    const start = Date.now();
+    for (let i = 0; i < TRIES && Date.now() - start < PATIENCE_MS; i++) {
         const said = await post({system: kitText(), messages}); // eslint-disable-line no-await-in-loop
         if (!said.text) {
             return {trouble: TROUBLE[said.code] || 'The AI gave no answer.'};

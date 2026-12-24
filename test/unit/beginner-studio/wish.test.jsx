@@ -220,6 +220,24 @@ describe('asking', () => {
         expect(sent).toHaveLength(2);
     });
 
+    test('after a slow wrong answer it does not ask again', async () => {
+        const now = Date.now;
+        let clock = 0;
+        Date.now = () => clock;
+        const quick = global.fetch;
+        global.fetch = (url, options) => {
+            clock += 20000;
+            return quick(url, options);
+        };
+        said = [{text: 'hello'}, {text: JSON.stringify(NIGHT)}];
+        try {
+            expect((await buildWish('beep when something is close', null, true)).by).toBe('words');
+        } finally {
+            Date.now = now;
+        }
+        expect(sent).toHaveLength(1);
+    });
+
     test('no AI left for today', async () => {
         said = [{code: 'limit'}, {code: 'limit'}];
         expect((await buildWish('beep when something is close', null, true)).note).toContain('no answers left');
@@ -285,6 +303,16 @@ describe('the way to Gemini', () => {
             const got = await askGemini(question, {GEMINI_API_KEY: KEY}, () => Promise.resolve(n++ ? text('ok') : reply(status, {}))); // eslint-disable-line no-await-in-loop
             expect(got.text).toBe('ok');
         }
+    });
+
+    test('the second model steps in when the first takes too long', async () => {
+        const asked = [];
+        const got = await askGemini(question, {GEMINI_API_KEY: KEY}, url => {
+            asked.push(url);
+            return asked.length > 1 ? Promise.resolve(text('ok')) : Promise.reject(Object.assign(new Error('aborted'), {name: 'AbortError'}));
+        });
+        expect(got.text).toBe('ok');
+        expect(new Set(asked).size).toBe(2);
     });
 
     test('says what went wrong', async () => {

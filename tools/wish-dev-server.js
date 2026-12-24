@@ -10,10 +10,11 @@ const path = require('path');
 
 const ENV_FILE = path.resolve(__dirname, '../.env.local');
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
-// The alias follows Google's newest Flash model; the second one steps in when the first is busy or gone.
-const MODELS = ['gemini-flash-latest', 'gemini-3.5-flash-lite'];
+// The fast one first: it answers in about 5 seconds. The second steps in when the first is busy, too slow or gone.
+// (gemini-flash-latest did not answer within 50 seconds on 2026-12-25.)
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
 const MAX_BODY = 60 * 1024;
-const TIMEOUT_MS = 45000;
+const TIMEOUT_MS = 15000;
 
 const readSettings = (file = ENV_FILE) => {
     const out = {};
@@ -87,7 +88,7 @@ const askModel = async ({system, messages}, key, model, fetchFn) => {
         }
         return text ? {text} : {code: first.finishReason === 'STOP' ? 'failed' : 'blocked'};
     } catch (err) {
-        return {code: 'offline'};
+        return {code: err && err.name === 'AbortError' ? 'busy' : 'offline'};
     } finally {
         clearTimeout(timer);
     }
