@@ -39,13 +39,13 @@ The last five versions are kept in `/opt/tinkerbit-site/releases`.
 ## Moving here from Vercel (December 2026)
 
 Steps 1 to 4 were done on 24 December 2026: the DNS points to this server, and the certificate renews by itself.
-Still open: the old waitlist signups (step 5) and deleting the Vercel project (step 6).
+Still open: deleting the Vercel project (step 6).
 
 1. `sudo /opt/tinkerbit-site/bin/settings`: the Google secret, and a first copy of the waitlist from Upstash.
 2. `sudo /opt/tinkerbit-site/bin/cert request`: prints two TXT records for Namecheap; the certificate follows by itself.
 3. At Namecheap, `A @` points to 13.127.144.30 and `CNAME www` to `api.tinkerbit.io`. The mail records stay.
 4. `sudo /opt/tinkerbit-site/bin/cert final`: the certificate that renews by itself. Then remove the two TXT records.
-5. Run `settings` once more for the last signups, then remove the `OLD_KV_...` lines from `/etc/tinkerbit-site/env`.
+5. The signups in the old waitlist are not needed (decided on 24 December 2026), so nothing was copied.
 6. After about a week without trouble, delete the project on Vercel.
 
 To go back before step 6, put the old records back at Namecheap: `A @` 216.198.79.1 and `CNAME www`
