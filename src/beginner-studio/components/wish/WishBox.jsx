@@ -6,14 +6,14 @@ import buttonStyle from '../shared/buttonStyle';
 
 import useWish from './useWish';
 
-const IDEAS = ['Turn on a light when it gets dark', 'Beep when something is close', 'Open the door when I press the button'];
+const IDEAS = ['Turn on a light when it gets dark', 'Beep when something is close'];
 
 /** "What do you want to make?" on the start page: type it, and Studio builds a project from it. */
 const WishBox = () => {
     const {K, loadTemplate} = useStudio();
     const {ai, busy, no, close, ask, clear} = useWish(false);
     const [text, setText] = useState('');
-    const linkStyle = {border: `1.5px solid ${K.border}`, background: K.panel, color: K.text, borderRadius: 999, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, padding: '7px 14px', cursor: 'pointer'};
+    const linkStyle = {border: 'none', background: 'transparent', color: K.accent, fontFamily: 'inherit', fontSize: 15, fontWeight: 600, padding: '6px 2px', cursor: 'pointer'};
     const submit = e => {
         e.preventDefault();
         ask(text);
@@ -21,27 +21,27 @@ const WishBox = () => {
     return (
         <section
             aria-label="Build from a wish"
-            style={{border: `2px solid ${K.ink}`, borderRadius: 18, background: K.lilac, boxShadow: K.shadowSmall, padding: '16px 18px', marginBottom: 26}}
+            style={{textAlign: 'center', marginBottom: 'clamp(30px, 7vh, 64px)'}}
         >
             <form onSubmit={submit}>
-                <label htmlFor="tb-wish" style={{display: 'block', fontFamily: K.fontDisplay, fontSize: 24, fontWeight: 700, lineHeight: 1.2, marginBottom: 10}}>
-                    {'What do you want to make?'}
-                </label>
+                <h1 style={{margin: '0 0 18px', fontFamily: K.fontDisplay, fontSize: 36, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-0.01em'}}>
+                    <label htmlFor="tb-wish">{'What do you want to make?'}</label>
+                </h1>
                 <div style={{display: 'flex', flexWrap: 'wrap', gap: 10}}>
                     <input
                         id="tb-wish"
                         value={text}
                         maxLength={MAX_WISH}
                         autoComplete="off"
-                        placeholder="For example: turn on a light when it gets dark"
+                        placeholder="Type your idea"
                         disabled={busy}
                         onChange={e => {
                             setText(e.target.value);
                             clear();
                         }}
-                        style={{flex: '1 1 320px', minWidth: 0, minHeight: 48, boxSizing: 'border-box', border: `2px solid ${K.ink}`, borderRadius: 12, background: K.panel, color: K.text, fontFamily: 'inherit', fontSize: 17, padding: '0 14px'}}
+                        style={{flex: '1 1 320px', minWidth: 0, minHeight: 56, boxSizing: 'border-box', border: `2px solid ${K.ink}`, borderRadius: 14, background: K.panel, color: K.text, fontFamily: 'inherit', fontSize: 18, padding: '0 18px'}}
                     />
-                    <button type="submit" disabled={busy || !text.trim()} style={Object.assign(buttonStyle(K, 'gold', busy || !text.trim()), {minHeight: 48})}>
+                    <button type="submit" disabled={busy || !text.trim()} style={Object.assign(buttonStyle(K, 'gold', busy || !text.trim()), {minHeight: 56, borderRadius: 14, padding: '0 24px', fontSize: 17})}>
                         {busy ? 'Thinking…' : 'Build it'}
                     </button>
                 </div>
@@ -50,7 +50,7 @@ const WishBox = () => {
                 <div role="alert" style={{marginTop: 12, fontSize: 15, lineHeight: 1.5}}>
                     <b>{no}</b>
                     {close.length ? (
-                        <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8}}>
+                        <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '0 16px', marginTop: 4}}>
                             <span>{'These come close:'}</span>
                             {close.map(tpl => (
                                 <button key={tpl.id} type="button" title={tpl.description} onClick={() => loadTemplate(tpl.id)} style={linkStyle}>
@@ -61,19 +61,18 @@ const WishBox = () => {
                     ) : null}
                 </div>
             ) : (
-                <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12}}>
+                <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '0 18px', marginTop: 10, fontSize: 15, color: K.sub}}>
+                    <span>{'Try:'}</span>
                     {IDEAS.map(idea => (
                         <button key={idea} type="button" disabled={busy} onClick={() => setText(idea)} style={linkStyle}>{idea}</button>
                     ))}
                 </div>
             )}
-            {ai === null ? null : (
-                <p data-wish-by style={{margin: '10px 0 0', fontSize: 14, color: K.sub}}>
-                    {ai ?
-                        'An AI answers (Gemini, only for tests on this computer). It can be wrong. Do not type names or other private things.' :
-                        'Studio goes by your words, without an AI. Nothing you type leaves this computer.'}
+            {ai ? (
+                <p data-wish-by style={{margin: '4px 0 0', fontSize: 14, color: K.sub}}>
+                    {'An AI answers (Gemini, only for tests on this computer). It can be wrong. Do not type names or other private things.'}
                 </p>
-            )}
+            ) : null}
         </section>
     );
 };

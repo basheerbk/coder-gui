@@ -385,9 +385,9 @@ describe('the wish box in Studio', () => {
         global.fetch = realFetch;
     });
 
-    test('builds from the words without an AI, and says so', async () => {
+    test('builds from the words without an AI', async () => {
         await open();
-        expect(root.querySelector('[data-wish-by]').textContent).toContain('without an AI');
+        expect(root.querySelector('[data-wish-by]')).toBe(null);
         type('#tb-wish', 'Turn on a light when it gets dark');
         await submit('section form');
         expect(studio.view).toBe('build');

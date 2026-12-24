@@ -289,14 +289,17 @@ describe('several projects', () => {
 describe('the start page', () => {
     test('shows what can be made with the ticked parts, and remembers them', () => {
         open();
-        expect(root.textContent).toContain('Good first projects');
+        expect(root.textContent).toContain('Or pick a project');
+        // Nothing but the wish and three projects until the parts are asked for.
+        expect(document.querySelectorAll('[role="checkbox"]')).toHaveLength(0);
+        press('Choose by your parts');
         const tick = name => act(() => {
             [...document.querySelectorAll('[role="checkbox"]')].find(b => b.textContent.replace('✓', '') === name)
                 .dispatchEvent(new MouseEvent('click', {bubbles: true}));
         });
         tick('LED');
         tick('Button');
-        expect(root.textContent).toContain('You can make these now');
+        expect(root.textContent).toContain('You can make these');
         expect(root.textContent).toContain('Button Lamp');
         expect(readBox(EMAIL)).toEqual(['led', 'btn']);
         tick('LED');
@@ -306,6 +309,9 @@ describe('the start page', () => {
         tick(alone.name);
         expect(root.textContent).toContain('Nothing ready-made for just these parts yet');
         expect(root.textContent).toContain('See all projects');
+        press('Done');
+        expect(document.querySelectorAll('[role="checkbox"]')).toHaveLength(0);
+        expect(button('Your parts (1)')).toBeTruthy();
     });
 
     test('every ready-made project can be found by its parts', () => {
