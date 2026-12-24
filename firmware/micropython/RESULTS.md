@@ -443,3 +443,4 @@ level a module would give.
 | Upload from Studio | 3.7 s; the new `boot.py` goes along by itself |
 | Button that goes HIGH when pressed | the light on D2 follows within 50 ms |
 | Button that goes LOW when pressed, HIGH at rest | the same |
+| LED module on its cable, LED Blink (by hand, by the user) | it blinks. Not checked yet: that it is lit when the pin is HIGH and not the other way round |

@@ -67,7 +67,7 @@ Read from the 19 module projects in `Documents/KiCad/TinkerBit modules/moduels` 
 **In Studio but with no module checked on the S3:** knob, 4-channel relay, pump, solenoid, PIR, reed, water, heartbeat, RFID, HC-05, stepper. They are hidden. Old-kit modules should not simply be allowed on this board:
 - The I2C jacks idle at about 4.7 V unless the module corrects for it.
 
-**LED and push button:** both are modules in the kit, for D1, D2 or D3 (since 2026-12-24). A student without them can use the board's own **USR light** and **BOOT button**. The schematics of the LED, button and knob modules have not been checked: the jack's VCC is about 4.7 V, and no module may put more than 3.3 V on a signal pin.
+**LED and push button:** both are modules in the kit, for D1, D2 or D3 (since 2026-12-24). A student without them can use the board's own **USR light** and **BOOT button**. The LED module blinks on the real board (2026-12-24). The schematics of the button and knob modules have not been checked: the jack's VCC is about 4.7 V, and no module may put more than 3.3 V on a signal pin.
 
 What works for a button module with the 10k pull-downs on D1–D3:
 
@@ -205,5 +205,5 @@ The last five need Update PCB from Schematic (F8), routing and DRC before boards
 
 1. ~~An S3 board on your computer for the Phase 1 test.~~ Done.
 2. ~~The main board's PCB file or a straight-down photo, to correct the drawing.~~ Done, from a 3D picture.
-3. The schematics of the button, LED and 10K knob modules. The button needs a design that works with the 10k pull-downs (table above). None of them may put more than 3.3 V on a signal pin.
+3. The schematics of the button and 10K knob modules. The button needs a design that works with the 10k pull-downs (table above). Neither may put more than 3.3 V on a signal pin.
 4. Which module boards were actually made, and from which files.
