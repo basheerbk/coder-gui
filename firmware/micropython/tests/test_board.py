@@ -4,12 +4,13 @@ import json
 import os
 import re
 import shutil
+import threading
 
 import board_sim
 import mocks
 import pytest
 
-from conftest import BENCH_MAP, BOARD_MAP, BOARD_PY, library_files, read
+from conftest import BENCH_MAP, BOARD_MAP, BOARD_PY, boot_files, library_files, read
 
 S3 = BOARD_MAP
 # Pins that decide how the chip starts, and the pins of its USB socket.
@@ -190,13 +191,73 @@ def test_boot_py_lets_the_first_s3_firmware_use_a_button_module(make_board, tmp_
     h.read_until(">>> ")
     h.enter_raw()
     assert "can't go on D1" in run_err(h, "import tinkerbit\ntinkerbit.Button('D1')")
-    h.install_files({"/boot.py": read("boot.py"), "/lib/tbclock.py": read("tbclock.py")})
+    h.install_files(boot_files())
     h.exit_raw()
     h.soft_reset_run_main()
     assert "TB_BOOT" not in h.read_until(">>> ").decode()
     h.enter_raw()
     check_buttons(b, h)
     check_button_to_gnd(b, h, ("D3",))
+    check_taps(b, h, "D3")
+
+
+def check_taps(b, h, jack):
+    """tbbutton.py keeps a press that starts and ends while the program waits."""
+    pin = S3.pin(jack) if jack != "BTN" else 0
+
+    def wait(ms, presses=()):
+        """The program waits, the button goes down and up at those times; then what pressed() says twice."""
+        timers = [threading.Timer(at / 1000, act, (pin,)) for down, up in presses
+                  for at, act in ((down, b.grounded.add), (up, b.grounded.discard))]
+        h.write("import time\ntime.sleep_ms(%d)\nprint(k.pressed(), k.pressed())\n\x04" % ms)
+        [t.start() for t in timers]
+        out = h.read_until("\x04>").decode()
+        [t.join() for t in timers]
+        return out[out.index("OK") + 2:].split("\x04")[0].strip()
+
+    assert run(h, "import tinkerbit\nk = tinkerbit.Button('%s')\nprint(k.pressed())" % jack) == "False"
+    assert wait(300) == "False False"
+    assert wait(500, [(100, 230)]) == "True False", "a tap is told once"
+    assert wait(300) == "False False", "and never again"
+    assert wait(700, [(80, 200), (330, 450)]) == "True False", "two taps in one wait are one press"
+    # Held down: true at every look. The rest of a press the program already knows is not a new one.
+    b.grounded.add(pin)
+    assert wait(200) == "True True"
+    assert wait(400, [(0, 150)]) == "False False"
+
+
+def test_quick_taps_are_kept(make_board):
+    b, h = make_board(firmware="stage_b")
+    h.read_until(">>> ")
+    h.enter_raw()
+    h.install_files({"/lib/tbbutton.py": read("tbbutton.py")})
+    assert run(h, "import tbbutton") == ""
+    assert not b.timers, "no timer without a button"
+    for jack in ("D1", "BTN"):
+        check_taps(b, h, jack)
+
+
+def test_one_odd_look_is_not_a_tap(make_board):
+    b, h = make_board(firmware="stage_b")
+    h.read_until(">>> ")
+    h.enter_raw()
+    h.install_files({"/lib/tbbutton.py": read("tbbutton.py")})
+    # The timer's looks, one by one: only two in a row that say "down" are a press.
+    see = """
+import tbbutton, tinkerbit
+k = tinkerbit.Button("D1")
+looks = []
+tbbutton._down = lambda b: looks.pop(0)
+def told(*seen):
+    looks.extend(seen)
+    [tbbutton._watch(None) for _ in range(len(seen))]
+    looks.append(False)
+    return k.pressed()
+print(told(True, False, False), told(False, True, False, True, False), told(False, True, True, False))
+"""
+    no_timer = "import machine\nclass NoTimer:\n    PERIODIC = 1\n    def __init__(self, *a, **k):\n        pass\nmachine.Timer = NoTimer"
+    assert run(h, no_timer) == ""
+    assert run(h, see) == "False False True"
 
 
 def test_s3_analog_keeps_working_with_wifi_on(s3):

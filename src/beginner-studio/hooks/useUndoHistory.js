@@ -16,6 +16,11 @@ const snapshot = state => ({connections: state.connections, program: state.progr
 
 const sameSnap = (a, b) => a.connections === b.connections && a.program === b.program && a.ai === b.ai;
 
+const layout = blocks => (blocks || []).map(b => `${b.uid}(${layout(b.children)}|${layout(b.elseChildren)})`).join();
+
+/** Which parts are plugged in where, and which blocks stand where: a change of this is always its own step. */
+const shapeOf = snap => `${(snap.connections || []).map(c => `${c.id}@${c.portId}`).join()} ${layout(snap.program)}`;
+
 /**
  * Undo / redo for what the user builds: wired parts, the program and what the AI learned.
  * Paused while Edge AI is recording, which saves its examples as one step when it stops.
@@ -48,7 +53,7 @@ const useUndoHistory = (state, setState) => {
             return;
         }
         const now = Date.now();
-        if (now - h.lastAt > MERGE_MS || !h.past.length) {
+        if (now - h.lastAt > MERGE_MS || !h.past.length || shapeOf(snap) !== shapeOf(h.last)) {
             h.past.push(h.last);
             if (h.past.length > LIMIT) {
                 h.past.shift();

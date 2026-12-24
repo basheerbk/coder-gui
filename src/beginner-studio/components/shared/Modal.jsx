@@ -1,9 +1,22 @@
-import React from 'react';
+import React, {useEffect, useRef} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 
 const Modal = ({title, onClose, children, width = 720}) => {
     const {K} = useStudio();
+    const close = useRef(onClose);
+    close.current = onClose;
+
+    useEffect(() => {
+        const onKey = event => {
+            if (event.key === 'Escape') {
+                close.current();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
     return (
         <div
             role="dialog"

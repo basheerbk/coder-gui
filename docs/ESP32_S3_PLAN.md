@@ -145,7 +145,7 @@ Notes for later:
 - Once this is on the live site, a class that still has the older board cannot use Studio. The last version for it is commit `1a34a112`.
 
 ### Phase 4: New parts
-The next firmware build has library 0.4.0 in it (button modules on D1–D3). Once its `.bin` is in Studio, take `_tb_button_on_d` out of [boot.py](../firmware/micropython/boot.py): it does the same for boards that have library 0.3.0.
+The next firmware build has library 0.4.0 in it (button modules on D1–D3). Once its `.bin` is in Studio, take `_tb_button_on_d` out of [boot.py](../firmware/micropython/boot.py): it does the same for boards that have library 0.3.0. [tbbutton.py](../firmware/micropython/tbbutton.py) stays a file until the library itself keeps quick presses.
 
 In this order, each with library class, blocks, code generation, art and a template:
 1. LED strip and single pixel (the `neopixel` driver is already in the firmware)

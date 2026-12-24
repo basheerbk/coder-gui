@@ -2,9 +2,11 @@ import React, {useState} from 'react';
 
 import {COMPARE_OPS, buildSensorOptions, buildValueOptions} from '../../domain/condition';
 import {blockMeta} from '../../domain/blockMeta';
+import {stepBlock as stepOf} from '../../domain/tree';
 import {useStudio} from '../../context/StudioContext.jsx';
 import ModuleIcon from '../shared/ModuleIcon.jsx';
 
+import {DropLine, useBlockDrag} from './BlockDrag.jsx';
 import FlowConnector from './FlowConnector.jsx';
 
 const inputBase = {
@@ -712,6 +714,20 @@ const IconTile = ({iconId}) => (
     </span>
 );
 
+/** Dots that say "you can drag this". On a touch screen they are the place to grab it. */
+const Grip = () => (
+    <span className="tb-grip" title="Drag to move" style={{display: 'inline-flex', flexShrink: 0, padding: '9px 2px'}}>
+        <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true">
+            {[2, 7, 12].map(y => (
+                <React.Fragment key={y}>
+                    <circle cx="1.6" cy={y} r="1.4" fill="currentColor" />
+                    <circle cx="6.4" cy={y} r="1.4" fill="currentColor" />
+                </React.Fragment>
+            ))}
+        </svg>
+    </span>
+);
+
 const Line = ({iconId, children}) => (
     <div
         style={{
@@ -723,22 +739,20 @@ const Line = ({iconId, children}) => (
             minHeight: 52
         }}
     >
+        <Grip />
         <IconTile iconId={iconId} />
         {children}
     </div>
 );
 
-const DeleteBadge = ({onClick, inside}) => (
+const Badge = ({label, title, step, onClick, children}) => (
     <button
         type="button"
-        className="tb-del"
-        aria-label="Delete block"
-        title={inside ? 'Delete this block and everything inside it' : 'Delete this block'}
+        aria-label={label}
+        title={title}
+        data-step={step}
         onClick={onClick}
         style={{
-            position: 'absolute',
-            top: -10,
-            right: -10,
             width: 26,
             height: 26,
             borderRadius: '50%',
@@ -753,13 +767,50 @@ const DeleteBadge = ({onClick, inside}) => (
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
-            zIndex: 3,
             boxShadow: '0 2px 6px rgba(0,0,0,0.3)'
         }}
     >
-        {'×'}
+        {children}
     </button>
 );
+
+/** Move up, move down and delete: at the block's corner while it is pointed at or used with the keyboard. */
+const BlockTools = ({block, inside}) => {
+    const {program, deleteBlock, stepBlock} = useStudio();
+    const canStep = up => stepOf(program, block.uid, up) !== program;
+    const step = up => {
+        stepBlock(block.uid, up);
+        // The block was drawn again in its new place: stay on the same arrow, so it can be pressed again.
+        setTimeout(() => {
+            const at = document.querySelector(`[data-tools="${block.uid}"]`);
+            const next = at && (at.querySelector(`[data-step="${up ? 'up' : 'down'}"]`) || at.querySelector('button'));
+            if (next) {
+                next.focus();
+            }
+        }, 0);
+    };
+    return (
+        <div
+            className="tb-tools"
+            data-tools={block.uid}
+            style={{position: 'absolute', top: -12, right: -10, display: 'flex', gap: 4, zIndex: 5}}
+        >
+            {canStep(true) ? (
+                <Badge label="Move block up" title="Move up" step="up" onClick={() => step(true)}>{'↑'}</Badge>
+            ) : null}
+            {canStep(false) ? (
+                <Badge label="Move block down" title="Move down" step="down" onClick={() => step(false)}>{'↓'}</Badge>
+            ) : null}
+            <Badge
+                label="Delete block"
+                title={inside ? 'Delete this block and everything inside it' : 'Delete this block'}
+                onClick={() => deleteBlock(block.uid)}
+            >
+                {'×'}
+            </Badge>
+        </div>
+    );
+};
 
 const BranchArrow = () => (
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden style={{display: 'block'}}>
@@ -775,7 +826,8 @@ const BranchArrow = () => (
 );
 
 /** Full drop zone while a lane is empty or chosen; otherwise a small "+ add" pill. */
-const AddSlot = ({active, compact, K, onClick}) => {
+const AddSlot = ({active, over, compact, K, onClick}) => {
+    const lit = active || over;
     if (compact && !active) {
         return (
             <button
@@ -807,9 +859,9 @@ const AddSlot = ({active, compact, K, onClick}) => {
             style={{
                 width: '100%',
                 minHeight: 40,
-                border: `2px dashed ${active ? K.accent : `${K.dim}99`}`,
-                background: active ? `${K.accent}1f` : 'transparent',
-                color: active ? K.accent : K.dim,
+                border: `2px dashed ${lit ? K.accent : `${K.dim}99`}`,
+                background: lit ? `${K.accent}1f` : 'transparent',
+                color: lit ? K.accent : K.dim,
                 borderRadius: 12,
                 padding: '8px 10px',
                 fontSize: 13,
@@ -817,12 +869,41 @@ const AddSlot = ({active, compact, K, onClick}) => {
                 cursor: 'pointer'
             }}
         >
-            {active ? '← Now pick a block on the left' : '+ add a block here'}
+            {over ? 'Drop it here' : (active ? '← Now pick a block on the left' : '+ add a block here')}
         </button>
     );
 };
 
-const Lane = ({title, blocks, depth, active, K, onAdd}) => (
+/** The blocks of the program or of a lane, with the line that shows where a dragged block goes. */
+const BlockList = ({blocks, tone, parentId = '', branch = 'children', depth = 0, children}) => {
+    const {K} = useStudio();
+    const {drag} = useBlockDrag();
+    const spot = drag && drag.spot && (drag.spot.parentId || '') === parentId && drag.spot.branch === branch ?
+        drag.spot : null;
+    return (
+        <div
+            data-lane={parentId}
+            data-branch={branch}
+            style={{position: 'relative', display: 'flex', flexDirection: 'column'}}
+        >
+            {blocks.map((block, index) => (
+                <React.Fragment key={block.uid}>
+                    {index > 0 ? <FlowConnector tone={tone} /> : null}
+                    <div data-block={block.uid} style={{position: 'relative'}}>
+                        {spot && spot.beforeId === block.uid ? <DropLine K={K} top={index > 0 ? -13 : -9} /> : null}
+                        <ProgramBlock block={block} depth={depth} />
+                    </div>
+                </React.Fragment>
+            ))}
+            {spot && !spot.beforeId && blocks.length ? (
+                <div style={{position: 'relative'}}><DropLine K={K} top={7} /></div>
+            ) : null}
+            {children ? children(Boolean(spot)) : null}
+        </div>
+    );
+};
+
+const Lane = ({title, blocks, parentId, branch, depth, active, K, onAdd}) => (
     <div style={{margin: '0 12px 0 22px'}}>
         {title ? (
             <div
@@ -848,25 +929,30 @@ const Lane = ({title, blocks, depth, active, K, onAdd}) => (
                 background: K.canvas,
                 boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.18)',
                 padding: 10,
-                display: 'flex',
-                flexDirection: 'column',
                 color: K.text
             }}
         >
-            {blocks.map((child, index) => (
-                <React.Fragment key={child.uid}>
-                    {index > 0 ? <FlowConnector tone={K.dim} /> : null}
-                    <ProgramBlock block={child} depth={depth + 1} />
-                </React.Fragment>
-            ))}
-            {blocks.length ? <div style={{height: 8}} /> : null}
-            <AddSlot active={active} compact={blocks.length > 0} K={K} onClick={onAdd} />
+            <BlockList blocks={blocks} tone={K.dim} parentId={parentId} branch={branch} depth={depth + 1}>
+                {over => (
+                    <React.Fragment>
+                        {blocks.length ? <div style={{height: 16}} /> : null}
+                        <AddSlot
+                            active={active}
+                            over={over && !blocks.length}
+                            compact={blocks.length > 0}
+                            K={K}
+                            onClick={onAdd}
+                        />
+                    </React.Fragment>
+                )}
+            </BlockList>
         </div>
     </div>
 );
 
 const ProgramBlock = ({block, depth = 0}) => {
-    const {connections, ai, deleteBlock, updateParam, setBlockPart, setAddTarget, addTarget, K} = useStudio();
+    const {connections, ai, updateParam, setBlockPart, setAddTarget, addTarget, K} = useStudio();
+    const {drag, grab} = useBlockDrag();
     const meta = blockMeta(block, connections, K);
     const isContainer = block.type === 'repeat' || block.type === 'if_then';
     const isIf = block.type === 'if_then';
@@ -887,8 +973,10 @@ const ProgramBlock = ({block, depth = 0}) => {
         <div style={{animation: depth === 0 ? 'tbSlideIn 0.2s ease' : undefined}}>
             <div
                 className="tb-block"
+                onPointerDown={e => grab(e, {uid: block.uid}, meta)}
                 style={{
                     position: 'relative',
+                    opacity: drag && drag.what.uid === block.uid ? 0.35 : 1,
                     borderRadius: isContainer ? 16 : 14,
                     background: meta.color,
                     color: '#fff',
@@ -912,6 +1000,8 @@ const ProgramBlock = ({block, depth = 0}) => {
                     <Lane
                         title={isIf ? 'then' : null}
                         blocks={children}
+                        parentId={block.uid}
+                        branch="children"
                         depth={depth}
                         active={targetChildren}
                         K={K}
@@ -923,6 +1013,8 @@ const ProgramBlock = ({block, depth = 0}) => {
                         <Lane
                             title="otherwise"
                             blocks={elseChildren}
+                            parentId={block.uid}
+                            branch="else"
                             depth={depth}
                             active={targetElse}
                             K={K}
@@ -950,10 +1042,13 @@ const ProgramBlock = ({block, depth = 0}) => {
                         {'+ otherwise…'}
                     </button>
                 ) : null}
-                <DeleteBadge inside={isContainer && (children.length + elseChildren.length) > 0} onClick={() => deleteBlock(block.uid)} />
+                {drag ? null : (
+                    <BlockTools block={block} inside={isContainer && (children.length + elseChildren.length) > 0} />
+                )}
             </div>
         </div>
     );
 };
 
+export {BlockList};
 export default ProgramBlock;

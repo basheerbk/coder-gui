@@ -14,6 +14,7 @@ stay in [RESULTS.md](RESULTS.md), and its code is in the git history before 2026
 | `lib/tinkerbit/cloud.py` | Cloud API (`begin/set/send/alert/switch/slider/connected/status/end`). |
 | `lib/ssd1306.py` | OLED driver, vendored from micropython-lib (MIT). |
 | `tbai.py` | Edge AI on the board. Studio writes it to `/lib/tbai.py`; it is not frozen into the firmware yet. |
+| `tbbutton.py` | Keeps a quick press of a button that comes while the program waits. Studio writes it to `/lib/tbbutton.py` and `boot.py` starts it. |
 | `tbclock.py` | The board's clock, for the Cloud. Studio writes it to `/lib/tbclock.py` and `boot.py` starts it. |
 | `boot.py` | Motor pins LOW at boot; button modules on D1–D3 for the first S3 firmware (library 0.3.0); serial safe mode (`TB_SAFE`) on stock MicroPython. |
 | `main.py` | Default program: short blink, `info()`, exits within 1 s. |

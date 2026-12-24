@@ -143,6 +143,12 @@ if not _tb_check:
     except Exception as e:
         print("TB_BOOT button:", e)
     try:
+        import tbbutton
+
+        del tbbutton
+    except Exception as e:
+        print("TB_BOOT taps:", e)
+    try:
         import tbclock
 
         tbclock.start()

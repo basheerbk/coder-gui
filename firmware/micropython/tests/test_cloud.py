@@ -5,7 +5,7 @@ import time
 import board_sim
 import pytest
 
-from conftest import BENCH, gpio, read
+from conftest import BENCH, boot_files, gpio, read
 
 CONFIG = {
     "wifi_ssid": "test-ssid",
@@ -26,7 +26,9 @@ def stage_b(make_board, config=True, jack_map=None):
     b, h = make_board(firmware="stage_b", jack_map=jack_map)
     h.read_until(">>> ")
     h.enter_raw()
-    h.install_files({"/lib/tbclock.py": read("tbclock.py")})
+    files = boot_files()
+    del files["/boot.py"]  # a test that wants it writes it itself
+    h.install_files(files)
     if config:
         h.install_files({"/config.json": json.dumps(CONFIG)})
     return b, h

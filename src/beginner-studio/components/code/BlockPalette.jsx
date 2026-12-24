@@ -6,13 +6,16 @@ import {buildSensorOptions, ifParamsFor} from '../../domain/condition';
 import {CONTROL_BLOCKS, moduleById} from '../../domain/modules';
 import {copyTag, partName} from '../../domain/partCopies';
 import {SILENT_READS} from '../../domain/sensorReads';
+import {useBlockDrag} from './BlockDrag.jsx';
 import EmptyState from '../shared/EmptyState.jsx';
 import ModuleIcon from '../shared/ModuleIcon.jsx';
 
-const MiniNode = ({color, iconId, label, onClick}) => (
+const MiniNode = ({color, iconId, label, onClick, onGrab}) => (
     <button
         type="button"
+        title="Drag it into your program, or click to add it at the end"
         onClick={onClick}
+        onPointerDown={onGrab}
         style={{
             width: '100%',
             textAlign: 'left',
@@ -20,7 +23,9 @@ const MiniNode = ({color, iconId, label, onClick}) => (
             border: 'none',
             borderRadius: 12,
             padding: '8px 10px',
-            cursor: 'pointer',
+            cursor: 'grab',
+            // A finger still scrolls the list up and down; sideways drags the block.
+            touchAction: 'pan-y',
             background: color,
             boxShadow: `0 3px 0 ${color}99`,
             display: 'flex',
@@ -101,6 +106,7 @@ const BlockPalette = () => {
         setView,
         K
     } = useStudio();
+    const {grab} = useBlockDrag();
 
     const sensorOptions = buildSensorOptions(connections);
     const groups = connections.map(conn => {
@@ -118,17 +124,16 @@ const BlockPalette = () => {
             buttons.push({
                 key: `${conn.id}_if_${opt.id}`,
                 meta: paletteChipMeta('if_then', {label, moduleId: mod.id}),
-                onClick: () => addBlock('if_then', {params: ifParamsFor(opt)})
+                type: 'if_then',
+                extras: {params: ifParamsFor(opt)}
             });
         });
         (mod.actions || []).filter(action => SILENT_READS.indexOf(action.type) === -1).forEach(action => {
             buttons.push({
                 key: `${conn.id}_${action.type}`,
                 meta: paletteChipMeta(action.type, {moduleId: mod.id, tag}),
-                onClick: () => addBlock(action.type, {
-                    cid: conn.id,
-                    params: Object.assign({}, action.params || {})
-                })
+                type: action.type,
+                extras: {cid: conn.id, params: Object.assign({}, action.params || {})}
             });
         });
         return buttons.length ? {key: conn.id, mod, name: partName(conn, connections), buttons} : null;
@@ -141,7 +146,8 @@ const BlockPalette = () => {
             buttons: [{
                 key: 'ai_if',
                 meta: Object.assign(paletteChipMeta('if_then', {label: 'If the AI thinks it is…'}), {iconId: 'ai'}),
-                onClick: () => addBlock('if_then', {params: ifParamsFor(smart)})
+                type: 'if_then',
+                extras: {params: ifParamsFor(smart)}
             }]
         });
     }
@@ -231,7 +237,8 @@ const BlockPalette = () => {
                                     color={btn.meta.color}
                                     iconId={btn.meta.iconId}
                                     label={btn.meta.label}
-                                    onClick={btn.onClick}
+                                    onClick={() => addBlock(btn.type, btn.extras)}
+                                    onGrab={e => grab(e, {type: btn.type, extras: btn.extras}, btn.meta)}
                                 />
                             ))}
                         </div>
@@ -239,13 +246,15 @@ const BlockPalette = () => {
                 ) : (
                     CONTROL_BLOCKS.map(ctrl => {
                         const meta = paletteChipMeta(ctrl.type);
+                        const extras = {params: Object.assign({}, ctrl.params || {})};
                         return (
                             <MiniNode
                                 key={ctrl.type}
                                 color={meta.color}
                                 iconId={meta.iconId}
                                 label={meta.label}
-                                onClick={() => addBlock(ctrl.type, {params: Object.assign({}, ctrl.params || {})})}
+                                onClick={() => addBlock(ctrl.type, extras)}
+                                onGrab={e => grab(e, {type: ctrl.type, extras}, meta)}
                             />
                         );
                     })

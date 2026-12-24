@@ -48,6 +48,12 @@ def read(rel):
 LIBRARY_MODULES = ("__init__", "board", "rc522", "max30102", "ble")
 
 
+def boot_files():
+    """What Studio puts on every board, because the library in its firmware is older than these."""
+    return {path: read(name) for path, name in (
+        ("/boot.py", "boot.py"), ("/lib/tbbutton.py", "tbbutton.py"), ("/lib/tbclock.py", "tbclock.py"))}
+
+
 def library_files(with_main=True, board_py=BOARD_PY):
     files = {"/lib/tinkerbit/%s.py" % m: read("lib/tinkerbit/%s.py" % m) for m in LIBRARY_MODULES}
     files["/lib/tinkerbit/board.py"] = read(board_py)
@@ -55,9 +61,8 @@ def library_files(with_main=True, board_py=BOARD_PY):
         "/lib/ssd1306.py": read("lib/ssd1306.py"),
         # Edge AI is not frozen into the firmware yet: Studio writes it as a file.
         "/lib/tbai.py": read("tbai.py"),
-        "/lib/tbclock.py": read("tbclock.py"),
-        "/boot.py": read("boot.py"),
     })
+    files.update(boot_files())
     if with_main:
         files["/main.py"] = read("main.py")
     return files

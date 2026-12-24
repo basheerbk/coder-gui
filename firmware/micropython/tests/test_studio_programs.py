@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from conftest import BOARD_MAP, PROTO, always_model, read
+from conftest import BOARD_MAP, PROTO, always_model, boot_files, read
 
 # Test values only, like test_cloud.py: never a real network or device key.
 CLOUD_CONFIG = {
@@ -63,7 +63,7 @@ def start_board(make_board):
     b, h = make_board(firmware="stage_b")
     h.read_until(">>> ")
     h.enter_raw()
-    return b, h, {"/boot.py": read("boot.py"), "/lib/tbclock.py": read("tbclock.py")}
+    return b, h, boot_files()
 
 
 def run_program(make_board, code):

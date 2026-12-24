@@ -14,11 +14,13 @@ import {playConnect, playDisconnect, playTick} from '../domain/sound';
 import {templateById} from '../domain/templates';
 import {persistTheme} from '../domain/tokens';
 import {
-    appendBlock,
     createBlock,
     deleteBlockById,
     deleteBlocksByCid,
+    insertBlock,
+    moveBlock,
     setBlockCid,
+    stepBlock,
     updateBlockParams
 } from '../domain/tree';
 
@@ -81,7 +83,7 @@ const useStudioActions = (state, setState) => {
                 playConnect();
                 return Object.assign({}, prev, {
                     connections,
-                    program: starter ? appendBlock(prev.program, starter, null) : prev.program,
+                    program: starter ? insertBlock(prev.program, starter) : prev.program,
                     selectedModule: null,
                     flashPortId: home,
                     wireHint,
@@ -146,7 +148,7 @@ const useStudioActions = (state, setState) => {
             const conn = Object.assign(plug, clearOffset(plug, prev.connections), {bendX: null, bendY: null});
             const connections = prev.connections.concat([conn]);
             const starter = starterBlock(mod, conn, connections);
-            const program = starter ? appendBlock(prev.program, starter, null) : prev.program;
+            const program = starter ? insertBlock(prev.program, starter) : prev.program;
             let wireHint = null;
             if (already) {
                 wireHint = `${partName(conn, connections)} added. It has its own blocks and reading.`;
@@ -182,7 +184,8 @@ const useStudioActions = (state, setState) => {
         });
     }, [setState]);
 
-    const addBlock = useCallback((type, extras) => {
+    /** Adds a block where it was dropped, else where the student chose, else at the end. */
+    const addBlock = useCallback((type, extras, spot) => {
         setState(prev => {
             playTick();
             let nextExtras = extras || {};
@@ -203,10 +206,20 @@ const useStudioActions = (state, setState) => {
             }
             const block = createBlock(type, nextExtras);
             return Object.assign({}, prev, {
-                program: appendBlock(prev.program, block, prev.addTarget),
+                program: insertBlock(prev.program, block, spot || prev.addTarget),
                 addTarget: null
             });
         });
+    }, [setState]);
+
+    const moveBlockTo = useCallback((blockId, spot) => {
+        playTick();
+        setState(prev => Object.assign({}, prev, {program: moveBlock(prev.program, blockId, spot)}));
+    }, [setState]);
+
+    const stepBlockBy = useCallback((blockId, up) => {
+        playTick();
+        setState(prev => Object.assign({}, prev, {program: stepBlock(prev.program, blockId, up)}));
     }, [setState]);
 
     const deleteBlock = useCallback(blockId => {
@@ -300,6 +313,8 @@ const useStudioActions = (state, setState) => {
         connectToPort,
         disconnect,
         addBlock,
+        moveBlock: moveBlockTo,
+        stepBlock: stepBlockBy,
         deleteBlock,
         updateParam,
         setBlockPart,

@@ -1,5 +1,5 @@
 import {blockMeta, paletteChipMeta} from '../../../src/beginner-studio/domain/blockMeta';
-import {appendBlock} from '../../../src/beginner-studio/domain/tree';
+import {insertBlock} from '../../../src/beginner-studio/domain/tree';
 import {buildSensorOptions, buildValueOptions} from '../../../src/beginner-studio/domain/condition';
 import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 import {dark} from '../../../src/beginner-studio/domain/tokens';
@@ -84,7 +84,7 @@ describe('values are always ones the program has', () => {
 describe('adding blocks', () => {
     test('a block added into an If that was deleted lands at the end instead of vanishing', () => {
         const program = [block('wait', {seconds: 1})];
-        const next = appendBlock(program, block('set_on', {on: true}), {parentId: 'gone', branch: 'children'});
+        const next = insertBlock(program, block('set_on', {on: true}), {parentId: 'gone', branch: 'children'});
         expect(next.map(b => b.type)).toEqual(['wait', 'set_on']);
     });
 

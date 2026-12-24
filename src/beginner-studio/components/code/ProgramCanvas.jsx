@@ -3,9 +3,9 @@ import React from 'react';
 import {useStudio} from '../../context/StudioContext.jsx';
 import EmptyState from '../shared/EmptyState.jsx';
 
-import FlowConnector from './FlowConnector.jsx';
+import {useBlockDrag} from './BlockDrag.jsx';
 import PanelToggles from './PanelToggles.jsx';
-import ProgramBlock from './ProgramBlock.jsx';
+import {BlockList} from './ProgramBlock.jsx';
 
 const LoopIcon = ({size = 14}) => (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -108,6 +108,7 @@ const ForeverFrame = ({K, children}) => (
 
 const ProgramCanvas = () => {
     const {program, clearProgram, setView, connections, K} = useStudio();
+    const {drag} = useBlockDrag();
 
     return (
         <div
@@ -148,6 +149,7 @@ const ProgramCanvas = () => {
                 </button>
             </div>
             <div
+                data-program
                 style={{
                     flex: 1,
                     overflowY: 'auto',
@@ -159,23 +161,16 @@ const ProgramCanvas = () => {
             >
                 {program.length === 0 ? (
                     <EmptyState
-                        title="Your program is empty"
+                        title={drag && drag.spot ? 'Drop it here' : 'Your program is empty'}
                         hint={connections.length ?
-                            'Click a block on the left to add it.' :
+                            'Drag a block here from the left, or click it.' :
                             'Add parts in Build, then come back to add blocks.'}
                         actionLabel={connections.length ? null : 'Go to Build'}
                         onAction={connections.length ? null : () => setView('build')}
                     />
                 ) : (
                     <ForeverFrame K={K}>
-                        <div style={{position: 'relative', display: 'flex', flexDirection: 'column'}}>
-                            {program.map((block, index) => (
-                                <React.Fragment key={block.uid}>
-                                    {index > 0 ? <FlowConnector tone={K.accent} /> : null}
-                                    <ProgramBlock block={block} />
-                                </React.Fragment>
-                            ))}
-                        </div>
+                        <BlockList blocks={program} tone={K.accent} />
                     </ForeverFrame>
                 )}
             </div>
