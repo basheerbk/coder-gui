@@ -2,10 +2,10 @@
 
 Boards running Studio-generated firmware talk MQTT to Mosquitto on `api.tinkerbit.io`.
 This service owns devices, readings, controls, dashboards, rules and alerts, and serves
-the `/iot` web app through the Vercel rewrite `/api/iot/*` -> `https://api.tinkerbit.io/iot/v1/*`.
+the `/iot` web app: nginx hands `https://www.tinkerbit.io/api/iot/*` to `/iot/v1/*` here.
 
 ```
-board ──mqtts:8883──┐                       ┌── /iot/v1/*  (Vercel rewrite, tb_session cookie)
+board ──mqtts:8883──┐                       ┌── /iot/v1/*  (from /api/iot/*, tb_session cookie)
 board ──wss:443/mqtt┤ nginx ─► Mosquitto ◄──┤ tinkerbit-iot (Node 22, SQLite WAL)
                     │         (dynsec)      └── /iot/v1/live (WebSocket, single-use ticket)
 ```
@@ -44,8 +44,8 @@ answers 401; use the real sign-in locally or `AUTH_DISABLED=1` for UI work.
 3. **Security group**: inbound TCP 80, 443, 8883 (keep 22 restricted to your IP).
 4. **S3 bucket** for backups (versioning + 90-day lifecycle) and an **instance role**
    allowing `s3:PutObject` on `arn:aws:s3:::<bucket>/tinkerbit-iot/*`.
-5. **Vercel**: `AUTH_SECRET` must match `/etc/tinkerbit-iot/env`; the rewrites in
-   `vercel.json` must be deployed.
+5. **Website** (`services/site`, same server): `AUTH_SECRET` in `/etc/tinkerbit-site/env` must match
+   `/etc/tinkerbit-iot/env`.
 
 ## Install / upgrade
 
@@ -109,7 +109,8 @@ boards automatically when they flood (120 dropped messages in 10 minutes).
 - Device token: owner presses *Regenerate token* (old token is kicked immediately).
 - Ingest/admin MQTT passwords: `mosquitto_ctrl … dynsec setClientPassword tb-ingest <new>`,
   update `/etc/tinkerbit-iot/env`, `systemctl restart tinkerbit-iot`.
-- `AUTH_SECRET`: change on Vercel and in the env file together (signs everyone out).
+- `AUTH_SECRET`: change in `/etc/tinkerbit-iot/env` and `/etc/tinkerbit-site/env` together, then restart
+  `tinkerbit-iot` and `tinkerbit-site` (signs everyone out).
 
 **Pause the whole feature**: set `IOT_ENABLED=0` and restart; the API answers 503 and
 boards stay connected to the broker but nothing is stored.

@@ -32,7 +32,7 @@ curl http://13.127.144.30/api/compile/health
 
 ## GUI
 
-The Vercel site proxies `/api/compile` to the EC2 host (`vercel.json`). Local dev proxies via webpack (`COMPILE_PROXY_TARGET`, default `http://13.127.144.30`).
+nginx hands `/api/compile` of the website to this service on the same server. Local dev proxies via webpack (`COMPILE_PROXY_TARGET`, default `http://13.127.144.30`).
 
 - Arduino Uno: Web Serial + STK500 in the browser
 - ESP32 / ESP32-S3: Web Serial + esptool-js in the browser

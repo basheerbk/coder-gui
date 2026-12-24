@@ -265,7 +265,7 @@ flowchart LR
 
 ### 4.1 Pages and hosting
 
-Webpack writes several HTML apps into `build/` ([webpack.config.js](webpack.config.js)). [vercel.json](vercel.json) maps clean URLs onto those files and sets security headers (no iframe, no sniff).
+Webpack writes several HTML apps into `build/` ([webpack.config.js](webpack.config.js)). The site runs on our own AWS server: nginx sends the files, and the small service in [services/site](services/site/readme.md) decides who may open which page. A push to `main` goes live there by itself. [vercel.json](vercel.json) holds the same routes and headers for the old copy on Vercel.
 
 | URL | Built as | Purpose |
 |-----|----------|---------|
@@ -282,7 +282,7 @@ Local development is usually `http://127.0.0.1:8601`.
 
 - [middleware.js](middleware.js) redirects `/ide`, `/ide.html` and the IDE example pages (`blocks-only.html`, `compatibility-testing.html`, `player.html`) to `/beginner` with a 302, before any sign-in check.
 - webpack bakes the same value into the pages ([advanced-mode.js](src/lib/advanced-mode.js)). The IDE page sends itself to `/beginner` (this also covers local dev, which has no middleware), the Choose page shows Advanced as paused, and the Beginner menu hides "Switch mode".
-- To unlock: set `ADVANCED_MODE=on` in the Vercel project and redeploy, or run `ADVANCED_MODE=on npm start` locally. The IDE code and its build stay in place; the IDE build also copies `static/`, which Beginner needs for the bundled firmware.
+- To unlock: add `ADVANCED_MODE=on` to [build.env](services/site/deploy/build.env) and to `/etc/tinkerbit-site/env` on the server, or run `ADVANCED_MODE=on npm start` locally. The IDE code and its build stay in place; the IDE build also copies `static/`, which Beginner needs for the bundled firmware.
 
 [middleware.js](middleware.js) also runs on `/choose`, `/beginner`, `/ide`, and `/iot` for sign-in. If auth is on and the session cookie is missing, the request goes to `/login?next=...`. If auth is off, the pages open. If auth is on but `AUTH_SECRET` or `GOOGLE_CLIENT_ID` is missing, login fails closed.
 
@@ -398,7 +398,7 @@ Flash baud stays **115200**. Faster rates fail on common CP210x chips; the ESP32
 
 **Server.** [services/compile-api/server.js](services/compile-api/server.js) listens on localhost. `GET /health` → `{ ok: true }`. `POST /api/compile` accepts only the three FQBNs and a sketch up to 128 KB. It writes a temp sketch, runs `arduino-cli`, deletes the folder. Uno → HEX. ESP32 → flash images plus a cleared OTA-data region so the new app boots. Blynk headers add the Blynk library path if that folder exists on the machine. Sensor libraries (ESP32Servo, SSD1306, MFRC522, MAX3010x) must already be installed there.
 
-> **Transport.** Vercel rewrites `/api/compile` to `https://api.tinkerbit.io/api/compile`, so sketches are encrypted all the way to the EC2 host. Beginner's Cloud projects never send the WiFi password or device key to any server: they go to the board's `/config.json` over USB. `/devices/*` and `/extensions/*` are public static files and still go to `http://13.127.144.30`.
+> **Transport.** nginx hands `/api/compile` to the compiler on the same server, so sketches are encrypted all the way to it. Beginner's Cloud projects never send the WiFi password or device key to any server: they go to the board's `/config.json` over USB. `/devices/*` and `/extensions/*` are public static files on that server too.
 
 ### 4.6 TinkerBit Cloud (IoT)
 
@@ -409,7 +409,7 @@ flowchart LR
   board[TinkerBit ESP32-S3] -- "MQTT TLS 8883 (or WSS 443)" --> mosq[Mosquitto + dynamic security]
   mosq -- "internal 1883" --> api[iot-api Node service]
   api --> db[(SQLite)]
-  browser["/iot and Studio"] -- "/api/iot/* via Vercel" --> nginx[nginx api.tinkerbit.io]
+  browser["/iot and Studio"] -- "/api/iot/*" --> nginx[nginx on our server]
   nginx --> api
   browser -- "wss live ticket" --> nginx
 ```
@@ -425,7 +425,7 @@ flowchart LR
 | Add Cloud | [CloudAddDialog.jsx](src/beginner-studio/components/cloud/CloudAddDialog.jsx) | Adds the Cloud part (lists parts in the way), then opens the Cloud page |
 | Going live | [useCloudLive.js](src/beginner-studio/hooks/useCloudLive.js), [cloudProgress.js](src/beginner-studio/domain/cloudProgress.js) | Reads the board's USB messages and polls the Cloud service after a Cloud upload |
 | Dashboard | [src/iot/](src/iot/) | TinkerBit Cloud, in the brand look (light by default, dark in the account menu; tokens in [theme.js](src/iot/theme.js)). Boards list, one board page (controls first, then readings, chart, alerts with a "Tell me when…" rule builder, and board settings), widget grid (drag to move, drag the corner to resize, tap a tile for a settings panel with live preview; layout is a flowing grid so phones and desktops share it), alert rules, settings, data export/delete |
-| Browser client | [src/lib/iot-api.js](src/lib/iot-api.js) | Same-origin `/api/iot/*` (Vercel rewrite → `https://api.tinkerbit.io/iot/v1/*`; dev proxy → `127.0.0.1:20114`) |
+| Browser client | [src/lib/iot-api.js](src/lib/iot-api.js) | Same-origin `/api/iot/*` (nginx → `127.0.0.1:20114/iot/v1/*` on the server; the dev proxy goes to `127.0.0.1:20114` too) |
 
 Rules the software enforces:
 
@@ -581,7 +581,7 @@ Still open: the jacks with real modules, Cloud (memory and 24-hour stability), E
 | Topic | Path |
 |-------|------|
 | Page build | [webpack.config.js](webpack.config.js) |
-| Host routes and headers | [vercel.json](vercel.json) |
+| Website on our server: routes, headers, sign-in, updates | [services/site/](services/site/) |
 | Login gate | [middleware.js](middleware.js) |
 | Google session | [api/auth/](api/auth/), [lib/auth/session.mjs](lib/auth/session.mjs) |
 | Beginner Studio | [src/beginner-studio/](src/beginner-studio/) |

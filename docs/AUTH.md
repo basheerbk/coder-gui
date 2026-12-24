@@ -9,12 +9,12 @@ The IDE and mode pages are gated behind Google OAuth. Guests who open `/choose`,
    - `https://www.tinkerbit.io/api/auth/callback`
    - `http://127.0.0.1:3000/api/auth/callback` (local `vercel dev`)
 3. Copy `.env.example` → `.env.local` (never commit secrets).
-4. Set Vercel project env vars:
+4. Settings on our server, in `/etc/tinkerbit-site/env` (see `services/site/readme.md`):
    - `GOOGLE_CLIENT_ID`
-   - `GOOGLE_CLIENT_SECRET`
-   - `AUTH_SECRET` (32+ random characters)
+   - `GOOGLE_CLIENT_SECRET`: put it in with `sudo /opt/tinkerbit-site/bin/settings`
+   - `AUTH_SECRET` (32+ random characters, the same as in `/etc/tinkerbit-iot/env`)
    - `AUTH_BASE_URL=https://www.tinkerbit.io`
-   - `CLARITY_ID` (Microsoft Clarity project ID; optional)
+5. `CLARITY_ID` (Microsoft Clarity project ID, optional) goes into `services/site/deploy/build.env`; it is public.
 
 ## Local
 
@@ -27,7 +27,7 @@ npx vercel dev
 
 `npm start` (webpack-dev-server) alone does **not** run middleware. On localhost it will warn and continue if `/api/auth` is unreachable. For a real login test, use `vercel dev`.
 
-Optional non-production bypass: `AUTH_DISABLED=1` (ignored when `VERCEL_ENV=production`).
+Optional non-production bypass: `AUTH_DISABLED=1` (ignored when `NODE_ENV` or `VERCEL_ENV` is `production`).
 
 ## Routes
 
