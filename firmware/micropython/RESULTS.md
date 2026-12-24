@@ -452,3 +452,4 @@ level a module would give.
 | Cloud, Phone Lamp from the live Studio, first try on a real S3 (24 December 2026, by the user) | refused: the broker logs "certificate unknown" every 8 s. The board's clock said 1 January 2000, 00:18 |
 | The same board with its clock set by hand | connected 8 s after the start |
 | With `tbclock.py`, clock set back to the year 2000, no `utc` in `/config.json` | refused after 3.0 s (0x801A), clock set after 3.2 s, connected after 11 s; started again with the right clock: 6 s |
+| Cloud, Phone Lamp from the live Studio with the fix (24 December 2026, by the user) | online on the first try, 8 presses of Switch 1, all confirmed by the board, and the LED module on D1 follows the switch |
