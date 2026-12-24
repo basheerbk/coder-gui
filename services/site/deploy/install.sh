@@ -88,7 +88,7 @@ back() {
     put_nginx "$OLD"
     switch_to "$OLD"
   else
-    rm -f "$CONF"
+    rm -f "$CONF" "$BASE/current"
     systemctl disable --now --quiet tinkerbit-site || true
   fi
   nginx -t 2>/dev/null && systemctl reload nginx
