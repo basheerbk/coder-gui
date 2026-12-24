@@ -103,7 +103,8 @@ rm -f /tmp/tinkerbit-site-nginx
 systemctl reload nginx
 sleep 1
 ask() { curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve www.tinkerbit.io:443:127.0.0.1 "https://www.tinkerbit.io$1"; }
-[ "$(ask /)$(ask /login)$(ask /beginner)$(ask /beginner.html)" = 200200302302 ] || back "the pages do not answer as they should"
+[ "$(ask /) $(ask /login) $(ask /beginner) $(ask /beginner.html) $(ask /beginner.html.gz)" = "200 200 302 302 404" ] \
+  || back "the pages do not answer as they should"
 
 ln -sfn ../current/deploy/settings.sh "$BASE/bin/settings"
 ln -sfn ../current/deploy/cert.sh "$BASE/bin/cert"
