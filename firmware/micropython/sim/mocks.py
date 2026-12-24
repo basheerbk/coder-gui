@@ -332,6 +332,24 @@ def build(board):
             return -1
         return us
 
+    class RTC:
+        def datetime(self, t=None):
+            if t is None:
+                y, month, d, h, m, s = board.clock()
+                return (y, month, d, 0, h, m, s, 0)
+            board.set_clock((t[0], t[1], t[2], t[4], t[5], t[6]))
+
+    class Timer:
+        ONE_SHOT, PERIODIC = 0, 1
+
+        def __init__(self, id, *, mode=PERIODIC, period=-1, callback=None):
+            self.id = id
+            board.timers[id] = {"due": board.ticks_ms() + period, "period": period if mode else 0,
+                                "callback": callback, "timer": self}
+
+        def deinit(self):
+            board.timers.pop(self.id, None)
+
     def reset():
         board.machine_reset()
 
@@ -348,6 +366,8 @@ def build(board):
         SPI=SPI,
         SoftSPI=SPI,
         UART=UART,
+        RTC=RTC,
+        Timer=Timer,
         time_pulse_us=time_pulse_us,
         reset=reset,
         soft_reset=soft_reset,
@@ -443,6 +463,33 @@ def build(board):
 
         def scan(self):
             return []
+
+    # ---------------- socket: a web server that gives board.web_answer ----------------
+    class Socket:
+        def __init__(self, *a):
+            self.answer = b""
+
+        def settimeout(self, seconds):
+            pass
+
+        def connect(self, address):
+            board.web_asked.append(address)
+            if board.web_answer is None:
+                raise OSError(113)
+
+        def send(self, data):
+            self.answer = board.web_answer
+            return len(data)
+
+        def recv(self, n):
+            part, self.answer = self.answer[:n], self.answer[n:]
+            return part
+
+        def close(self):
+            pass
+
+    mods["socket"] = _module("socket", socket=Socket,
+                             getaddrinfo=lambda host, port, *a: [(2, 1, 0, "", (host, port))])
 
     mods["network"] = _module("network", WLAN=WLAN, STA_IF=0, AP_IF=1, hostname=lambda n=None: "tinkerbit")
 

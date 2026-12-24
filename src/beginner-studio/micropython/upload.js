@@ -55,6 +55,14 @@ class NoMicroPythonError extends Error {
 
 const encoder = new TextEncoder();
 
+// The board has no battery for its clock, and the Cloud's certificate is only valid from a
+// certain date: cloud.begin() starts the clock from the time of this upload.
+const utcNow = () => {
+    const now = new Date();
+    return [now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(),
+        now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds()];
+};
+
 const quiet = () => {};
 
 // Run task(link, info) on a board that answered as MicroPython; the link is always closed.
@@ -152,7 +160,8 @@ const uploadMicroPython = ({port, source, library, config, aiModel, onProgress, 
 
         if (config) {
             progress('Sending the Cloud settings…', 80);
-            await link.writeFile(CONFIG_PATH, encoder.encode(JSON.stringify(config)));
+            const settings = Object.assign({}, config, {utc: utcNow()});
+            await link.writeFile(CONFIG_PATH, encoder.encode(JSON.stringify(settings)));
             log(`Wrote the Cloud settings to ${CONFIG_PATH}\r\n`);
         } else {
             const out = await link.run(removeFiles([CONFIG_PATH]));

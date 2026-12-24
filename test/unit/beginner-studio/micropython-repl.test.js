@@ -477,7 +477,11 @@ describe('TinkerBit firmware and Cloud settings', () => {
             onProgress: text => steps.push(text)
         });
         expect(result.programError).toBe('');
-        expect(JSON.parse(board.files[CONFIG_PATH])).toEqual(CLOUD_CONFIG);
+        const written = JSON.parse(board.files[CONFIG_PATH]);
+        const [year, month, day, hour, minute, second] = written.utc;
+        expect(Math.abs(Date.now() - Date.UTC(year, month - 1, day, hour, minute, second))).toBeLessThan(60000);
+        delete written.utc;
+        expect(written).toEqual(CLOUD_CONFIG);
         expect(board.files['/main.py']).not.toContain(CLOUD_CONFIG.wifi_password);
         expect(board.files['/main.py']).not.toContain(CLOUD_CONFIG.token);
         const shown = logs.concat(steps).join('');

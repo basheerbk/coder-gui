@@ -22,6 +22,7 @@ import os
 import re
 import threading
 import time
+from datetime import datetime, timedelta
 import traceback
 import types
 
@@ -61,6 +62,10 @@ DEFAULT_BOOT_PY = (
 )
 
 # CPython modules that behave like their MicroPython counterparts for our purposes.
+# What http://api.tinkerbit.io/ answers.
+WEB_ANSWER = (b"HTTP/1.1 301 Moved Permanently\r\nServer: nginx\r\nDate: Thu, 24 Dec 2026 15:38:26 GMT\r\n"
+              b"Content-Type: text/html\r\n\r\n")
+
 REAL_MODULES = {
     "json": "json", "ujson": "json", "math": "math", "cmath": "cmath", "array": "array",
     "binascii": "binascii", "ubinascii": "binascii", "struct": "struct", "ustruct": "struct",
@@ -179,6 +184,13 @@ class Board:
         self.cloud_lines = []
         self.cloud_skew_ms = 0
         self.cloud_broker_down = False
+        # The dates on the server's certificate, checked against the board's own clock.
+        self.cloud_cert = ((2026, 11, 1, 13, 45, 9), (2027, 1, 30, 13, 45, 8))
+        self.web_answer = WEB_ANSWER
+        self.web_asked = []
+        self.set_clock((2000, 1, 1, 0, 0, 0))
+        self.timers = {}
+        self._in_timer = False
         self.cwd = "/"
 
         self.modules = {}
@@ -289,10 +301,34 @@ class Board:
     def ticks_us(self):
         return int((time.perf_counter() - self.boot_epoch_us) * 1e6)
 
+    def clock(self):
+        t = self._clock_was + timedelta(seconds=time.monotonic() - self._clock_set_at)
+        return (t.year, t.month, t.day, t.hour, t.minute, t.second)
+
+    def set_clock(self, utc):
+        self._clock_was = datetime(*utc)
+        self._clock_set_at = time.monotonic()
+
+    def run_timers(self):
+        """Timer callbacks run between the steps of the program, one at a time."""
+        for id, t in list(self.timers.items()):
+            if self._in_timer or self.ticks_ms() < t["due"]:
+                continue
+            if t["period"]:
+                t["due"] = self.ticks_ms() + t["period"]
+            else:
+                self.timers.pop(id, None)
+            self._in_timer = True
+            try:
+                t["callback"](t["timer"])
+            finally:
+                self._in_timer = False
+
     def sleep(self, seconds):
         end = time.monotonic() + max(0.0, seconds) * self.time_scale
         while True:
             self.check()
+            self.run_timers()
             left = end - time.monotonic()
             if left <= 0:
                 return
@@ -571,6 +607,7 @@ class Board:
         self.pwm.clear()
         self.wifi.clear()
         self.wifi_connected = False
+        self.timers.clear()
         # A soft reset turns Bluetooth off (mp_bluetooth_deinit).
         self.ble = _ble_state()
         self.cwd = "/"
@@ -598,6 +635,8 @@ class Board:
             self.boot_epoch = time.monotonic()
             self.boot_epoch_us = time.perf_counter()
             self.reset_cause = cause
+            if cause != mocks.SOFT_RESET:
+                self.set_clock((2000, 1, 1, 0, 0, 0))
             self.mode = "friendly"
             self.boots += 1
             if download or self.boot_held:
@@ -837,11 +876,15 @@ class Board:
             if not c["client"]:
                 c["client"] = True
                 self.cloud_lines.append("Cloud: connecting to mqtts://%s:%d" % (c["host"], c["port"]))
-            c["connected"] = True
-            c["state"] = 3
-            self.cloud_publish("status", '{"s":"online","fw":"%s","rssi":-55,"boot":"%s","tr":"mqtts"}' % (c["fw"], c["boot"]), retain=True)
-            c["subscribed"] = "tb/%s/state/#" % c["device_id"]
-            self.cloud_lines.append("Cloud: connected (port %d)" % c["port"])
+            if self.cloud_cert[0] <= self.clock() <= self.cloud_cert[1]:
+                c["connected"] = True
+                c["state"] = 3
+                self.cloud_publish("status", '{"s":"online","fw":"%s","rssi":-55,"boot":"%s","tr":"mqtts"}' % (c["fw"], c["boot"]), retain=True)
+                c["subscribed"] = "tb/%s/state/#" % c["device_id"]
+                self.cloud_lines.append("Cloud: connected (port %d)" % c["port"])
+            else:
+                c["state"] = 2
+                c["last_error"] = 0x801A  # ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED
         if not c["connected"]:
             down = now - c["down_since"]
             for i, key in enumerate(CLOUD_KEYS):
@@ -943,7 +986,7 @@ class Board:
         def status():
             run()
             c = board.cloud
-            return (c.get("state", 0), c.get("reconnects", 0), "mqtts", 0, 0, 0, c.get("seq", 0))
+            return (c.get("state", 0), c.get("reconnects", 0), "mqtts", c.get("last_error", 0), 0, 0, c.get("seq", 0))
 
         def stop():
             c = board.cloud

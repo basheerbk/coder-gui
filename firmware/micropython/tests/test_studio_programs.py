@@ -22,6 +22,7 @@ CLOUD_CONFIG = {
     "ws_port": 8081,
     "device_id": "proto-001",
     "token": "not-a-real-token",
+    "utc": [2026, 12, 24, 15, 31, 0],
 }
 
 REPO = os.path.dirname(os.path.dirname(PROTO))

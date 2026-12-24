@@ -11,6 +11,8 @@ CONFIG = {
     "ws_port": 8081,
     "device_id": "proto-001",
     "token": "not-a-real-token",
+    # When the program was uploaded.
+    "utc": [2026, 12, 24, 15, 31, 0],
 }
 BEGIN = "from tinkerbit import cloud\ncloud.begin()\nprint(cloud.connected())\n"
 
@@ -52,6 +54,55 @@ def test_cloud_begin_prints_the_checklist_lines(make_board):
     # Secrets never reach the serial log.
     log = h.log.decode("utf-8", "replace")
     assert "not-a-real-password" not in log and "not-a-real-token" not in log
+
+
+def after_a_power_cut(make_board, utc):
+    """A board whose clock says 2000, with the time of the upload in config.json (or without)."""
+    b, h = stage_b(make_board, config=False)
+    config = {k: v for k, v in CONFIG.items() if k != "utc"}
+    if utc:
+        config["utc"] = utc
+    h.install_files({"/config.json": json.dumps(config)})
+    assert b.clock()[0] == 2000
+    return b, h
+
+
+WAIT = "import time\nfor _ in range(%d):\n    time.sleep_ms(100)\n    cloud.status()\nprint(cloud.connected())\n"
+
+
+def test_the_upload_time_starts_the_clock(make_board):
+    b, h = after_a_power_cut(make_board, [2026, 12, 24, 15, 31, 0])
+    out, err = h.exec_raw(BEGIN)
+    assert err == "" and out.splitlines()[-1] == "True"
+    assert b.clock()[:4] == (2026, 12, 24, 15) and b.web_asked == []
+    # Never back to an older upload: the clock may have come from the server since.
+    b.set_clock((2026, 12, 30, 8, 0, 0))
+    h.exec_raw("cloud.end()\ncloud.begin()")
+    assert b.clock()[:3] == (2026, 12, 30)
+
+
+def test_a_refused_certificate_sets_the_clock_from_the_server(make_board):
+    # No upload time, or a certificate that was renewed after the upload.
+    for utc in (None, [2026, 10, 2, 9, 0, 0]):
+        b, h = after_a_power_cut(make_board, utc)
+        out, err = h.exec_raw(BEGIN)
+        assert err == "" and out.splitlines()[-1] == "False"
+        out, err = h.exec_raw(WAIT % 30)
+        assert err == "" and out.splitlines() == ["Cloud: clock set", "Cloud: connected (port 8886)", "True"]
+        assert b.web_asked == [("test.mosquitto.org", 80)]
+        assert b.clock()[:5] == (2026, 12, 24, 15, 38)
+
+
+def test_no_time_from_the_server_leaves_the_program_running(make_board):
+    for answer in (None, b"", b"HTTP/1.1 200 OK\r\n\r\n", b"HTTP/1.1 200 OK\r\nDate: soon\r\n\r\n"):
+        b, h = after_a_power_cut(make_board, None)
+        b.web_answer = answer
+        out, err = h.exec_raw(BEGIN + WAIT % 45)
+        assert err == "" and out.splitlines()[-1] == "False"
+        # Asked once in these 4.5 s, then a rest of 30 s.
+        assert len(b.web_asked) == 1
+        out, err = h.exec_raw("cloud.end()")
+        assert err == "" and b.timers == {}
 
 
 def test_cloud_heartbeat_then_readings_in_the_service_format(make_board):

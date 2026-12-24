@@ -8,5 +8,6 @@
   "device_id": "tinkerbit-proto-CHANGE-ME",
   "token": "",
   "interval_sec": 10,
-  "min_interval_sec": 5
+  "min_interval_sec": 5,
+  "utc": [2026, 12, 24, 15, 31, 0]
 }
