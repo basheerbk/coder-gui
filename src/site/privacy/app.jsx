@@ -33,8 +33,8 @@ const App = () => (
 
                 <h2>Who this website is for</h2>
                 <p>
-                    This website is for parents, teachers and other grown-ups finding out about TinkerBit for the kids
-                    in their lives. We don’t knowingly collect details from children. If you think a child has given
+                    This website and the coding app are for people of 18 and older: makers, teachers and college
+                    students. We don’t knowingly collect details from children. If you think a child has given
                     us their email address, write to <a href={`mailto:${email}`}>{email}</a> and we’ll delete it.
                 </p>
 

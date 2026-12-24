@@ -1,8 +1,8 @@
 import React from 'react';
 
 const SPECS = [
-    {term: 'AGES', detail: '8+, with an adult nearby as needed.'},
-    {term: 'POWER', detail: 'Kid-friendly low voltage. No mains wiring on the modules.'},
+    {term: 'AGES', detail: '18 and older. Made for makers, teachers and college students.'},
+    {term: 'POWER', detail: 'Low voltage. No mains wiring on the modules.'},
     {
         term: 'IN THE BOX',
         detail: 'Main board, a starter set of plug-in modules (lights, sound, sensors), USB cable and a ' +
@@ -27,7 +27,7 @@ const SpecSheet = () => (
                     className="tb-h2"
                     id="specTitle"
                 >Built for curious hands.</h2>
-                <p className="tb-lead">Everything a parent or teacher wants to know, on one spec sheet.</p>
+                <p className="tb-lead">Everything you want to know before you start, on one spec sheet.</p>
             </div>
             <dl className="tb-spec-sheet">
                 {SPECS.map(spec => (

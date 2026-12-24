@@ -147,7 +147,7 @@ const SiteFooter = ({onHome}) => {
                     </div>
                 </div>
                 <div className="tb-footer-bottom">
-                    <p>© {year} TinkerBit · Built for makers at every age</p>
+                    <p>© {year} TinkerBit · Built for makers and teachers</p>
                     <p>TB-01 · REV A</p>
                 </div>
             </div>

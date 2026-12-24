@@ -10,7 +10,7 @@ const LEVELS = [
         label: 'LEVEL 01 / CIRCUITS',
         art: LevelCircuits,
         title: 'Blink, beep, sense',
-        text: 'Lights, buttons, buzzers and sensors. The first wins that make kids want to keep going.'
+        text: 'Lights, buttons, buzzers and sensors. The first wins that make you want to keep going.'
     },
     {
         label: 'LEVEL 02 / IoT',
@@ -68,7 +68,7 @@ const RoomToGrow = () => (
                     >From a blinking LED to a board that thinks.</h2>
                 </div>
                 <p className="tb-lead tb-grow-lead">
-                    The ESP32 inside has Wi-Fi, Bluetooth and enough power for tiny AI models. Kids level up
+                    The ESP32 inside has Wi-Fi, Bluetooth and enough power for tiny AI models. You level up
                     without ever changing boards.
                 </p>
             </div>

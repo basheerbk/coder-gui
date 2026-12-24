@@ -89,7 +89,7 @@ const App = () => {
                 </a>
                 <h1 id="login-title">Sign in</h1>
                 <p className="early-access">
-                    TinkerBit IDE is in early access.{' '}
+                    TinkerBit is in early access, for people of 18 and older.{' '}
                     <a href="/#notify">Join the waitlist on the homepage</a>.
                 </p>
                 {errorText ? (

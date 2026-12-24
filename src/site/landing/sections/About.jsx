@@ -15,7 +15,7 @@ const About = () => (
                 >Made by people who still get excited when an LED turns on.</h2>
             </div>
             <p className="tb-about-text">
-                We’ve spent years running hands-on STEM spaces, the kind where kids spill parts on tables and
+                We’ve spent years running hands-on STEM spaces, the kind where people spill parts on tables and
                 leave grinning because something they built actually worked. TinkerBit grew out of that mess and
                 magic: fewer loose wires, clearer first wins, and a coding screen that feels as tactile as the
                 board on the desk.

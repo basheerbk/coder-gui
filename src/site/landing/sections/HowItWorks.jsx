@@ -11,7 +11,7 @@ const STEPS = [
         tag: 'CLICK',
         art: StepClick,
         title: 'Plug a module into the board',
-        text: 'Modules click into the board. Firm, obvious and kid-friendly.',
+        text: 'Modules click into the board. Firm, quick and obvious.',
         footnote: 'NO TOOLS · NO WIRING CHART'
     },
     {

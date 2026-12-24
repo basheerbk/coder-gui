@@ -8,7 +8,7 @@ const POINTS = [
         n: '02',
         text: 'A shared browser IDE, so members build on any space computer without installing desktop software.'
     },
-    {n: '03', text: 'Made by a team that runs hands-on STEM sessions with kids every week.'}
+    {n: '03', text: 'Made by a team that runs hands-on STEM sessions every week.'}
 ];
 
 const PHOTO_ALT = 'An instructor holds up a laptop with a block-coding project while students follow along ' +
