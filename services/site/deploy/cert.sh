@@ -30,7 +30,7 @@ case "${1:-status}" in
     if systemctl is-active --quiet tinkerbit-site-cert; then
       echo "already waiting for these TXT records:"; cat "$RECORDS"; exit 0
     fi
-    rm -f "$RECORDS"
+    : > "$RECORDS"
     install -d -m 0700 "$ACME"
     # Same Let's Encrypt account as the other certificates, but a folder of its own: the wait must not hold up their renewal.
     [ -e "$ACME/accounts" ] || ln -s /etc/letsencrypt/accounts "$ACME/accounts"
@@ -39,7 +39,7 @@ case "${1:-status}" in
       --manual --preferred-challenges dns --manual-auth-hook "$SELF hook" --deploy-hook "$SELF use-dns" \
       --cert-name "$NAME" "${DOMAINS[@]}"
     for _ in $(seq 1 60); do
-      [ "$(wc -l < "$RECORDS" 2>/dev/null || echo 0)" -ge 2 ] && { cat "$RECORDS"; exit 0; }
+      [ "$(wc -l < "$RECORDS")" -ge 2 ] && { cat "$RECORDS"; exit 0; }
       systemctl is-active --quiet tinkerbit-site-cert || break
       sleep 1
     done

@@ -26,7 +26,7 @@ done
 
 echo
 echo "2 of 2: the emails on the waitlist"
-echo "  Press Enter twice if Vercel has no KV_REST_API_URL."
+echo "  If Vercel has no KV_REST_API_URL, just press Enter."
 read -rp "  Paste KV_REST_API_URL and press Enter: " URL
 if [ -n "$URL" ]; then
   VALUE="$(secret '  Paste KV_REST_API_TOKEN and press Enter (nothing shows): ')"
