@@ -74,6 +74,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+        env:
+          CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
       - name: Test the website's service, build and pack
         shell: bash
         run: |
