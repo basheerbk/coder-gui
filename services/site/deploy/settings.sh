@@ -3,10 +3,10 @@
 # What is pasted here is not shown and not logged. It goes into /etc/tinkerbit-site/env, and to Google to check it.
 set -euo pipefail
 ETC=/etc/tinkerbit-site
-APP=/opt/tinkerbit-site/current/app
+TOOL="$(dirname "$(readlink -f "$0")")/app/services/site/tools/settings.mjs"
 NODE=/opt/tinkerbit-iot/node/bin/node
 [ "$(id -u)" = 0 ] || { echo "Run this with sudo."; exit 1; }
-tool() { "$NODE" "$(readlink -f "$APP")/services/site/tools/settings.mjs" "$@"; }
+tool() { "$NODE" "$TOOL" "$@"; }
 has() { grep -qE "^$1=." "$ETC/env"; }
 secret() { local value; read -rsp "$1" value; echo >&2; printf '%s' "$value"; }
 
@@ -36,7 +36,7 @@ fi
 if has OLD_KV_REST_API_URL; then
   if RESULT="$(systemd-run --quiet --wait --pipe --collect --uid tinkerbit-site --gid tinkerbit-site --property "EnvironmentFile=$ETC/env" \
       --property StateDirectory=tinkerbit-site --property StateDirectoryMode=0700 --property UMask=0077 \
-      "$NODE" "$(readlink -f "$APP")/services/site/tools/settings.mjs" import 2>&1)"; then
+      "$NODE" "$TOOL" import 2>&1)"; then
     echo "  $RESULT"
   else
     echo "  The emails could not be copied: $RESULT"

@@ -1,6 +1,7 @@
 name: Beginner Studio and MicroPython
 
-# Runs on every push to main (the Studio is deployed from main) and on pull requests.
+# Runs on every push to main and on pull requests. When all tests pass on main, the website is built here and
+# our AWS server puts it live by itself (services/site/readme.md).
 # The firmware is built on every push to esp32-s3 while that board is being brought up. Elsewhere it
 # is manual: Actions > this workflow > Run workflow > tick "Build firmware".
 on:
@@ -60,6 +61,77 @@ jobs:
       - name: Show why it failed
         if: failure()
         run: python3 .github/scripts/show_failure.py "$RUNNER_TEMP/pytest.log" '^E |^(FAILED|ERROR) ' 0
+
+  site:
+    name: Build the website
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The version the server runs; its service has no other build step.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Test the website's service, build and pack
+        shell: bash
+        run: |
+          set -o pipefail
+          bash services/site/deploy/build.sh "$RUNNER_TEMP/site.tar.gz" 2>&1 | tee "$RUNNER_TEMP/site.log"
+      - name: Show why it failed
+        if: failure()
+        run: python3 .github/scripts/show_failure.py "$RUNNER_TEMP/site.log" '^not ok|✖|ERROR|Error:' 8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website
+          path: ${{ runner.temp }}/site.tar.gz
+          compression-level: 0
+          retention-days: 3
+
+  live:
+    name: Put the website live
+    needs: [studio, board, site]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: website
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: website
+      # The server has no key of GitHub and GitHub none of the server: it looks here every two minutes.
+      - name: Offer it to the server
+        id: offer
+        shell: bash
+        run: |
+          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::notice::There is a newer push to main; that one goes live."
+            exit 0
+          fi
+          echo "$GITHUB_SHA $(sha256sum <site.tar.gz | cut -d' ' -f1) $(stat -c %s site.tar.gz)" >site.txt
+          gh release view site-live >/dev/null 2>&1 || gh release create site-live --prerelease \
+            --title "Website, built from main" --notes "Made by GitHub Actions for our own server. Not a firmware or app release."
+          gh release upload site-live site.tar.gz --clobber
+          gh release upload site-live site.txt --clobber
+          echo "offered=yes" >>"$GITHUB_OUTPUT"
+      - name: Wait until www.tinkerbit.io runs it
+        if: steps.offer.outputs.offered == 'yes'
+        shell: bash
+        run: |
+          for _ in $(seq 60); do
+            if [ "$(curl -fsS --max-time 10 https://www.tinkerbit.io/version.txt 2>/dev/null)" = "$GITHUB_SHA" ]; then
+              echo "::notice::This version is live on www.tinkerbit.io."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Not live after 10 minutes. On the server: journalctl -u tinkerbit-site-update"
+          exit 1
 
   firmware:
     name: Build the TinkerBit firmware

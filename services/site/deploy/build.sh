@@ -31,8 +31,14 @@ tar -C "$SRC" -cf - middleware.js api lib services/site/src services/site/tools 
 echo '{"type": "module", "private": true}' > "$STAGE/app/package.json"
 cp -rL "$MODULES/jose" "$STAGE/app/node_modules/jose"
 cp -r "$SRC/services/site/deploy" "$STAGE/deploy"
+# What settings.sh runs as root. Its own copy, because app/ also comes from GitHub without deploy.sh.
+mkdir "$STAGE/deploy/app"
+tar -C "$SRC" -cf - lib/waitlist services/site/tools | tar -C "$STAGE/deploy/app" -xf -
+cp "$STAGE/app/package.json" "$STAGE/deploy/app/package.json"
 git -C "$ROOT" rev-parse HEAD > "$STAGE/deploy/commit"
 # Source maps stay here; they are not public on Vercel either.
 tar -C "$SRC/build" --exclude='*.map' -cf - . | tar -C "$STAGE/build" -xf -
+# www.tinkerbit.io/version.txt: which commit is live
+cp "$STAGE/deploy/commit" "$STAGE/build/version.txt"
 tar -C "$STAGE" -czf "$OUT" app build deploy
 echo "packed $(find "$STAGE/build" -type f | wc -l) files, $(du -m "$OUT" | cut -f1) MB: $OUT"

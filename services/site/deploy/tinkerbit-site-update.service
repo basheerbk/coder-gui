@@ -1,0 +1,14 @@
+[Unit]
+Description=TinkerBit website: put the newest version from GitHub live
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/tinkerbit-site/current/deploy/update.sh
+TimeoutStartSec=20min
+Nice=10
+PrivateTmp=true
+ProtectHome=true
+UMask=0022
+SyslogIdentifier=tinkerbit-site-update

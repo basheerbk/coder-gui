@@ -1,0 +1,10 @@
+# Switched on once by hand: systemctl enable --now tinkerbit-site-update.timer
+[Unit]
+Description=TinkerBit website: look for a new version every two minutes
+
+[Timer]
+OnCalendar=*:0/2
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
