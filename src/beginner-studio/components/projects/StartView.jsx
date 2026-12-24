@@ -4,6 +4,7 @@ import {useStudio} from '../../context/StudioContext.jsx';
 import {readBox, writeBox} from '../../domain/autosave';
 import {BOX_PARTS, makeable, quickStartTemplates} from '../../domain/box';
 import PartPicture from '../shared/PartPicture.jsx';
+import WishBox from '../wish/WishBox.jsx';
 
 import ProjectCard from './ProjectCard.jsx';
 
@@ -82,6 +83,7 @@ const StartView = () => {
     return (
         <main aria-label="Start a project" style={{flex: 1, minHeight: 0, overflowY: 'auto', background: K.bg}}>
             <div style={{maxWidth: 1240, margin: '0 auto', padding: '22px 28px 36px'}}>
+                <WishBox />
                 <h1 style={{margin: 0, fontFamily: K.fontDisplay, fontSize: 32, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-0.01em'}}>
                     {'What’s in your box?'}
                 </h1>

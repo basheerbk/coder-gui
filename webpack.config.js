@@ -23,6 +23,8 @@ const linkProxy = {
     secure: false
 };
 
+const {addWishRoutes} = require('./tools/wish-dev-server');
+
 const SITE_DIR = path.resolve(__dirname, 'src/site');
 // Apex tinkerbit.io 308-redirects here, so every canonical/share URL uses www.
 const SITE_ORIGIN = 'https://www.tinkerbit.io';
@@ -58,6 +60,8 @@ const base = {
         hot: false,
         injectClient: false,
         injectHot: false,
+        // Studio's wish box with a test AI, on this computer only.
+        before: app => addWishRoutes(app),
         historyApiFallback: {
             rewrites: [
                 {from: /^\/ide\/?$/, to: '/ide.html'},

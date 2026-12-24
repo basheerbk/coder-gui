@@ -15,6 +15,7 @@ import ProjectLibraryModal from './components/projects/ProjectLibraryModal.jsx';
 import StartView from './components/projects/StartView.jsx';
 import RunView from './components/run/RunView.jsx';
 import Keyframes from './components/shared/Keyframes.jsx';
+import WishBar from './components/wish/WishBar.jsx';
 import {StudioProvider, useStudio} from './context/StudioContext.jsx';
 import {UploadProvider} from './context/UploadContext.jsx';
 import {hasCloud} from './domain/cloud';
@@ -78,6 +79,7 @@ const AppShell = () => {
             <TopBar />
             <NotSavedNote />
             <GuideLine />
+            <WishBar />
             {view === 'start' ? <StartView /> : null}
             {view === 'build' || (view === 'cloud' && !cloudPart) ? <BuildView /> : null}
             {view === 'code' ? <CodeView /> : null}

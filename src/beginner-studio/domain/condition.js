@@ -182,6 +182,7 @@ const defaultIfParams = connections => ifParamsFor(buildSensorOptions(connection
 
 export {
     COMPARE_OPS,
+    SENSOR_INFO as SENSOR_WORDS,
     TEXT_VALUES,
     buildSensorOptions,
     buildValueOptions,

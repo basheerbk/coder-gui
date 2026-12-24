@@ -14,6 +14,8 @@ const {PORTS, isPortCompatible} = require(path.join(DOMAIN, 'ports.js'));
 const {TEMPLATES} = require(path.join(DOMAIN, 'templates.js'));
 const {generatePython, generatePythonRecorder} = require(path.join(DOMAIN, 'pycodegen.js'));
 const {createBlock} = require(path.join(DOMAIN, 'tree.js'));
+const {projectFrom} = require(path.join(DOMAIN, 'wish', 'answer.js'));
+const {answerFromWords} = require(path.join(DOMAIN, 'wish', 'words.js'));
 
 const front = {id: 'conn-front', moduleId: 'ultra', portId: 'D1', pin: '17'};
 const back = {id: 'conn-back', moduleId: 'ultra', portId: 'D2', pin: '14', n: 2};
@@ -53,8 +55,15 @@ const everyJack = () => {
     return projects;
 };
 
+// Projects Studio builds from a wish.
+const wishes = [
+    'beep and flash a light if something comes closer than 15 cm',
+    'show the temperature on the screen',
+    'dim the lamp with a knob'
+].map((wish, i) => Object.assign({id: `extra-wish-${i + 1}`}, projectFrom(answerFromWords(wish))));
+
 const out = {};
-TEMPLATES.concat(twoDistance, everyJack()).forEach(t => {
+TEMPLATES.concat(twoDistance, everyJack(), wishes).forEach(t => {
     out[t.id] = {
         name: t.name,
         // Edge AI templates come with their things named and no examples yet.

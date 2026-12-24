@@ -24,6 +24,7 @@ const blank = () => ({
     activeTemplateId: null,
     ai: null,
     moved: null,
+    wish: null,
     selectedModule: null,
     addTarget: null,
     wireHint: null,
@@ -64,7 +65,7 @@ const NOT_SAVED = name => `This browser has no room to save “${name}”. Open 
  * @param {Function} setState studio setState
  * @param {string} email signed-in account
  * @param {Function} saveNow from useAutosave
- * @returns {object} loadTemplate, newProject, openSaved, openFile, deleteSaved, fileOf
+ * @returns {object} loadTemplate, newProject, openBuilt, changeBuilt, openSaved, openFile, deleteSaved, fileOf
  */
 const useProjects = (state, setState, email, saveNow) => {
     const latest = useRef(state);
@@ -99,6 +100,35 @@ const useProjects = (state, setState, email, saveNow) => {
             activeTemplateId: tpl.id
         });
     }, [email, leave, show]);
+
+    /**
+     * Opens a project that was made from a wish (domain/wish).
+     * @param {object} project {connections, program, name}
+     * @param {object} wish what to tell the student about it
+     * @returns {boolean} false when the student stayed with the open project
+     */
+    const openBuilt = useCallback(({connections, program, name}, wish) => {
+        if (!leave()) {
+            return false;
+        }
+        playConnect();
+        show({connections: spreadConnections(connections), program, projectName: freeName(email, name), wish});
+        return true;
+    }, [email, leave, show]);
+
+    /** Changes the open project as wished: one step for Undo. Nothing happens when another project is open by now. */
+    const changeBuilt = useCallback((projectId, {connections, program}, wish) => {
+        setState(prev => (prev.projectId === projectId ? Object.assign({}, prev, {
+            connections: spreadConnections(connections),
+            program,
+            activeTemplateId: null,
+            selectedModule: null,
+            addTarget: null,
+            wish
+        }) : prev));
+    }, [setState]);
+
+    const closeWish = useCallback(() => setState(prev => Object.assign({}, prev, {wish: null})), [setState]);
 
     const newProject = useCallback(() => {
         if (leave()) {
@@ -148,8 +178,8 @@ const useProjects = (state, setState, email, saveNow) => {
     }, [email]);
 
     return useMemo(
-        () => ({loadTemplate, newProject, openSaved, openFile, deleteSaved, fileOf}),
-        [loadTemplate, newProject, openSaved, openFile, deleteSaved, fileOf]
+        () => ({loadTemplate, newProject, openBuilt, changeBuilt, closeWish, openSaved, openFile, deleteSaved, fileOf}),
+        [loadTemplate, newProject, openBuilt, changeBuilt, closeWish, openSaved, openFile, deleteSaved, fileOf]
     );
 };
 

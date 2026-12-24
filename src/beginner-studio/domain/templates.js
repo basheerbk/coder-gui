@@ -208,6 +208,7 @@ const programFor = (spec, m, act, blk) => {
 
     if (pattern === 'button_burst') {
         const thenKids = [];
+        const light = onOffIds.find(id => id !== 'relay');
         if (relay) {
             thenKids.push(act(m.relay, 'set_on', {on: true}));
         }
@@ -223,8 +224,8 @@ const programFor = (spec, m, act, blk) => {
         if (stepper) {
             thenKids.push(act(m.stepper, 'stepper_move', {steps: spec.steps || 100, rpm: spec.rpm || 12}));
         }
-        if (onOff && onOff !== 'relay') {
-            thenKids.push(act(m[onOff], 'set_on', {on: true}));
+        if (light) {
+            thenKids.push(act(m[light], 'set_on', {on: true}));
         }
         thenKids.push(blk('wait', {params: {seconds: spec.hold || 0.3}}));
         if (relay) {
@@ -240,8 +241,8 @@ const programFor = (spec, m, act, blk) => {
         if (motor) {
             thenKids.push(act(m.l293d, 'motor_stop'));
         }
-        if (onOff && onOff !== 'relay') {
-            thenKids.push(act(m[onOff], 'set_on', {on: false}));
+        if (light) {
+            thenKids.push(act(m[light], 'set_on', {on: false}));
         }
         return [
             act(m.btn, 'is_pressed'),
