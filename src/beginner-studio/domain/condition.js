@@ -38,6 +38,22 @@ const SENSOR_INFO = {
     shakeLevel: {label: 'Shake', hint: '0–100'}
 };
 
+/**
+ * The highest number of the values that run from 0 to a fixed top. A brightness, speed or angle can
+ * follow these; the others (a distance, a temperature) have no full scale.
+ */
+const VALUE_TOP = {
+    knobValue: 4095,
+    gasLevel: 4095,
+    soundLevel: 4095,
+    waterLevel: 4095,
+    soilMoisture: 100,
+    humidity: 100,
+    shakeLevel: 100,
+    cloudSlider1: 100,
+    cloudSlider2: 100
+};
+
 const ON_OFF_READS = {is_pressed: true, is_motion: true, is_detected: true};
 
 /** Sensors that only say yes or no (button, motion, magnet, ...). */
@@ -68,7 +84,8 @@ const withDefaults = (base, option, tag = '') => {
         label: info.label ? `${info.label}${tag}` : option.label,
         phrase: info.phrase || (option.boolean ? 'is on' : null),
         unit: info.unit || option.unit || null,
-        hint: info.hint || option.hint || null
+        hint: info.hint || option.hint || null,
+        top: VALUE_TOP[base] || null
     };
     const defaults = d ? {defaultOp: d.op, defaultValue: d.value} : {};
     return Object.assign({}, defaults, option, friendly);
@@ -184,6 +201,7 @@ export {
     COMPARE_OPS,
     SENSOR_INFO as SENSOR_WORDS,
     TEXT_VALUES,
+    VALUE_TOP,
     buildSensorOptions,
     buildValueOptions,
     defaultIfParams,

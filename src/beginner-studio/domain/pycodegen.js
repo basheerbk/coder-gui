@@ -3,7 +3,7 @@ import {aiPythonCondition, aiPythonRecorder, aiPythonSetup, usesAi} from './ai/a
 import board from './board';
 import {CLOUD_DEFAULTS, CLOUD_SLIDERS, CLOUD_SWITCHES, clampInterval, hasCloud} from './cloud';
 import {telemetryReadings} from './cloudReadings';
-import {COMPARE_OPS, TEXT_VALUES} from './condition';
+import {COMPARE_OPS, TEXT_VALUES, VALUE_TOP} from './condition';
 import {moduleById} from './modules';
 import {copyTag, copyVar, partValues} from './partCopies';
 import {portById} from './ports';
@@ -111,11 +111,13 @@ const partVar = conn => copyVar(moduleById(conn.moduleId).id, conn);
 const makeContext = (connections, ai) => {
     const connById = {};
     const pyValues = {};
+    const tops = {};
     (connections || []).forEach(c => {
         connById[c.id] = c;
         if (partOf(c)) {
             partValues(c).forEach(v => {
                 pyValues[v.name] = v.type;
+                tops[v.name] = VALUE_TOP[v.base];
             });
         }
     });
@@ -124,10 +126,11 @@ const makeContext = (connections, ai) => {
     if (cloud) {
         Object.keys(CLOUD_CONTROL_EXPR).forEach(name => {
             pyValues[name] = 'int';
+            tops[name] = VALUE_TOP[name];
             exprs[name] = CLOUD_CONTROL_EXPR[name];
         });
     }
-    return {connections: connections || [], connById, pyValues, exprs, cloud, ai: ai || null};
+    return {connections: connections || [], connById, pyValues, tops, exprs, cloud, ai: ai || null};
 };
 
 // How the program reads a value: its variable, or a call for a dashboard control.
@@ -136,10 +139,14 @@ const ref = (ctx, name) => ctx.exprs[name] || name;
 // A value as text (floats with 2 decimals).
 const asText = (ctx, name) => (ctx.pyValues[name] === 'float' ? `"%.2f" % ${name}` : `str(${ref(ctx, name)})`);
 
-// 0-4095 sensor value -> 0-255, like map(constrain(v, 0, 4095), 0, 4095, 0, 255).
-const scaled = (ctx, varName, fixed) => (varName && IDENT_RE.test(varName) && ctx.pyValues[varName] ?
-    `min(4095, max(0, int(${ref(ctx, varName)}))) * 255 // 4095` :
-    String(fixed));
+// A sensor's value, 0 to its top (the knob: 0-4095), as 0 to `most`; `fixed` when no sensor is followed.
+const scaled = (ctx, varName, fixed, most = 255) => {
+    if (!varName || !IDENT_RE.test(varName) || !ctx.pyValues[varName]) {
+        return String(fixed);
+    }
+    const top = ctx.tops[varName] || 4095;
+    return `min(${top}, max(0, int(${ref(ctx, varName)}))) * ${most} // ${top}`;
+};
 
 const emitLeaf = (block, ctx, level) => {
     const lines = [];
@@ -256,8 +263,13 @@ const emitLeaf = (block, ctx, level) => {
         break;
     case 'set_angle': {
         const angle = Math.round(num(p.angle, 90, 0, 180));
-        add(`${obj}.angle(${angle})`);
-        say(`${label}: angle=${angle}`);
+        const follows = scaled(ctx, p.angleVar, angle, 180);
+        add(`${obj}.angle(${follows})`);
+        if (follows === String(angle)) {
+            say(`${label}: angle=${angle}`);
+        } else {
+            say(`${label}: angle=`, `str(${follows})`);
+        }
         break;
     }
     case 'relay_channel': {

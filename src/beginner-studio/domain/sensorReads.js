@@ -74,13 +74,7 @@ const varsUsedBy = block => {
     if ((block.type === 'show_number' || block.type === 'serial_var') && p.varName) {
         used.push(p.varName);
     }
-    if (p.brightnessVar) {
-        used.push(p.brightnessVar);
-    }
-    if (p.speedVar) {
-        used.push(p.speedVar);
-    }
-    return used;
+    return used.concat([p.brightnessVar, p.speedVar, p.angleVar].filter(Boolean));
 };
 
 /** Variables refreshed by a block the user placed themselves. */

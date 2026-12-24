@@ -119,6 +119,20 @@ describe('MicroPython blocks', () => {
         expect(code).toContain('led.brightness(min(4095, max(0, int(gasLevel))) * 255 // 4095)');
     });
 
+    test('a value is followed over its own scale; one that is not there is not followed', () => {
+        const wired = [conn('k1', 'pot', 'A1'), conn('s1', 'soil', 'A2'), conn('v1', 'servo', 'D1'), conn('c2', 'led', 'D2')];
+        const codeFor = (type, cid, params) => generatePython(wired.concat(conn('w', 'cloud', 'ONBOARD')), [
+            {uid: 'b', type, cid, params}
+        ]);
+        expect(codeFor('set_angle', 'v1', {angle: 90, angleVar: 'knobValue'}))
+            .toContain('servo.angle(min(4095, max(0, int(knobValue))) * 180 // 4095)');
+        expect(codeFor('set_brightness', 'c2', {brightnessVar: 'soilMoisture'}))
+            .toContain('led.brightness(min(100, max(0, int(soilMoisture))) * 255 // 100)');
+        expect(codeFor('set_brightness', 'c2', {brightnessVar: 'cloudSlider1'}))
+            .toContain('led.brightness(min(100, max(0, int(cloud.slider(1)))) * 255 // 100)');
+        expect(codeFor('set_angle', 'v1', {angle: 45, angleVar: 'gasLevel'})).toContain('servo.angle(45)');
+    });
+
     test('Fade goes through every level and back', () => {
         const fade = params => generatePython([conn('c2', 'led', 'D1')], [{uid: 'f', type: 'fade', cid: 'c2', params}])
             .split('while True:\n')[1]
