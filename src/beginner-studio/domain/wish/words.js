@@ -58,11 +58,12 @@ const answerFromWords = wish => {
     if (NOT_THIS.test(text)) {
         return null;
     }
-    const sensor = SENSORS.find(s => wishPart(s.part) && s.words.test(text));
+    const sensor = SENSORS.find(s => s.words.test(text));
     // "light sensor" names the sensor, not a light.
     const rest = text.replace(/\b(light|motion|distance|sound) sensor\b/g, ' ');
-    const things = THINGS.filter(t => wishPart(t.part) && t.words.test(rest)).slice(0, 3);
-    if (!things.length) {
+    const things = THINGS.filter(t => t.words.test(rest)).slice(0, 3);
+    // Not half of the wish: a part this board does not have is no detail.
+    if (!things.length || things.concat(sensor || []).some(x => !wishPart(x.part))) {
         return null;
     }
     const parts = (sensor ? [{id: `${sensor.part}1`, part: sensor.part}] : []).concat(things.map(t => ({id: `${t.part}1`, part: t.part})));

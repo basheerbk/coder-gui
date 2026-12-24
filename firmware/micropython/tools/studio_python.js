@@ -60,7 +60,7 @@ const wishes = [
     'beep and flash a light if something comes closer than 15 cm',
     'show the temperature on the screen',
     'dim the lamp with a knob'
-].map((wish, i) => Object.assign({id: `extra-wish-${i + 1}`}, projectFrom(answerFromWords(wish)))).concat(
+].filter(wish => answerFromWords(wish)).map((wish, i) => Object.assign({id: `extra-wish-${i + 1}`}, projectFrom(answerFromWords(wish)))).concat(
     // As an AI answers "a light I can dim from my phone, and an alert from the button".
     Object.assign({id: 'extra-wish-cloud'}, projectFrom({
         name: 'Phone Dimmer',
