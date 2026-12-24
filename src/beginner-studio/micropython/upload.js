@@ -56,7 +56,7 @@ class NoMicroPythonError extends Error {
 const encoder = new TextEncoder();
 
 // The board has no battery for its clock, and the Cloud's certificate is only valid from a
-// certain date: cloud.begin() starts the clock from the time of this upload.
+// certain date: tbclock.py on the board starts the clock from the time of this upload.
 const utcNow = () => {
     const now = new Date();
     return [now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(),

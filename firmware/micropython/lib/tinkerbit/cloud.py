@@ -4,8 +4,6 @@
 # from main.py, and are never printed. See README.md for the file format.
 import json
 
-import machine
-
 import tinkerbit
 
 CONFIG = "/config.json"
@@ -63,18 +61,8 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
 
 STATES = ("stopped", "waiting for WiFi", "connecting", "connected")
 
-# The board has no battery for its clock: after a power cut it says 1 January 2000, and the
-# server's certificate looks like it is not valid yet. Studio writes the time of the Upload in
-# config.json ("utc"). A certificate newer than that is refused, and then _watch asks the server.
-REFUSED = 0x801A  # esp-tls: the server answered, but the secure connection failed
-MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec"
-WATCH_MS = 2000
-
 _started = False
 _wlan = None
-_timer = None
-_host = None
-_rest = 0
 
 
 def _config():
@@ -107,64 +95,9 @@ def _seconds(value, default, low):
     return max(low, min(3600, n))
 
 
-def _clock():
-    t = machine.RTC().datetime()
-    return t[:3] + t[4:7]
-
-
-def _set_clock(utc):
-    y, month, d, h, m, s = utc
-    machine.RTC().datetime((y, month, d, 0, h, m, s, 0))
-
-
-def _server_time():
-    """(year, month, day, hour, minute, second) in UTC, from the Date line of a web answer."""
-    import socket
-
-    s = socket.socket()
-    try:
-        s.settimeout(3)
-        s.connect(socket.getaddrinfo(_host, 80)[0][-1])
-        s.send(("HEAD / HTTP/1.0\r\nHost: %s\r\n\r\n" % _host).encode())
-        text = ""
-        while "\r\n\r\n" not in text and len(text) < 4096:
-            part = s.recv(512)
-            if not part:
-                break
-            text += part.decode()
-    finally:
-        s.close()
-    for line in text.split("\r\n"):
-        if line.lower().startswith("date:"):  # Date: Thu, 24 Dec 2026 15:38:26 GMT
-            _, _, day, month, year, clock, _ = line.split()
-            h, m, sec = clock.split(":")
-            return int(year), MONTHS.index(month) // 3 + 1, int(day), int(h), int(m), int(sec)
-    raise ValueError("no Date line")
-
-
-def _watch(_):
-    """Every 2 s: when the certificate was refused, set the clock from the server's own web answer.
-    The server was just reached, so this does not hold up the program."""
-    global _rest
-    if _rest:
-        _rest -= 1
-        return
-    import tbcloud
-
-    st = tbcloud.status()
-    if st[0] != 2 or st[3] != REFUSED:
-        return
-    try:
-        _set_clock(_server_time())
-        print("Cloud: clock set")
-        _rest = 1800  # an hour: the clock was not the reason
-    except Exception:
-        _rest = 15
-
-
 def begin(ssid=None, pw=None, host=None, device_id=None, token=None):
     """Start WiFi and the cloud connection. Missing arguments come from /config.json."""
-    global _started, _wlan, _timer, _host, _rest
+    global _started, _wlan
     try:
         import tbcloud
     except ImportError:
@@ -183,9 +116,6 @@ def begin(ssid=None, pw=None, host=None, device_id=None, token=None):
     token = token if token is not None else cfg.get("token", "")
     min_gap = _seconds(cfg.get("min_interval_sec"), MIN_INTERVAL_S, 1)
     interval = _seconds(cfg.get("interval_sec"), INTERVAL_S, min_gap)
-    utc = cfg.get("utc")
-    if utc and tuple(utc) > _clock():
-        _set_clock(utc)
 
     import network
 
@@ -212,9 +142,6 @@ def begin(ssid=None, pw=None, host=None, device_id=None, token=None):
         fw=FW,
     )
     _started = True
-    _host = host
-    _rest = 0
-    _timer = machine.Timer(0, mode=machine.Timer.PERIODIC, period=WATCH_MS, callback=_watch)
     if pw:
         _wlan.connect(ssid, pw)
     else:
@@ -289,12 +216,9 @@ def status():
 
 
 def end():
-    global _started, _timer
+    global _started
     import tbcloud
 
-    if _timer:
-        _timer.deinit()
-        _timer = None
     tbcloud.stop()
     _started = False
     if _wlan is not None:

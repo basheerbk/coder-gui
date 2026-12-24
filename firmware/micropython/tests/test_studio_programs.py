@@ -63,7 +63,7 @@ def start_board(make_board):
     b, h = make_board(firmware="stage_b")
     h.read_until(">>> ")
     h.enter_raw()
-    return b, h, {"/boot.py": read("boot.py")}
+    return b, h, {"/boot.py": read("boot.py"), "/lib/tbclock.py": read("tbclock.py")}
 
 
 def run_program(make_board, code):
@@ -108,6 +108,7 @@ def run_program(make_board, code):
     assert "KeyboardInterrupt" in out
     if cloud:
         assert 'Cloud: joining WiFi "test-ssid"' in out
+        assert "Cloud: connected (port 8886)" in out
         assert "not-a-real-password" not in out and "not-a-real-token" not in out
     # The loop ran: something printed after the program's own setup lines.
     loop_lines = [l for l in out.splitlines() if l and "ready" not in l and "Traceback" not in l]

@@ -8,6 +8,7 @@
 #    frozen _boot.py instead.
 # 3. A button module on a D jack, for boards whose firmware has library 0.3.0 frozen in. It knows
 #    the button only as BOOT. Remove this once the firmware in Studio has a newer library.
+# 4. The clock, on a board with Cloud settings (tbclock.py says why).
 SAFE_MS = 300
 
 
@@ -141,4 +142,11 @@ if not _tb_check:
         _tb_button_on_d()
     except Exception as e:
         print("TB_BOOT button:", e)
+    try:
+        import tbclock
+
+        tbclock.start()
+        del tbclock
+    except Exception as e:
+        print("TB_BOOT clock:", e)
 del _tb_relays_off, _tb_safe, _tb_button_on_d, _tb_check

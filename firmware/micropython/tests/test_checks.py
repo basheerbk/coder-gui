@@ -34,7 +34,8 @@ def test_check1_reaches_mqtt_record(make_board):
     b, h = make_board(firmware="stage_b")
     h.read_until(">>> ")
     h.enter_raw()
-    h.install_files({"/config.json": json.dumps(CONFIG)})
+    h.install_files({"/config.json": json.dumps(CONFIG), "/lib/tbclock.py": read("tbclock.py")})
+    assert h.exec_raw("import tbclock\ntbclock.start()")[1] == ""  # as boot.py does
     h.write(read("checks/check1_cloud_memory.py").encode() + b"\x04")
     h.read_until(b"OK")
     h.read_until(b'"tag": "mqtt"', timeout=20)

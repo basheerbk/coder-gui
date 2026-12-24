@@ -9,6 +9,7 @@ import tinkerbitMax30102 from '!!raw-loader!../../../firmware/micropython/lib/ti
 import tinkerbitBle from '!!raw-loader!../../../firmware/micropython/lib/tinkerbit/ble.py';
 import ssd1306 from '!!raw-loader!../../../firmware/micropython/lib/ssd1306.py';
 import tbaiPy from '!!raw-loader!../../../firmware/micropython/tbai.py';
+import tbclockPy from '!!raw-loader!../../../firmware/micropython/tbclock.py';
 import bootPy from '!!raw-loader!../../../firmware/micropython/boot.py';
 /* eslint-enable import/no-unresolved */
 
@@ -22,6 +23,8 @@ const files = [
     {path: '/lib/ssd1306.py', text: ssd1306},
     // Edge AI (tbai) is not frozen into the firmware yet, so it is a file on every board.
     {path: '/lib/tbai.py', text: tbaiPy},
+    // The board's clock for the Cloud: the firmware does not set it.
+    {path: '/lib/tbclock.py', text: tbclockPy},
     {path: '/boot.py', text: bootPy}
 ];
 
@@ -37,9 +40,10 @@ const fnv1a = texts => {
     return hash.toString(16).padStart(8, '0');
 };
 
-// The TinkerBit firmware has the library frozen in; only boot.py (relays off at power-up) and
-// Edge AI (tbai.py, not frozen yet) are files.
-const firmwareFiles = files.filter(file => file.path === '/boot.py' || file.path === '/lib/tbai.py');
+// The TinkerBit firmware has the library frozen in; only boot.py (relays off at power-up),
+// Edge AI and the clock are files.
+const firmwareFiles = files.filter(file =>
+    ['/boot.py', '/lib/tbai.py', '/lib/tbclock.py'].indexOf(file.path) !== -1);
 
 const stampOf = (prefix, list) => `${prefix}-${fnv1a(list.map(file => `${file.path}\n${file.text}`))}`;
 

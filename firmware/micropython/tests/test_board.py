@@ -190,7 +190,7 @@ def test_boot_py_lets_the_first_s3_firmware_use_a_button_module(make_board, tmp_
     h.read_until(">>> ")
     h.enter_raw()
     assert "can't go on D1" in run_err(h, "import tinkerbit\ntinkerbit.Button('D1')")
-    h.install_files({"/boot.py": read("boot.py")})
+    h.install_files({"/boot.py": read("boot.py"), "/lib/tbclock.py": read("tbclock.py")})
     h.exit_raw()
     h.soft_reset_run_main()
     assert "TB_BOOT" not in h.read_until(">>> ").decode()

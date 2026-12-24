@@ -14,6 +14,7 @@ stay in [RESULTS.md](RESULTS.md), and its code is in the git history before 2026
 | `lib/tinkerbit/cloud.py` | Cloud API (`begin/set/send/alert/switch/slider/connected/status/end`). |
 | `lib/ssd1306.py` | OLED driver, vendored from micropython-lib (MIT). |
 | `tbai.py` | Edge AI on the board. Studio writes it to `/lib/tbai.py`; it is not frozen into the firmware yet. |
+| `tbclock.py` | The board's clock, for the Cloud. Studio writes it to `/lib/tbclock.py` and `boot.py` starts it. |
 | `boot.py` | Motor pins LOW at boot; button modules on D1–D3 for the first S3 firmware (library 0.3.0); serial safe mode (`TB_SAFE`) on stock MicroPython. |
 | `main.py` | Default program: short blink, `info()`, exits within 1 s. |
 | `index.html` | Single-file test page: Web Serial transport, raw REPL, Upload, Live, Stop, Recover, firmware install, checks 3, 5 and 6. |
@@ -141,7 +142,13 @@ The board speaks the production protocol: it logs in with `device_id` as the use
 and `token` as the password (leave it empty on the test broker), publishes on
 `tb/<device_id>/telemetry|status|ack|alert`, and listens on `tb/<device_id>/state/#`.
 `interval_sec` (default 10) and `min_interval_sec` (default 5) work like the Studio's
-Cloud settings.
+Cloud settings. `utc` is the time of the upload: year, month, day, hour, minute, second.
+
+**The clock.** The board has no battery for it, so after a power cut it says 1 January 2000, and
+MicroPython refuses a certificate that is not valid yet. `tbclock.py` starts the clock from `utc`.
+When the server's certificate was renewed after that, the board is refused once, reads the time
+from the `Date` line of `http://<host>/`, and gets in on the next try. A network that blocks
+port 80 needs a new upload then. Without `tbclock.py` a board never connects.
 
 ```python
 from tinkerbit import cloud

@@ -160,7 +160,7 @@ In this order, each with library class, blocks, code generation, art and a templ
 Drawings for most of these modules already exist in `module-test/components/`.
 
 ### Phase 5: Cloud and Edge AI on the S3
-- Cloud: same settings and server, no server change expected. NET LED shows connecting and online.
+- Cloud: same settings and server, no server change needed. **A real S3 connects since 24 December 2026.** It needed one fix: the board's clock says the year 2000 after a power cut, so it refused the server's certificate. `firmware/micropython/tbclock.py` sets it. NET LED shows connecting and online.
 - Edge AI: Motion uses the MPU6050 module, Sensors uses the A and D sensors. Both need fresh examples recorded on the S3.
 - Edge AI's "cannot find the motion sensor" help names I2C1. The S3 has two I2C buses, so it must name the jack the sensor is really in.
 - Measure memory with Cloud and Edge AI together. The PSRAM should remove today's tightest limit.

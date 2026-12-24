@@ -1,5 +1,9 @@
 """tinkerbit.cloud wrapper against the simulated tbcloud module (Stage B)."""
 import json
+import time
+
+import board_sim
+import pytest
 
 from conftest import BENCH, gpio, read
 
@@ -14,13 +18,15 @@ CONFIG = {
     # When the program was uploaded.
     "utc": [2026, 12, 24, 15, 31, 0],
 }
-BEGIN = "from tinkerbit import cloud\ncloud.begin()\nprint(cloud.connected())\n"
+# boot.py starts the clock before a program; these tests type the program in instead.
+BEGIN = "import tbclock\ntbclock.start()\nfrom tinkerbit import cloud\ncloud.begin()\nprint(cloud.connected())\n"
 
 
 def stage_b(make_board, config=True, jack_map=None):
     b, h = make_board(firmware="stage_b", jack_map=jack_map)
     h.read_until(">>> ")
     h.enter_raw()
+    h.install_files({"/lib/tbclock.py": read("tbclock.py")})
     if config:
         h.install_files({"/config.json": json.dumps(CONFIG)})
     return b, h
@@ -56,53 +62,67 @@ def test_cloud_begin_prints_the_checklist_lines(make_board):
     assert "not-a-real-password" not in log and "not-a-real-token" not in log
 
 
-def after_a_power_cut(make_board, utc):
-    """A board whose clock says 2000, with the time of the upload in config.json (or without)."""
+MAIN = """import time
+from tinkerbit import cloud
+cloud.begin()
+while True:
+    cloud.status()
+    time.sleep_ms(50)
+"""
+
+
+def after_a_power_cut(make_board, utc, answer=board_sim.WEB_ANSWER):
+    """boot.py and main.py start on a board whose clock says 2000. utc: when Studio uploaded."""
     b, h = stage_b(make_board, config=False)
     config = {k: v for k, v in CONFIG.items() if k != "utc"}
     if utc:
         config["utc"] = utc
-    h.install_files({"/config.json": json.dumps(config)})
+    h.install_files({"/boot.py": read("boot.py"), "/config.json": json.dumps(config), "/main.py": MAIN})
+    b.web_answer = answer
     assert b.clock()[0] == 2000
+    h.soft_reset_run_main()
     return b, h
-
-
-WAIT = "import time\nfor _ in range(%d):\n    time.sleep_ms(100)\n    cloud.status()\nprint(cloud.connected())\n"
 
 
 def test_the_upload_time_starts_the_clock(make_board):
     b, h = after_a_power_cut(make_board, [2026, 12, 24, 15, 31, 0])
-    out, err = h.exec_raw(BEGIN)
-    assert err == "" and out.splitlines()[-1] == "True"
+    h.read_until("Cloud: connected (port 8886)", timeout=5)
     assert b.clock()[:4] == (2026, 12, 24, 15) and b.web_asked == []
     # Never back to an older upload: the clock may have come from the server since.
     b.set_clock((2026, 12, 30, 8, 0, 0))
-    h.exec_raw("cloud.end()\ncloud.begin()")
+    h.write(b"\x03")
+    h.read_until(">>> ")
+    h.write(b"\x04")
+    h.read_until("Cloud: connected (port 8886)", timeout=5)
     assert b.clock()[:3] == (2026, 12, 30)
 
 
-def test_a_refused_certificate_sets_the_clock_from_the_server(make_board):
-    # No upload time, or a certificate that was renewed after the upload.
-    for utc in (None, [2026, 10, 2, 9, 0, 0]):
-        b, h = after_a_power_cut(make_board, utc)
-        out, err = h.exec_raw(BEGIN)
-        assert err == "" and out.splitlines()[-1] == "False"
-        out, err = h.exec_raw(WAIT % 30)
-        assert err == "" and out.splitlines() == ["Cloud: clock set", "Cloud: connected (port 8886)", "True"]
-        assert b.web_asked == [("test.mosquitto.org", 80)]
-        assert b.clock()[:5] == (2026, 12, 24, 15, 38)
+@pytest.mark.parametrize("utc", [None, [2026, 10, 2, 9, 0, 0]], ids=["no-upload-time", "renewed-since"])
+def test_a_refused_certificate_sets_the_clock_from_the_server(make_board, utc):
+    b, h = after_a_power_cut(make_board, utc)
+    out = h.read_until("Cloud: connected (port 8886)", timeout=8).decode()
+    assert "Cloud: clock set" in out and "TB_BOOT" not in out
+    assert b.web_asked == [("test.mosquitto.org", 80)]
+    assert b.clock()[:5] == (2026, 12, 24, 15, 38)
 
 
-def test_no_time_from_the_server_leaves_the_program_running(make_board):
-    for answer in (None, b"", b"HTTP/1.1 200 OK\r\n\r\n", b"HTTP/1.1 200 OK\r\nDate: soon\r\n\r\n"):
-        b, h = after_a_power_cut(make_board, None)
-        b.web_answer = answer
-        out, err = h.exec_raw(BEGIN + WAIT % 45)
-        assert err == "" and out.splitlines()[-1] == "False"
-        # Asked once in these 4.5 s, then a rest of 30 s.
-        assert len(b.web_asked) == 1
-        out, err = h.exec_raw("cloud.end()")
-        assert err == "" and b.timers == {}
+@pytest.mark.parametrize("answer", [None, b"", b"HTTP/1.1 200 OK\r\n\r\n", b"HTTP/1.1 200 OK\r\nDate: soon\r\n\r\n"],
+                         ids=["unreachable", "closed", "no-date", "odd-date"])
+def test_no_time_from_the_server_leaves_the_program_running(make_board, answer):
+    b, h = after_a_power_cut(make_board, None, answer)
+    h.read_until("Cloud: connecting to")
+    time.sleep(5)
+    # Asked once in these 5 s, then a rest of 30 s; the program still runs and still stops.
+    assert len(b.web_asked) == 1 and not b.cloud["connected"]
+    h.write(b"\x03")
+    out = h.read_until(">>> ", timeout=5).decode()
+    assert "KeyboardInterrupt" in out and "Cloud: connected" not in out
+
+
+def test_a_board_without_cloud_settings_keeps_its_clock(make_board):
+    b, h = stage_b(make_board, config=False)
+    out, err = h.exec_raw("import tbclock\ntbclock.start()")
+    assert err == "" and b.clock()[0] == 2000 and b.timers == {}
 
 
 def test_cloud_heartbeat_then_readings_in_the_service_format(make_board):

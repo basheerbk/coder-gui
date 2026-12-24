@@ -55,6 +55,7 @@ def library_files(with_main=True, board_py=BOARD_PY):
         "/lib/ssd1306.py": read("lib/ssd1306.py"),
         # Edge AI is not frozen into the firmware yet: Studio writes it as a file.
         "/lib/tbai.py": read("tbai.py"),
+        "/lib/tbclock.py": read("tbclock.py"),
         "/boot.py": read("boot.py"),
     })
     if with_main:

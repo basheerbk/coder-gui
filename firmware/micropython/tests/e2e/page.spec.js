@@ -58,7 +58,8 @@ test('probe with the library missing, install, then TB_INFO OK', async ({page, r
     await expect(consoleText(page)).toContainText('TB_INFO OK');
     await expect(page.locator('#boardInfo')).toContainText('TinkerBit ESP32-S3');
     const s = await simState(request);
-    for (const f of ['/boot.py', '/main.py', '/lib/tinkerbit/__init__.py', '/lib/tinkerbit/board.py', '/lib/ssd1306.py']) {
+    for (const f of ['/boot.py', '/main.py', '/lib/tinkerbit/__init__.py', '/lib/tinkerbit/board.py', '/lib/ssd1306.py',
+        '/lib/tbclock.py']) {
         expect(s.files).toContain(f);
     }
     expect(s.resets, 'opening the port must not reset the board').toBe(0);

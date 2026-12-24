@@ -449,3 +449,6 @@ level a module would give.
 | The same Button Lamp with the button pressed (by hand, by the user) | it works: the LED module lights up when the button is pressed |
 | LED module on its cable, LED Blink (by hand, by the user) | it blinks. Not checked yet: that it is lit when the pin is HIGH and not the other way round |
 | LED module on its cable, Fade LED (by hand, by the user) | it fades, so PWM works on the module too |
+| Cloud, Phone Lamp from the live Studio, first try on a real S3 (24 December 2026, by the user) | refused: the broker logs "certificate unknown" every 8 s. The board's clock said 1 January 2000, 00:18 |
+| The same board with its clock set by hand | connected 8 s after the start |
+| With `tbclock.py`, clock set back to the year 2000, no `utc` in `/config.json` | refused after 3.0 s (0x801A), clock set after 3.2 s, connected after 11 s; started again with the right clock: 6 s |
