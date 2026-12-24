@@ -7,6 +7,7 @@ import CloudView from './components/cloud/CloudView.jsx';
 import CodeView from './components/code/CodeView.jsx';
 import MovedProjectDialog from './components/layout/MovedProjectDialog.jsx';
 import GuideLine from './components/layout/GuideLine.jsx';
+import NotSavedNote from './components/layout/NotSavedNote.jsx';
 import SmallScreenNote from './components/layout/SmallScreenNote.jsx';
 import TopBar from './components/layout/TopBar.jsx';
 import MyProjectsDialog from './components/projects/MyProjectsDialog.jsx';
@@ -75,6 +76,7 @@ const AppShell = () => {
         <div style={baseApp(K)}>
             <Keyframes />
             <TopBar />
+            <NotSavedNote />
             <GuideLine />
             {view === 'start' ? <StartView /> : null}
             {view === 'build' || (view === 'cloud' && !cloudPart) ? <BuildView /> : null}

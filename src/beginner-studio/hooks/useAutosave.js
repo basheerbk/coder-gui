@@ -33,7 +33,12 @@ const useAutosave = (state, setState, email) => {
         }
         const own = apart(email, now);
         const mine = own ? Object.assign({}, now, own) : now;
-        if (!saveProject(email, mine)) {
+        const saved = saveProject(email, mine);
+        // The page says so for as long as the work is only on the screen.
+        if (Boolean(now.notSaved) === saved) {
+            setState(prev => Object.assign({}, prev, {notSaved: !saved}));
+        }
+        if (!saved) {
             return false;
         }
         stored.current = mine;

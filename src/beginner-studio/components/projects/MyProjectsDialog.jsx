@@ -76,19 +76,20 @@ const Row = ({K, project, open, asking, onOpen, onFile, onAsk, onKeep, onDelete}
 );
 
 const Projects = () => {
-    const {K, user, projectId, view, setView, setShowMyProjects, saveNow, openSaved, openFile, deleteSaved, fileOf} = useStudio();
+    const {
+        K, user, projectId, projectName, view, setView, setShowMyProjects, saveNow, openSaved, openFile, deleteSaved, fileOf
+    } = useStudio();
     const email = user && user.email;
     const fileInput = useRef(null);
     const [list, setList] = useState(null);
     const [asking, setAsking] = useState(null);
     const [problem, setProblem] = useState('');
+    const [unsaved, setUnsaved] = useState(false);
 
     useEffect(() => {
         const saved = saveNow();
         setList(listProjects(email));
-        if (!saved) {
-            setProblem('This browser has no room to save your project. Save it to a file, or delete one you do not need.');
-        }
+        setUnsaved(!saved);
     }, [projectId]);
 
     const close = () => setShowMyProjects(false);
@@ -141,6 +142,17 @@ const Projects = () => {
                     style={{display: 'none'}}
                 />
             </div>
+            {unsaved ? (
+                <div role="alert" style={{margin: '0 0 14px', padding: '12px 14px', borderRadius: 12, border: `1.5px solid ${K.red}`, background: K.redSoft, fontSize: 15, lineHeight: 1.5}}>
+                    <b>{`“${projectName}” is not saved.`}</b>
+                    {' This browser has no room for it. Save it to a file now.'}
+                    <div style={{marginTop: 10}}>
+                        <button type="button" onClick={() => save(projectId)} style={buttonStyle(K, 'primary', false, true)}>
+                            {'Save it to a file'}
+                        </button>
+                    </div>
+                </div>
+            ) : null}
             {problem ? (
                 <p role="alert" style={{margin: '0 0 14px', padding: '10px 14px', borderRadius: 12, border: `1.5px solid ${K.red}`, background: K.redSoft, fontSize: 15}}>
                     {problem}
@@ -167,6 +179,8 @@ const Projects = () => {
                                 deleteSaved(project.id);
                                 setAsking(null);
                                 setProblem('');
+                                // There may be room now.
+                                setUnsaved(!saveNow());
                                 setList(listProjects(email));
                             }}
                         />

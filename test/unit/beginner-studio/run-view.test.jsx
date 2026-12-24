@@ -47,6 +47,7 @@ beforeEach(() => {
     host = document.createElement('div');
     document.body.appendChild(host);
     board = {
+        supported: true,
         connected: false,
         phase: 'idle',
         busy: false,
@@ -105,6 +106,46 @@ describe('the Run page', () => {
         act(() => studio.addBlock('wait', {params: {seconds: 1}}));
         expect(now()).toBe('Send your program');
         expect(button('Send it')).toBeTruthy();
+    });
+
+    const alertIn = n => Boolean(host.querySelectorAll('main ol > li')[n].querySelector('[role="alert"]'));
+
+    test('an error is shown at the step it belongs to', () => {
+        draw({phase: 'error', message: 'No port selected by the user.'});
+        expect([alertIn(0), alertIn(1)]).toEqual([true, false]);
+        draw({connected: true, message: 'The board stopped answering.'});
+        expect([alertIn(0), alertIn(1)]).toEqual([false, true]);
+    });
+
+    test('a browser that cannot reach the board says so before anyone tries', () => {
+        draw({supported: false});
+        expect(guide()).toContain('Open Studio in Chrome or Edge.');
+        expect(host.querySelector('main').textContent).toContain('This browser cannot talk to your board.');
+        expect(button('Connect')).toBeUndefined();
+    });
+
+    test('a board that is picked anew may hold another program', () => {
+        draw({connected: true});
+        press('Send it');
+        draw({phase: 'uploading', busy: true});
+        draw({phase: 'success', busy: false});
+        expect(now()).toBe('Try it out');
+        // Unplugged: the program stays on the board. Another one picked: nobody knows.
+        draw({connected: false, phase: 'idle'});
+        expect(now()).toBe('Try it out');
+        press('Connect');
+        draw({connected: true});
+        expect(now()).toBe('Send your program');
+    });
+
+    test('an upload stays in sight on the start page', () => {
+        const bar = () => host.querySelector('header').textContent;
+        draw({connected: true});
+        act(() => studio.setView('start'));
+        expect(bar()).not.toMatch(/Upload/);
+        draw({phase: 'uploading', busy: true, progress: 30});
+        expect(bar()).toContain('Uploading… 30%');
+        expect(bar()).toContain('Cancel');
     });
 
     test('says what went wrong and offers to try again', () => {

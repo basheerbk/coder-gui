@@ -5,6 +5,7 @@ import {cleanAi} from '../domain/ai/aiState';
 import {
     deleteProject as removeProject,
     isEmptyProject,
+    listProjects,
     newProjectId,
     openProject as readProject,
     projectFile,
@@ -33,6 +34,27 @@ const blank = () => ({
     view: 'build'
 });
 
+/** "Button Lamp", or "Button Lamp 2" when the account has one of that name. */
+const freeName = (email, name) => {
+    const taken = listProjects(email).map(p => p.name.toLowerCase());
+    let free = name;
+    for (let n = 2; taken.indexOf(free.toLowerCase()) !== -1; n++) {
+        free = `${name} ${n}`;
+    }
+    return free;
+};
+
+const plugs = connections => connections.map(c => [c.id, c.moduleId, c.portId]);
+const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Is it a ready-made project just as it comes? Then there is nothing of the student's in it. */
+const isUntouched = state => {
+    const tpl = state.activeTemplateId && !state.cloud ? templateById(state.activeTemplateId) : null;
+    return Boolean(tpl) && state.projectName.replace(/ \d+$/, '') === tpl.name.replace(/ \d+$/, '') &&
+        alike(plugs(state.connections), plugs(tpl.connections)) && alike(state.program, tpl.program) &&
+        alike(state.ai, cleanAi(tpl.ai));
+};
+
 const NOT_SAVED = name => `This browser has no room to save “${name}”. Open the other project anyway? “${name}” will be gone.\n\n` +
     'To keep it, press Cancel, then use My projects, Save to a file.';
 
@@ -47,15 +69,11 @@ const NOT_SAVED = name => `This browser has no room to save “${name}”. Open 
 const useProjects = (state, setState, email, saveNow) => {
     const latest = useRef(state);
     latest.current = state;
-    // A ready-made project as it was opened: until something changes, there is nothing of the student's in it.
-    const pristine = useRef(null);
 
     /** Saves the open project. False when the student decided to stay with it. */
     const leave = useCallback(() => {
         const now = latest.current;
-        const p = pristine.current;
-        if (p && p.projectId === now.projectId && p.connections === now.connections && p.program === now.program &&
-            p.ai === now.ai && p.projectName === now.projectName && !now.cloud) {
+        if (isUntouched(now)) {
             removeProject(email, now.projectId);
             return true;
         }
@@ -72,23 +90,21 @@ const useProjects = (state, setState, email, saveNow) => {
             return;
         }
         playConnect();
-        const project = {
+        show({
             projectId: newProjectId(),
             connections: spreadConnections(tpl.connections),
             program: JSON.parse(JSON.stringify(tpl.program)),
             ai: cleanAi(tpl.ai),
-            projectName: tpl.name,
+            projectName: freeName(email, tpl.name),
             activeTemplateId: tpl.id
-        };
-        pristine.current = project;
-        show(project);
-    }, [leave, show]);
+        });
+    }, [email, leave, show]);
 
     const newProject = useCallback(() => {
         if (leave()) {
-            show({});
+            show({projectName: freeName(email, 'My Project')});
         }
-    }, [leave, show]);
+    }, [email, leave, show]);
 
     const openSaved = useCallback(id => {
         if (id === latest.current.projectId) {
@@ -113,10 +129,10 @@ const useProjects = (state, setState, email, saveNow) => {
             return problem;
         }
         if (leave()) {
-            show(project);
+            show(Object.assign(project, {projectName: freeName(email, project.projectName)}));
         }
         return '';
-    }, [leave, show]);
+    }, [email, leave, show]);
 
     /** Deletes a project for good. The open one makes room for an empty one. */
     const deleteSaved = useCallback(id => {

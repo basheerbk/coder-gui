@@ -187,4 +187,9 @@ const programSentence = (program, connections, ai) => {
     return told.length ? `${told.join(', then ')}.` : '';
 };
 
-export {cables, onBoard, plugSentence, programSentence};
+/** Does a block, also one inside another, belong to a part that is not on the board? */
+const hasLostPart = (blocks, connections) => (blocks || []).some(b =>
+    (Boolean(b.cid) && !(connections || []).some(c => c.id === b.cid)) ||
+    hasLostPart(b.children, connections) || hasLostPart(b.elseChildren, connections));
+
+export {hasLostPart, cables, onBoard, plugSentence, programSentence};

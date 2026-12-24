@@ -47,6 +47,7 @@ const Step = ({K, n, label, active, done, onClick}) => (
     <button
         type="button"
         className="tb-step"
+        title={label}
         aria-current={active ? 'step' : undefined}
         onClick={onClick}
         style={{
@@ -80,7 +81,7 @@ const Step = ({K, n, label, active, done, onClick}) => (
         >
             {done && !active ? '✓' : n}
         </span>
-        {label}
+        <span className="tb-step-label">{label}</span>
     </button>
 );
 
@@ -91,6 +92,7 @@ const Extra = ({K, label, name, title, used, dot, blink, active, onClick}) => (
         title={title}
         aria-label={name}
         aria-pressed={active}
+        className="tb-extra"
         onClick={onClick}
         style={Object.assign(buttonStyle(K, active ? 'primary' : 'quiet', false, true), {boxShadow: 'none', minHeight: 40})}
     >
@@ -137,7 +139,7 @@ const TopBar = () => {
     const studio = useStudio();
     const {view, setView, projectName, setProjectName, connections, program, setShowMyProjects, K, cloud, ai, setShowCloudSetup} = studio;
     const cloudPart = hasCloud(connections);
-    const {cloudLive, onBoard} = useUpload();
+    const {cloudLive, onBoard, busy} = useUpload();
     const look = cloudLook(K, cloud, cloudLive);
     const smart = aiLook(K, ai, connections);
     const starting = view === 'start';
@@ -157,7 +159,7 @@ const TopBar = () => {
 
     return (
         <header
-            className="tb-bar"
+            className={busy ? 'tb-bar tb-busy' : 'tb-bar'}
             style={{
                 height: 64,
                 flexShrink: 0,
@@ -179,24 +181,27 @@ const TopBar = () => {
             </button>
             {starting ? <div style={{flex: 1}} /> : null}
             {starting && !isEmptyProject(studio) ? (
-                <button type="button" onClick={() => setView('build')} style={Object.assign(buttonStyle(K, 'secondary', false, true), {minHeight: 40})}>
-                    {`Back to ${projectName}`}
+                <button type="button" onClick={() => setView('build')} style={Object.assign(buttonStyle(K, 'secondary', false, true), {minHeight: 40, minWidth: 0})}>
+                    <span style={{maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{`Back to ${projectName.trim() || 'my project'}`}</span>
                 </button>
             ) : null}
             <button
                 type="button"
+                className={starting ? null : 'tb-mine'}
                 onClick={go(() => setShowMyProjects(true))}
                 style={Object.assign(buttonStyle(K, 'quiet', false, true), {minHeight: 40})}
             >
                 {'My projects'}
             </button>
 
+            {starting && busy ? <UploadButton /> : null}
             {starting ? null : (
                 <React.Fragment>
                     <input
                         className="tb-name"
                         value={projectName}
                         onChange={e => setProjectName(e.target.value)}
+                        onBlur={() => projectName.trim() || setProjectName('My Project')}
                         maxLength={80}
                         aria-label="Project name"
                         title="Click to rename your project"

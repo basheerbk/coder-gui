@@ -53,7 +53,8 @@ const RunView = () => {
     const {K, connections, program, ai, setView} = useStudio();
     const upload = useUpload();
     const {connected, phase, busy, progress, onBoard} = upload;
-    const failed = phase === 'error';
+    const cannot = upload.supported === false;
+    const failed = phase === 'error' && !cannot;
     const friendly = friendlyUpload(upload);
     const ready = program.length > 0;
     const wires = cables(connections);
@@ -62,6 +63,12 @@ const RunView = () => {
     const words = {margin: '6px 0 0', fontSize: 15, lineHeight: 1.5, color: K.sub};
     const stateOf = (done, now) => (done ? 'done' : (now ? 'now' : 'later'));
     const sending = phase === 'uploading';
+    const trouble = failed ? (
+        <div role="alert" style={{marginTop: 12, padding: '10px 14px', borderRadius: 12, border: `1.5px solid ${K.red}`, background: K.redSoft, color: K.text, fontSize: 15, lineHeight: 1.5}}>
+            <b>{friendly.text}</b>
+            {friendly.tip ? <div>{friendly.tip}</div> : null}
+        </div>
+    ) : null;
 
     return (
         <main aria-label="Run" style={{flex: 1, minHeight: 0, display: 'flex', background: K.bg}}>
@@ -69,11 +76,14 @@ const RunView = () => {
                 <ol style={{listStyle: 'none', margin: '0 auto', padding: 0, maxWidth: 680, display: 'grid', gap: 14}}>
                     <Item K={K} n={1} title="Connect your board" state={stateOf(connected, !onBoard)}>
                         <p style={words}>
-                            {connected ?
-                                'Your board is connected.' :
+                            {connected ? 'Your board is connected.' : null}
+                            {cannot ? 'This browser cannot talk to your board. Open Studio in Chrome or Edge on a computer. ' +
+                                'To take your project along, open My projects and save it to a file.' : null}
+                            {connected || cannot ? null :
                                 'Plug it into this computer with the USB cable. Then click the button and pick your board in the list that pops up.'}
                         </p>
-                        {connected ? null : (
+                        {connected ? null : trouble}
+                        {connected || cannot ? null : (
                             <button
                                 type="button"
                                 disabled={busy}
@@ -102,12 +112,7 @@ const RunView = () => {
                                 <div style={{width: `${Math.max(4, progress || 0)}%`, height: '100%', background: K.accent, borderRadius: 6}} />
                             </div>
                         ) : null}
-                        {failed ? (
-                            <div role="alert" style={{marginTop: 12, padding: '10px 14px', borderRadius: 12, border: `1.5px solid ${K.red}`, background: K.redSoft, fontSize: 15, lineHeight: 1.5}}>
-                                <b>{friendly.text}</b>
-                                {friendly.tip ? <div>{friendly.tip}</div> : null}
-                            </div>
-                        ) : null}
+                        {connected ? trouble : null}
                         {connected && !onBoard && !sending ? (
                             <button
                                 type="button"

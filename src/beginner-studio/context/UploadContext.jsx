@@ -21,7 +21,7 @@ const UploadProvider = ({children}) => {
     // The program that was sent last, and the one the board is known to run: {code, ai}.
     const sent = useRef(null);
     const [running, setRunning] = useState(null);
-    const {uploadPython} = upload;
+    const {uploadPython, connectBoard: pickBoard} = upload;
     const cloudOn = hasCloud(connections);
     const aiUsed = usesAi(program) ? ai : null;
     const cloudLive = useCloudLive({
@@ -68,6 +68,12 @@ const UploadProvider = ({children}) => {
         uploadPython(generatedCode, micropythonCloudConfig(cloud, secrets), aiModel);
     }, [connections, program, cloud, ai, aiUsed, generatedCode, uploadPython, beginLive]);
 
+    // The board that is picked now can be another one, with another program.
+    const connectBoard = useCallback(() => {
+        setRunning(null);
+        return pickBoard();
+    }, [pickBoard]);
+
     /** Puts the Edge AI recorder on the board in place of the program (the next Upload brings it back). */
     const uploadRecorder = useCallback(kind => {
         sent.current = null;
@@ -88,12 +94,13 @@ const UploadProvider = ({children}) => {
         setCloudNote,
         aiNote,
         setAiNote,
+        connectBoard,
         handleUpload,
         uploadRecorder,
         cloudLive,
         hasCode: Boolean(generatedCode),
         onBoard: Boolean(running) && running.code === generatedCode && running.ai === aiUsed
-    }), [running, aiUsed, upload, message, log, cloudNote, aiNote, handleUpload, uploadRecorder, cloudLive, generatedCode]);
+    }), [running, aiUsed, upload, message, log, cloudNote, aiNote, connectBoard, handleUpload, uploadRecorder, cloudLive, generatedCode]);
 
     return (
         <UploadContext.Provider value={value}>

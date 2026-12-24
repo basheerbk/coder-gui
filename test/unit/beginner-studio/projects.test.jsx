@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import {act} from 'react-dom/test-utils';
 
 import GuideLine from '../../../src/beginner-studio/components/layout/GuideLine.jsx';
+import NotSavedNote from '../../../src/beginner-studio/components/layout/NotSavedNote.jsx';
 import MyProjectsDialog, {whenUsed} from '../../../src/beginner-studio/components/projects/MyProjectsDialog.jsx';
 import StartView from '../../../src/beginner-studio/components/projects/StartView.jsx';
 import {StudioProvider, useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
@@ -68,6 +69,7 @@ const open = () => {
             <StudioProvider user={{email: EMAIL}}>
                 <UploadProvider>
                     <Probe />
+                    <NotSavedNote />
                     <GuideLine />
                     {/* the page shows it only on "start" */}
                     <StartView />
@@ -178,6 +180,45 @@ describe('several projects', () => {
         act(() => studio.loadTemplate('led-blink'));
         expect(asked[0]).toMatch(/no room to save “My Project”/);
         expect([studio.projectName, studio.connections.length]).toEqual(['My Project', 1]);
+    });
+
+    test('when the browser is full the page says so, until there is room again', () => {
+        const note = () => (root.querySelector('[role="alert"]') || {textContent: ''}).textContent;
+        open();
+        act(() => studio.newProject());
+        plugLed();
+        later();
+        expect(note()).toBe('');
+        full = true;
+        act(() => studio.setProjectName('Big one'));
+        later();
+        expect(note()).toContain('Your work is not being saved.');
+        press('Open My projects');
+        expect(document.querySelector('[role="dialog"]').textContent).toContain('“Big one” is not saved.');
+        expect(button('Save it to a file')).toBeTruthy();
+        act(() => studio.setShowMyProjects(false));
+        full = false;
+        act(() => studio.setProjectName('Big one!'));
+        later();
+        expect(note()).toBe('');
+        expect(names()).toEqual(['Big one!']);
+    });
+
+    test('two of the same name can be told apart, and a look at a ready-made one leaves nothing, also after a reload', () => {
+        open();
+        act(() => studio.loadTemplate('button-lamp'));
+        act(() => studio.addBlock('wait', {params: {seconds: 1}}));
+        act(() => studio.loadTemplate('button-lamp'));
+        expect(studio.projectName).toBe('Button Lamp 2');
+        later();
+        close();
+        open();
+        expect(studio.projectName).toBe('Button Lamp 2');
+        act(() => studio.newProject());
+        expect(names()).toEqual(['Button Lamp']);
+        plugLed();
+        act(() => studio.newProject());
+        expect(studio.projectName).toBe('My Project 2');
     });
 
     test('My projects lists, deletes only after asking, and starts a new one', () => {
@@ -292,6 +333,17 @@ describe('the guide line', () => {
         expect(odd).toEqual([]);
     });
 
+    test('says when a block has lost its part', () => {
+        const guide = () => root.querySelector('[data-guide]').textContent;
+        open();
+        const text = JSON.stringify(Object.assign(JSON.parse(projectFile(Object.assign({ai: null}, templateById('button-lamp'), {projectName: 'Odd'})).text), {connections: []}));
+        act(() => {
+            studio.openFile(text);
+        });
+        act(() => studio.setView('code'));
+        expect(guide()).toContain('A part is missing:');
+    });
+
     test('goes along from an empty board to the code', () => {
         const guide = () => root.querySelector('[data-guide]').textContent;
         open();
@@ -313,6 +365,7 @@ describe('the guide line', () => {
         expect(guide()).toMatch(/Read it like a sentence: the LED blinks/);
         press('Next: run it');
         expect(studio.view).toBe('run');
-        expect(guide()).toContain('Connect your board');
+        // This test browser has no USB.
+        expect(guide()).toContain('Open Studio in Chrome or Edge.');
     });
 });

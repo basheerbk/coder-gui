@@ -3,7 +3,7 @@ import React from 'react';
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {friendlyUpload} from '../../domain/friendlyUpload';
-import {plugSentence, programSentence} from '../../domain/guide';
+import {hasLostPart, plugSentence, programSentence} from '../../domain/guide';
 import {moduleById} from '../../domain/modules';
 import buttonStyle from '../shared/buttonStyle';
 
@@ -35,6 +35,9 @@ const codeGuide = ({connections, program, ai, setView}) => {
     if (!program.length) {
         return {lead: 'Drag a block', text: 'from the left into the middle, or click it.'};
     }
+    if (hasLostPart(program, connections)) {
+        return {lead: 'A part is missing:', text: 'a block needs something that is not on the board. Add it in Build, or delete the block.', action: 'Go to Build', onAction: () => setView('build')};
+    }
     const sentence = programSentence(program, connections, ai);
     const next = {action: 'Next: run it', onAction: () => setView('run')};
     return Object.assign(next, sentence ?
@@ -45,6 +48,9 @@ const codeGuide = ({connections, program, ai, setView}) => {
 const runGuide = ({program, setView}, upload) => {
     if (upload.busy) {
         return {lead: 'One moment:', text: friendlyUpload(upload).text};
+    }
+    if (upload.supported === false) {
+        return {lead: 'Open Studio in Chrome or Edge.', text: 'This browser cannot talk to your board.'};
     }
     if (upload.onBoard) {
         return {lead: 'It is on your board!', text: 'Now try it out.', action: 'Change the program', onAction: () => setView('code')};

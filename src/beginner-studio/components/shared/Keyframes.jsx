@@ -66,7 +66,10 @@ const CSS = `
 button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #F2B33D; outline-offset: 2px; }
 @media (max-width: 1280px) { .tb-dash, .tb-wide { display: none !important; } .tb-bar { gap: 8px; padding: 0 12px; } .tb-step { padding: 0 12px 0 6px; } }
 @media (max-width: 1140px) { .tb-side { width: 256px; } .tb-name { width: 110px; } .tb-step { font-size: 15px; padding: 0 9px 0 5px; } }
-@media (max-width: 700px) { .tb-phone { display: block; position: fixed; top: 0; left: 0; right: 0; bottom: 0; overflow: auto; z-index: 200; } }
+@media (max-width: 1010px) { .tb-mine, .tb-busy .tb-extra { display: none !important; } .tb-step { padding: 0 6px 0 5px; }
+  .tb-step:not([aria-current]) .tb-step-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+@media (max-width: 860px) { .tb-bar { gap: 4px; padding: 0 8px; } .tb-name { width: 84px; } .tb-side { width: 220px; } }
+@media (max-width: 760px) { .tb-phone { display: block; position: fixed; top: 0; left: 0; right: 0; bottom: 0; overflow: auto; z-index: 200; } }
 @media (prefers-reduced-motion: reduce) { .tb-lift, .tb-lift:hover { transition: none; transform: none; } }
 .tb-block { cursor: grab; user-select: none; }
 .tb-block input { user-select: text; }

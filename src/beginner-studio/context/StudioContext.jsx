@@ -26,6 +26,8 @@ const freshState = () => ({
     showSerial: false,
     showProjectLibrary: false,
     showMyProjects: false,
+    // The browser refused to save the project (full, or private mode).
+    notSaved: false,
     // start | build | code | run | cloud | ai
     view: 'start',
     flashPortId: null,
