@@ -49,7 +49,7 @@ const useStudioActions = (state, setState) => {
         setState(prev => {
             const mod = moduleById(moduleId);
             const cloudOn = hasCloud(prev.connections);
-            // Parts on the board itself snap in without picking a jack.
+            // The radio's parts snap in without picking a jack.
             const home = builtInPort(mod);
             if (home) {
                 if (prev.connections.some(c => c.moduleId === mod.id)) {
@@ -61,7 +61,7 @@ const useStudioActions = (state, setState) => {
                 let refusal = null;
                 if (mod.id === 'cloud') {
                     refusal = cloudAddProblem(prev.connections);
-                } else if (cloudOn && mod.onboard) {
+                } else if (cloudOn) {
                     refusal = `${mod.name} can't be used with Cloud. Remove Cloud first.`;
                 }
                 if (refusal) {
@@ -75,12 +75,9 @@ const useStudioActions = (state, setState) => {
                 const conn = Object.assign(plug, clearOffset(plug, prev.connections), {bendX: null, bendY: null});
                 const connections = prev.connections.concat([conn]);
                 const starter = mod.autoBlock === false ? null : starterBlock(mod, conn, connections);
-                let wireHint = `${mod.name} is built into the board, no cable needed`;
-                if (mod.id === 'cloud') {
-                    wireHint = 'Cloud added.';
-                } else if (!mod.onboard) {
-                    wireHint = `${port.about}, no cable needed`;
-                }
+                const wireHint = mod.id === 'cloud' ?
+                    'Cloud added.' :
+                    `${mod.name} is built into the board, no cable needed`;
                 playConnect();
                 return Object.assign({}, prev, {
                     connections,
@@ -150,7 +147,12 @@ const useStudioActions = (state, setState) => {
             const connections = prev.connections.concat([conn]);
             const starter = starterBlock(mod, conn, connections);
             const program = starter ? appendBlock(prev.program, starter, null) : prev.program;
-            const wireHint = already ? `${partName(conn, connections)} added. It has its own blocks and reading.` : null;
+            let wireHint = null;
+            if (already) {
+                wireHint = `${partName(conn, connections)} added. It has its own blocks and reading.`;
+            } else if (port.kind === 'onboard') {
+                wireHint = `${port.about}, no cable needed`;
+            }
             playConnect();
             return Object.assign({}, prev, {
                 connections,

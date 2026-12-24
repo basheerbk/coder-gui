@@ -105,11 +105,11 @@ Beginner is the kit lesson: wire, click blocks, read the MicroPython, upload. Ad
 3. Click the jack. A card and a cable appear.  
 4. Add the rest of the lesson the same way:
 
-   - Servo, buzzer, relay, DHT11, HC-SR04, IR, light and flame sensors → **D1**, **D2** or **D3**.  
+   - LED, push button, servo, buzzer, relay, DHT11, HC-SR04, IR, light and flame sensors → **D1**, **D2** or **D3**.  
    - Soil moisture and MQ-2 → **A1** or **A2**.  
    - Motor driver → **MD**.  
    - OLED and MPU6050 → **I2C1** or **I2C2**.  
-   - LED and push button → no cable. They are the **USR** light and the **BOOT** button on the board.  
+   - No LED or button module? Click **USR** (the light) or **BOOT** (the button) on the board instead. They need no cable.  
    - Bluetooth and Cloud → no cable. They are in the chip (**ESP**).  
    - **MIC** and **AMP** wait for their parts ([ESP32_S3_PLAN.md](docs/ESP32_S3_PLAN.md), Phase 4).
 
@@ -202,8 +202,8 @@ On the board itself: USR light (47), NET light (48, kept for the Cloud state), B
 
 | Module | Jack | Actions in Beginner |
 |--------|--------------|---------------------|
-| Push button | BOOT (on the board) | Is pressed? |
-| LED | USR (on the board) | On/Off, Brightness 0–255 PWM, Blink |
+| Push button | D1–D3, or BOOT on the board | Is pressed? |
+| LED | D1–D3, or USR on the board | On/Off, Brightness 0–255 PWM, Blink |
 | Relay (1 ch) | D1–D3 | On/Off |
 | Buzzer | D1–D3 | Beep, On/Off |
 | Servo | D1–D3 | Set angle |
@@ -229,7 +229,8 @@ These are the reasons a jack stays grey.
 | Rule | Why it exists | What the app does |
 |------|---------------|-------------------|
 | A1 and A2 take analog sensors only | Their filter is too slow for the DHT11, a servo or an echo | Other parts go to D1–D3; the hint says so. |
-| One LED and one button | They are the USR light and the BOOT button. The LED module has not been checked with this board yet, and the pull-down on D1–D3 would make a button read as pressed all the time | They snap into place without a cable. A second one is "already on the board". |
+| USR and BOOT take one part each | They are the board's own light and button | Only the LED goes on USR and only the button on BOOT, without a cable. Studio uses them by itself only when D1–D3 are full. |
+| A button module needs the right wiring | The 10k pull-down on D1–D3 wins against the chip's own pull-up | The library takes the level while the program starts as "not pressed". See [ESP32_S3_PLAN.md](docs/ESP32_S3_PLAN.md) for the modules that work. |
 | Two I2C jacks | I2C1 and I2C2 are separate buses | Each part gets a bus of its own while there is one; after that they share. The buses run at 100 kHz, because the board pulls them up to about 4.7 V and the modules pull them back down. |
 | Motor pins are interleaved | The module's wiring is A1, B1, A2, B2 | `board.py` has the right pairs. All four pins rest LOW, so the motors coast. |
 | Only what was checked | An older I2C module would put 4.7 V on the chip's pins | A part is not offered until it is in `parts` in `board.js`. |

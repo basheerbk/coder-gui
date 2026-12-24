@@ -1,11 +1,15 @@
 """The TinkerBit ESP32-S3: its jack map must be complete and possible on the chip, then the board
 on the simulator."""
 import json
+import os
+import re
+import shutil
 
+import board_sim
 import mocks
 import pytest
 
-from conftest import BENCH_MAP, BOARD_MAP, library_files, read
+from conftest import BENCH_MAP, BOARD_MAP, BOARD_PY, library_files, read
 
 S3 = BOARD_MAP
 # Pins that decide how the chip starts, and the pins of its USB socket.
@@ -123,13 +127,51 @@ def test_s3_lights(s3):
     assert "A1" in run_err(h, "tinkerbit.Led('A1')")
 
 
-def test_s3_button_is_the_boot_button_only(s3):
-    b, h = s3
+def check_buttons(b, h):
+    # BOOT connects its pin to GND, also when it is held while the program starts.
     b.inputs[0] = 0
-    assert run(h, "import tinkerbit\nk = tinkerbit.Button()\nprint(k.pressed())") == "True"
+    assert run(h, "import tinkerbit\nk = tinkerbit.Button()\nprint(k, k.pressed())") == "<button on BTN> True"
     b.inputs[0] = 1
     assert run(h, "print(k.pressed())") == "False"
-    assert "can't go on D1. Use BTN" in run_err(h, "tinkerbit.Button('D1')")
+    # A module may pull its wire up or down when pressed.
+    for jack, released in (("D1", 0), ("D2", 1)):
+        pin = S3.pin(jack)
+        b.inputs[pin] = released
+        assert run(h, "m = tinkerbit.Button('%s')\nprint(m.pressed())" % jack) == "False"
+        for level in (1 - released, released):
+            b.inputs[pin] = level
+            assert run(h, "print(m.pressed())") == str(level != released)
+    assert "can't go on A1. Use BTN (the BOOT button on the board), D1, D2 or D3" in run_err(h, "tinkerbit.Button('A1')")
+
+
+def test_s3_button_is_boot_or_a_module_on_a_d_jack(s3):
+    check_buttons(*s3)
+
+
+def test_boot_py_lets_the_first_s3_firmware_use_a_button_module(make_board, tmp_path, monkeypatch):
+    # Library 0.3.0 is frozen into that firmware. Its button was only BOOT.
+    older = tmp_path / "lib"
+    shutil.copytree(board_sim.LIB_DIR, str(older))
+    only_boot = '"button": ("BTN", "BTN (the BOOT button on the board)", ("button",)),'
+    board_py, n = re.subn(r'"button": \(.*\),', only_boot, read(BOARD_PY))
+    init, k = re.subn(r'(class Button\(_Part\):).*?(?=\n\n\nclass )',
+                      '\\1\n    NAME = "button"\n    USE = "button"\n\n    def _setup(self):\n'
+                      '        self._pin = Pin(self._gpio(), Pin.IN, Pin.PULL_UP)\n\n    def pressed(self):\n'
+                      '        return self._pin.value() == 0', read("lib/tinkerbit/__init__.py"), flags=re.S)
+    assert (n, k) == (1, 1)
+    (older / "tinkerbit" / "board.py").write_text(board_py, encoding="utf-8")
+    (older / "tinkerbit" / "__init__.py").write_text(init, encoding="utf-8")
+    monkeypatch.setattr(board_sim, "LIB_DIR", str(older))
+    b, h = make_board(firmware="stage_b")
+    h.read_until(">>> ")
+    h.enter_raw()
+    assert "can't go on D1" in run_err(h, "import tinkerbit\ntinkerbit.Button('D1')")
+    h.install_files({"/boot.py": read("boot.py")})
+    h.exit_raw()
+    h.soft_reset_run_main()
+    assert "TB_BOOT" not in h.read_until(">>> ").decode()
+    h.enter_raw()
+    check_buttons(b, h)
 
 
 def test_s3_analog_keeps_working_with_wifi_on(s3):

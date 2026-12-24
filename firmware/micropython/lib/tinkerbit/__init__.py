@@ -10,7 +10,7 @@ from machine import Pin
 
 from . import board
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 API = 2
 
 ANALOG_SAMPLES = 12
@@ -19,6 +19,7 @@ MPU_RETRY_MS = 5000
 # A missing RFID reader or heartbeat sensor is looked for again this often.
 FIND_AGAIN_MS = 5000
 ULTRA_TIMEOUT_US = 30000
+BUTTON_SETTLE_MS = 10
 RFID_SPI_HZ = 1000000
 
 
@@ -485,14 +486,21 @@ class Stepper(_Part):
 
 
 class Button(_Part):
+    """The board's BOOT button, or a button module on a D jack."""
     NAME = "button"
     USE = "button"
 
     def _setup(self):
         self._pin = Pin(self._gpio(), Pin.IN, Pin.PULL_UP)
+        # BOOT connects its pin to GND, also when it is held while the program starts.
+        self._released = 1
+        if board.JACKS[self.jack]["kind"] == "io":
+            # A module may pull its wire up or down when pressed, so the level now is "released".
+            time.sleep_ms(BUTTON_SETTLE_MS)
+            self._released = self._pin.value()
 
     def pressed(self):
-        return self._pin.value() == 0
+        return self._pin.value() != self._released
 
 
 class _Detector(_Part):

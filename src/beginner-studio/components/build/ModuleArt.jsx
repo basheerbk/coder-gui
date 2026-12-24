@@ -3,8 +3,12 @@ import React from 'react';
 import {MODULE_ART} from '../../assets/hub';
 import {CARD, STUB, portById, portPosition} from '../../domain/ports';
 
-// Is the part drawn as a module? A part on the board itself (the S3's LED) has a card instead.
-const hasModuleArt = (moduleId, port) => port.kind !== 'onboard' && Boolean(MODULE_ART[moduleId]);
+// The kit's motor driver is a DRV8833 board.
+const DRAWN_AS = {l293d: 'drv8833'};
+const artOf = moduleId => MODULE_ART[DRAWN_AS[moduleId] || moduleId];
+
+// Is the part drawn as a module? A part on the board itself (Bluetooth, the USR light) has a card instead.
+const hasModuleArt = (moduleId, port) => port.kind !== 'onboard' && Boolean(artOf(moduleId));
 
 const ROTATION_BY_SIDE = {top: -90, bottom: 90, right: 0, left: 180};
 
@@ -49,7 +53,7 @@ const placeModule = ({w, h, jackY: socketY}, port, pos, offsetX = 0, offsetY = 0
 };
 
 const artPlacement = (moduleId, port, pos, offsetX = 0, offsetY = 0) => placeModule(
-    MODULE_ART[moduleId],
+    artOf(moduleId),
     port,
     pos,
     offsetX,
@@ -147,7 +151,7 @@ const UnplugButton = ({x, y, dragging, onDisconnect, K}) => (
 
 /** `copy` is the part's number when the board has more than one of it, so LED 1 and LED 2 can be told apart. */
 const ModuleArtNode = ({moduleId, name, copy, placement, dragging, onMoveStart, onDisconnect, K}) => {
-    const art = MODULE_ART[moduleId];
+    const art = artOf(moduleId);
     if (!art) {
         return null;
     }

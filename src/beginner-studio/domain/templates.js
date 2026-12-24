@@ -2,7 +2,7 @@ import {AI_VAR} from './ai/aiKinds';
 import {isOnOffSensor} from './condition';
 import {uid} from './ids';
 import {moduleById} from './modules';
-import {boardHasPart, pickPortForModule, portById} from './ports';
+import {boardHasPart, pickPorts, portById} from './ports';
 import {stripSilentReads} from './sensorReads';
 import {createBlock} from './tree';
 
@@ -26,23 +26,18 @@ const actionBlock = (conn, actionType, params) => {
 };
 
 const assignWiring = moduleIds => {
-    const used = {};
-    return moduleIds.map(moduleId => {
+    const mods = moduleIds.map(moduleId => {
         const mod = moduleById(moduleId);
         if (!mod) {
             throw new Error(`Unknown module: ${moduleId}`);
         }
-        const portId = pickPortForModule(mod, used);
+        return mod;
+    });
+    return pickPorts(mods).map((portId, i) => {
         if (!portId) {
-            throw new Error(`No free jack for ${moduleId} in ${moduleIds.join(',')}`);
+            throw new Error(`No free jack for ${moduleIds[i]} in ${moduleIds.join(',')}`);
         }
-        // I2C is a bus: more than one part can share a jack.
-        if (!(mod.i2c || mod.id === 'oled' || mod.id === 'pulse')) {
-            used[portId] = true;
-        } else {
-            used[portId] = true; // still mark for conflict hints; pickPort allows reuse
-        }
-        return [moduleId, portId];
+        return [moduleIds[i], portId];
     });
 };
 

@@ -40,7 +40,7 @@ describe('MicroPython for every template', () => {
     test('button lamp reads the button, then checks it', () => {
         const t = templateById('button-lamp');
         const code = generatePython(t.connections, t.program);
-        expect(code).toContain('btn = tinkerbit.Button("BTN")');
+        expect(code).toContain('btn = tinkerbit.Button("D1")');
         const read = code.indexOf('buttonState = int(btn.pressed())');
         expect(read).toBeGreaterThan(-1);
         expect(read).toBeLessThan(code.indexOf('if buttonState:'));

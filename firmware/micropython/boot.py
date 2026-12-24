@@ -6,6 +6,8 @@
 #    skip main.py. MicroPython only runs main.py when boot.py finishes without an
 #    exception, so raising here is how main.py gets skipped. Stage B firmware does this in
 #    frozen _boot.py instead.
+# 3. A button module on a D jack, for boards whose firmware has library 0.3.0 frozen in. It knows
+#    the button only as BOOT. Remove this once the firmware in Studio has a newer library.
 SAFE_MS = 300
 
 
@@ -67,6 +69,30 @@ def _tb_safe(window_ms):
     return False
 
 
+def _tb_button_on_d():
+    import time
+
+    import tinkerbit
+    from machine import Pin
+
+    uses, button = tinkerbit.board.USES, tinkerbit.Button
+    jack, where, kinds = uses["button"]
+    if "io" in kinds:
+        return
+
+    # The same as tinkerbit.Button in library 0.4.0.
+    def setup(self):
+        self._pin = Pin(self._gpio(), Pin.IN, Pin.PULL_UP)
+        self._released = 1
+        if self.jack != jack:
+            time.sleep_ms(10)
+            self._released = self._pin.value()
+
+    button._setup = setup
+    button.pressed = lambda self: self._pin.value() != self._released
+    uses["button"] = (jack, where + ", D1, D2 or D3", kinds + ("io",))
+
+
 try:
     _tb_relays_off()
 except Exception as e:
@@ -82,4 +108,9 @@ except ImportError:
 
 if _tb_check and _tb_safe(SAFE_MS):
     raise Exception("TB_SAFE: main.py skipped")
-del _tb_relays_off, _tb_safe, _tb_check
+if not _tb_check:
+    try:
+        _tb_button_on_d()
+    except Exception as e:
+        print("TB_BOOT button:", e)
+del _tb_relays_off, _tb_safe, _tb_button_on_d, _tb_check

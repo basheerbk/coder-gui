@@ -64,11 +64,21 @@ Read from the 19 module projects in `Documents/KiCad/TinkerBit modules/moduels` 
 
 **Motor pins are interleaved.** Motor A is GPIO 10 and 12, motor B is GPIO 11 and 13. The obvious guess (10 and 11, 12 and 13) would drive both motors wrongly.
 
-**In Studio but with no module checked on the S3:** button, knob, LED, 4-channel relay, pump, solenoid, PIR, reed, water, heartbeat, RFID, HC-05, stepper. They are hidden. Old-kit modules should not simply be allowed on this board:
+**In Studio but with no module checked on the S3:** knob, 4-channel relay, pump, solenoid, PIR, reed, water, heartbeat, RFID, HC-05, stepper. They are hidden. Old-kit modules should not simply be allowed on this board:
 - The I2C jacks idle at about 4.7 V unless the module corrects for it.
-- `Button` in the library expects the pin to rest HIGH. The 10k pull-down would make it look pressed all the time.
 
-There is an LED module and a 10K knob module (pictures from 2026-12-23), but their schematics have not been checked: the jack's VCC is about 4.7 V, and the knob must not put more than 3.3 V on A1 or A2. Until then Studio offers the board's own **USR LED** and **BOOT button** as built-in parts. Without them the first lessons (LED Blink, Button Lamp) have nothing to use.
+**LED and push button:** both are modules in the kit, for D1, D2 or D3 (since 2026-12-24). A student without them can use the board's own **USR light** and **BOOT button**. The schematics of the LED, button and knob modules have not been checked: the jack's VCC is about 4.7 V, and no module may put more than 3.3 V on a signal pin.
+
+What works for a button module with the 10k pull-downs on D1–D3:
+
+| Module | At rest | Pressed | Result |
+|---|---|---|---|
+| Pulls its wire up when pressed | LOW | HIGH | Works, if the wire gets 3.3 V at most |
+| Connects its wire to GND, with a 4.7k pull-up to VCC | about 3.2 V | LOW | Works |
+| The same with a 10k pull-up | about 2.4 V | LOW | Not reliable: the chip promises HIGH only above 2.5 V |
+| Connects its wire to GND, no pull-up | LOW | LOW | Cannot work |
+
+`Button` in the library takes the level while the program starts as "not pressed", so it reads both working sorts.
 
 ## Decisions (defaults unless you say otherwise)
 
@@ -107,7 +117,7 @@ What students get:
 - **Another board is refused**, when it is picked (the S3 has its own USB id) or before anything is written to it.
 - **Update board** restarts the S3 with its watchdog, so it never stays in install mode.
 - **RESET and a pulled cable:** Studio finds the board again by itself, and Board messages go on after RESET.
-- **USR LED and BOOT button** are the LED and the Push Button. With them 49 of the 97 built-in projects have all their parts. LED Blink and Button Lamp were already the first two starters, so no new ones were needed.
+- **49 of the 97 built-in projects** have all their parts. Since 2026-12-24 the LED and the Push Button are drawn as modules on a cable in D1–D3, like every other part. Without the modules, a student can pick the USR light and the BOOT button.
 - **Up to three distance sensors,** one in each D jack.
 
 How it was checked:
@@ -131,6 +141,8 @@ Notes for later:
 - Once this is on the live site, a class that still has the older board cannot use Studio. The last version for it is commit `1a34a112`.
 
 ### Phase 4: New parts
+The next firmware build has library 0.4.0 in it (button modules on D1–D3). Once its `.bin` is in Studio, take `_tb_button_on_d` out of [boot.py](../firmware/micropython/boot.py): it does the same for boards that have library 0.3.0.
+
 In this order, each with library class, blocks, code generation, art and a template:
 1. LED strip and single pixel (the `neopixel` driver is already in the firmware)
 2. LCD
@@ -193,5 +205,5 @@ The last five need Update PCB from Schematic (F8), routing and DRC before boards
 
 1. ~~An S3 board on your computer for the Phase 1 test.~~ Done.
 2. ~~The main board's PCB file or a straight-down photo, to correct the drawing.~~ Done, from a 3D picture.
-3. The schematics of the LED module and the 10K knob module. The knob must not put more than 3.3 V on A1 or A2. Is a button module coming too? It needs a design that works with the 10k pull-downs.
+3. The schematics of the button, LED and 10K knob modules. The button needs a design that works with the 10k pull-downs (table above). None of them may put more than 3.3 V on a signal pin.
 4. Which module boards were actually made, and from which files.

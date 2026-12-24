@@ -2,7 +2,7 @@
 
 The parts Beginner Studio supports, the jack each one plugs into, what it reads or does, and the limits the Studio enforces. The source of truth is [board.js](../src/beginner-studio/domain/board.js) (jacks, and which parts work with the board), [modules.js](../src/beginner-studio/domain/modules.js) (parts) and [pycodegen.js](../src/beginner-studio/domain/pycodegen.js) (what the generated program does).
 
-**Totals: 17 parts, 9 inputs and 8 outputs.** Two of them are on the board itself (the USR light and the BOOT button) and two are in the chip (Bluetooth and TinkerBit Cloud).
+**Totals: 17 parts, 9 inputs and 8 outputs.** Two are in the chip (Bluetooth and TinkerBit Cloud). The board also has a light (USR) and a button (BOOT) of its own, for a student without those modules.
 
 ---
 
@@ -22,19 +22,19 @@ Board: TinkerBit ESP32-S3 (ESP32-S3-WROOM-1 N16R8: 16 MB flash, 8 MB PSRAM), USB
 | MIC | IO4 SCK, IO5 WS, IO6 SD | I2S in | Nothing yet (I2S microphone) |
 | AMP | IO15 BCLK, IO16 LRC, IO7 DIN | I2S out | Nothing yet (speaker) |
 | MD | IO10 A1, IO11 B1, IO12 A2, IO13 B2 | Motor | Motor driver |
-| On the board | IO47 USR light, IO48 NET light, IO0 BOOT button | — | USR is the LED, BOOT is the push button. NET is kept for the Cloud state |
+| On the board | IO47 USR light, IO48 NET light, IO0 BOOT button | — | USR can be the LED and BOOT the push button, without a module. NET is kept for the Cloud state |
 | ESP (in the chip) | — | Radio | Bluetooth (BLE), TinkerBit Cloud |
 
 Jack rules:
 
 - **A1 and A2 are for analog sensors only**: their 1k + 100nF filter is too slow for anything else. They keep working while Cloud is on.
-- **D1–D3 have 10k pull-downs**: a push button module would read as pressed all the time, so the push button is the board's own.
+- **D1–D3 have 10k pull-downs**: a button module that only connects its wire to GND cannot work there. See [ESP32_S3_PLAN.md](ESP32_S3_PLAN.md) for the ones that do.
 - **I2C1 and I2C2 are two buses** at 100 kHz: the OLED and the MPU6050 can use one each.
 - No jack shares a wire with another, and none is a strapping pin.
 
 ### 1.1 More than one of the same part
 
-Parts for D1–D3, A1 and A2 can be plugged in more than once, as long as there is a jack: relay, buzzer, servo, soil moisture, MQ-2, DHT11, distance sensor, IR obstacle, light and flame sensor. Every other part stays one per board.
+Parts for D1–D3, A1 and A2 can be plugged in more than once, as long as there is a jack: button, LED, relay, buzzer, servo, soil moisture, MQ-2, DHT11, distance sensor, IR obstacle, light and flame sensor. Every other part stays one per board.
 
 - The second copy is called "Relay Module 2" on the board, in the palette and in Board messages. The first copy shows as "Relay Module 1" while there are two.
 - Each copy has its own reading: `obstacleNear` and `obstacleNear2`, `temperature`/`humidity` and `temperature2`/`humidity2`.
@@ -47,7 +47,7 @@ Parts for D1–D3, A1 and A2 can be plugged in more than once, as long as there 
 
 | Part | Jack | Reading (variable) | Range / unit | Notes |
 |------|------|--------------------|--------------|-------|
-| Push Button | BOOT, on the board | Pressed or not (`buttonState`) | Yes / no | Pressed reads LOW. Do not hold it while the board starts: it then waits for an install |
+| Push Button | D1–D3, or BOOT on the board | Pressed or not (`buttonState`) | Yes / no | Do not hold it while the program starts: that level counts as not pressed. With BOOT held, the board waits for an install |
 | MQ-2 Gas Sensor | A1, A2 | Gas level (`gasLevel`) | 0–4095 (raw) | Average of 16 readings. Heater needs about a minute. Not ppm |
 | Capacitive Soil Moisture | A1, A2 | Soil moisture (`soilMoisture`) | 0–100 % | Raw ≈3200 in air = 0 %, ≈1200 in water = 100 %, measured on the older module. The new one still has to be measured |
 | DHT11 Temp & Humid | D1–D3 | Temperature (`temperature`), humidity (`humidity`) | °C, % | Read at most every 2 s |
@@ -65,11 +65,11 @@ Yes / no sensors are used as "If ... sees something" blocks; number sensors are 
 
 | Part | Jack | Blocks | Limits | Notes |
 |------|------|--------|--------|-------|
-| LED | USR, on the board | On / off, brightness, blink | Brightness 0–255; blink 20–60000 ms | Brightness is PWM on the same pin |
+| LED | D1–D3, or USR on the board | On / off, brightness, blink | Brightness 0–255; blink 20–60000 ms | Brightness is PWM on the same pin |
 | Relay Module | D1–D3 | On / off | — | Switches a bigger gadget |
 | Buzzer | D1–D3 | Beep, on / off | Beep 20–10000 ms | Kept off while the board starts |
 | Servo Motor | D1–D3 | Set angle | 0–180° | 500–2400 µs pulses |
-| Motor driver (shown as L293D; the module has a DRV8833) | MD | Set speed (motor A or B, forward or backward), stop | Speed 0–255 | Motor A = IO10/IO12, motor B = IO11/IO13 |
+| Motor Driver (DRV8833) | MD | Set speed (motor A or B, forward or backward), stop | Speed 0–255 | Motor A = IO10/IO12, motor B = IO11/IO13 |
 | OLED Screen | I2C1, I2C2 | Show text, show number | 128 × 64 pixels | SSD1306 at address 0x3C |
 | Bluetooth (BLE) | In the chip | Turn on with a name, send text | — | Cannot be used with Cloud |
 | TinkerBit Cloud | In the chip (WiFi) | Readings (automatic, at most every 5 s), alerts, "send now" | Up to 4 switches and 2 sliders from the phone dashboard | Cannot be used with BLE; 2.4 GHz WiFi only |

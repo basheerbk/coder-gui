@@ -56,12 +56,18 @@ describe('moving a project of the older board', () => {
         }));
     });
 
-    test('the LED and the button become the ones on the board; there is only one of each', () => {
-        const connections = [wire('led', 'D13'), wire('btn', 'A1'), wire('led', 'A2', {id: 'led2', n: 2})];
-        const program = ['led', 'led2'].map(cid => createBlock('set_on', {cid, params: {on: true}}));
+    test('LEDs and buttons take the jacks the other parts leave, then the ones on the board', () => {
+        const leds = [wire('led', 'D13'), wire('btn', 'A1'), wire('led', 'A2', {id: 'led2', n: 2})];
+        expect(moveFromOlderBoard({connections: leds, program: []}).connections.map(c => [c.id, c.portId]))
+            .toEqual([['led', 'D1'], ['btn', 'D2'], ['led2', 'D3']]);
+
+        const connections = leds.concat(wire('servo', 'D5'), wire('relay', 'A3'), wire('led', 'A4', {id: 'led3', n: 3}));
+        const program = ['led', 'led3'].map(cid => createBlock('set_on', {cid, params: {on: true}}));
         const moved = moveFromOlderBoard({connections, program});
-        expect(moved.connections.map(c => [c.id, c.portId])).toEqual([['led', 'USR'], ['btn', 'BTN']]);
-        expect(moved.removed).toEqual(['LED 2']);
+        expect(moved.connections.map(c => [c.id, c.portId])).toEqual([
+            ['led', 'D3'], ['btn', 'BTN'], ['led2', 'USR'], ['servo', 'D1'], ['relay', 'D2']
+        ]);
+        expect(moved.removed).toEqual(['LED 3']);
         expect(cids(moved.program)).toEqual(['led']);
     });
 
@@ -157,7 +163,7 @@ describe('opening a saved project of the older board', () => {
             expect(project).toMatchObject({projectName: 'My door alarm', moved: {removed: ['Reed Switch']}});
             // It is not the ready-made project any more.
             expect(project.activeTemplateId).toBeNull();
-            expect(project.connections.map(c => [c.moduleId, c.portId])).toEqual([['buzzer', 'D1'], ['led', 'USR']]);
+            expect(project.connections.map(c => [c.moduleId, c.portId])).toEqual([['buzzer', 'D1'], ['led', 'D2']]);
             expect(cids(project.program)).toEqual(['buzz1', 'led1']);
             expect(data[COPY]).toBe(saved);
 

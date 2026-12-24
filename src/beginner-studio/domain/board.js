@@ -10,7 +10,8 @@
  *                    about    what the jack is for
  *                    side     the board edge the plug enters from
  *   parts          ids of the parts that work with the board (modules.js)
- *   builtIn        parts of that list that are on the board itself: part id → port id
+ *   builtIn        parts of that list the board also has itself, for a student without the module:
+ *                  part id → port id
  *   notes          extra words after a part's description
  *   prefer         the jacks Studio tries when it wires a part itself, best first: by part id,
  *                  else by sort of part
@@ -31,12 +32,15 @@
  *   - A1 and A2 are on ADC1, so WiFi does not switch them off. Their 1k + 100nF filter is too slow
  *     for anything but analog sensors.
  *   - D1–D3 have two signal wires with 10k pull-downs, so the distance sensor fits any of them. A
- *     push button would read as pressed all the time.
+ *     button that only connects its wire to GND reads the same pressed or not; the library's Button
+ *     says what works.
  *   - I2C1 and I2C2 are two separate buses.
  *   - No jack uses a strapping pin, and none shares a wire with another.
  *   - There is no jack for the stepper, the RFID reader or the HC-05.
- *   - The LED is the board's USR light and the button is its BOOT button. The LED and knob modules have
- *     not been checked with this board yet.
+ *   - The LED and the button are modules for D1–D3. The board also has its own: the USR light and the
+ *     BOOT button.
+ *   - The schematics of the LED, button and knob modules have not been checked yet. The knob is left out
+ *     until then: it could put the jack's 4.7 V on A1 or A2.
  */
 
 import {HUB_SCALE} from '../../../module-test/components/jack-layout.js';
@@ -60,7 +64,7 @@ const dJack = (id, pin3, pin4) => ({
     pins: [pin3, pin4],
     ultra: {trig: pin3, echo: pin4},
     takes: ['digital', 'ultra'],
-    about: `${id}: for the servo, buzzer, distance sensor and more`,
+    about: `${id}: for the LED, button, servo, distance sensor and more`,
     side: sideOf(id)
 });
 
@@ -89,7 +93,7 @@ const i2cJack = (id, sda, scl) => ({
     side: sideOf(id)
 });
 
-// The board's own light and button.
+// The board's own light and button. Only their own part goes there (builtIn).
 const ownPart = (id, label, pin, about) => ({
     id,
     label,
@@ -97,7 +101,7 @@ const ownPart = (id, label, pin, about) => ({
     signal: 'digital',
     pin,
     pins: [pin],
-    takes: ['onboard'],
+    takes: [],
     about,
     side: 'bottom'
 });
@@ -175,7 +179,10 @@ const board = {
         'mpu6050', 'ble', 'cloud'
     ],
     builtIn: {led: 'USR', btn: 'BTN'},
-    notes: {led: '(USR on the board)', btn: '(BOOT on the board)'},
+    notes: {
+        led: 'No LED module? Use the USR light on the board.',
+        btn: 'No button module? Use BOOT on the board.'
+    },
     prefer: {
         i2c: ['I2C1', 'I2C2'],
         motor: ['MD'],

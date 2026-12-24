@@ -430,3 +430,16 @@ script with the port already allowed.
 | LED Blink at the pin (GPIO 47) | on 400 ms, off 600 ms |
 | Button Lamp at the pins (GPIO 0, 47) | the light follows BOOT within 50 ms, also when nobody reads the messages |
 | Button Lamp prints without a pause (81 KB/s) | froze the page; fixed, longest pause now 8 ms |
+
+### Button and LED on D1–D3
+
+Same board, 2026-12-24, still with the first S3 firmware (library 0.3.0). Studio uploaded Button Lamp with
+the button on D1 and the LED on D2. No module was plugged in: a timer on the chip held the D1 wire at the
+level a module would give.
+
+| Test | Real board |
+|---|---|
+| D1–D3 with nothing plugged in | all six wires rest LOW, also with the chip's own pull-up on: a button that only connects its wire to GND cannot work |
+| Upload from Studio | 3.7 s; the new `boot.py` goes along by itself |
+| Button that goes HIGH when pressed | the light on D2 follows within 50 ms |
+| Button that goes LOW when pressed, HIGH at rest | the same |

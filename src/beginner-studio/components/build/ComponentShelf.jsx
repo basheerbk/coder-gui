@@ -15,7 +15,7 @@ const FILTERS = [
     {id: 'cloud', label: 'Cloud', title: 'Talk to your phone over WiFi', categories: ['cloud']}
 ];
 
-const describe = mod => [mod.description, board.notes[mod.id]].filter(Boolean).join(' ');
+const describe = mod => [mod.description, board.notes[mod.id]].filter(Boolean).join('. ');
 
 const filterById = id => FILTERS.find(f => f.id === id) || FILTERS[0];
 

@@ -44,13 +44,12 @@ SAFE_LOW = ("MD",)
 
 # Where each sort of part goes: the jack used when a program names none, the words for error
 # messages, and the jack kinds that fit. A sort that is missing here does not work with this board:
-# the 4-channel relay (active-low), stepper, RFID and HC-05. A push button module is left out too:
-# the 10k pull-down on the D jacks would make it read as pressed all the time.
+# the 4-channel relay (active-low), stepper, RFID and HC-05.
 _D = "D1, D2 or D3"
 USES = {
     "io": ("D1", _D, ("io",)),
     "led": ("USR", "USR (the light on the board), " + _D, ("led", "io")),
-    "button": ("BTN", "BTN (the BOOT button on the board)", ("button",)),
+    "button": ("BTN", "BTN (the BOOT button on the board), " + _D, ("button", "io")),
     "analog": ("A1", "A1 or A2", ("analog",)),
     "dht": ("D1", _D, ("io",)),
     "ultra": ("D1", _D, ("io",)),

@@ -4,7 +4,9 @@ import {CARD, DEPTH} from '../../domain/ports';
 import {moduleById} from '../../domain/modules';
 import {useStudio} from '../../context/StudioContext.jsx';
 import {ModuleIconSvg} from '../shared/ModuleIcon.jsx';
+import {partIconUri} from '../shared/PartIcon.jsx';
 
+// The card of a part without a module: Bluetooth, Cloud, or the board's own light and button.
 const ConnectedModuleCard = ({
     connection,
     name,
@@ -21,6 +23,7 @@ const ConnectedModuleCard = ({
     }
     const slabRx = 14;
     const gid = `mod-${connection.id}`;
+    const picture = partIconUri(mod.id);
 
     return (
         <g
@@ -93,7 +96,17 @@ const ConnectedModuleCard = ({
                 opacity={0.18}
                 style={{pointerEvents: 'none'}}
             />
-            <ModuleIconSvg id={mod.id} color={mod.color} x={8} y={11} size={16} />
+            {picture ? (
+                <image
+                    xlinkHref={picture}
+                    x={3}
+                    y={7}
+                    width={24}
+                    height={24}
+                />
+            ) : (
+                <ModuleIconSvg id={mod.id} color={mod.color} x={8} y={11} size={16} />
+            )}
             <text
                 x={28}
                 y={24}

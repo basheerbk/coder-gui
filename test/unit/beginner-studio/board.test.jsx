@@ -6,7 +6,7 @@ import ReactDOM from 'react-dom';
 import {act} from 'react-dom/test-utils';
 
 import {BOARD_ART} from '../../../src/beginner-studio/assets/hub';
-import {connectionBox} from '../../../src/beginner-studio/components/build/ModuleArt.jsx';
+import {connectionBox, hasModuleArt} from '../../../src/beginner-studio/components/build/ModuleArt.jsx';
 import {StudioProvider, useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import board from '../../../src/beginner-studio/domain/board';
 import {LEDS, SCENE, TRACES} from '../../../src/beginner-studio/domain/boardLayout';
@@ -19,6 +19,7 @@ import {
     isPortCompatible,
     neededKind,
     pickPortForModule,
+    pickPorts,
     portById,
     portPosition,
     usualJack
@@ -130,6 +131,12 @@ describe('the board file', () => {
         });
         LEDS.filter(led => led.mode === 'part').forEach(led => expect(portById(led.port)).toBeTruthy());
     });
+
+    test('every part that plugs into a jack is drawn as its module; the ones on the board have a card', () => {
+        board.parts.forEach(id => PORTS.filter(port => isPortCompatible(port, moduleById(id))).forEach(port => {
+            expect([id, port.id, hasModuleArt(id, port)]).toEqual([id, port.id, port.kind !== 'onboard']);
+        }));
+    });
 });
 
 describe('what goes where', () => {
@@ -158,18 +165,28 @@ describe('what goes where', () => {
             .toBe('HC-05 Bluetooth does not work with this board');
     });
 
-    test('the LED is the USR light and the button the BOOT button: one of each, and no jack takes them', () => {
+    test('the LED and the button plug into D1–D3; the board has one of each as well', () => {
         const [led, btn] = ['led', 'btn'].map(moduleById);
-        expect(fits('led')).toEqual(['USR']);
-        expect(fits('btn')).toEqual(['BOOT']);
-        expect(pickPortForModule(led, {})).toBe('USR');
-        expect(pickPortForModule(led, {USR: true})).toBeNull();
-        expect(compatibilityHint(portById('D1'), btn))
-            .toBe('Push Button is built into the board, so it needs no cable');
+        expect(fits('led')).toEqual(['D1', 'D2', 'D3', 'USR']);
+        expect(fits('btn')).toEqual(['D1', 'D2', 'D3', 'BOOT']);
+        const jacks = {D1: true, D2: true, D3: true};
+        expect(pickPortForModule(led, {D1: true})).toBe('D2');
+        expect(pickPortForModule(led, jacks)).toBe('USR');
+        expect(pickPortForModule(led, Object.assign({USR: true}, jacks))).toBeNull();
+        expect(compatibilityHint(portById('A1'), btn))
+            .toBe('The Push Button goes into D1, D2 or D3, or use BOOT on the board');
         expect(compatibilityHint(portById('BTN'), null)).toBe('BOOT: the button on the board');
-        // Neither can Bluetooth go on the light, or a second light anywhere.
+        // Nothing else goes on the light, and Bluetooth goes into no jack.
+        expect(board.parts.filter(id => isPortCompatible(portById('USR'), moduleById(id)))).toEqual(['led']);
         expect(fits('ble')).toEqual(['ESP']);
-        expect([led, btn].filter(canRepeat)).toEqual([]);
+        expect([led, btn].filter(canRepeat)).toEqual([led, btn]);
+    });
+
+    test('they never keep another part out of a jack', () => {
+        const parts = ['led', 'btn', 'servo', 'relay'].map(moduleById);
+        expect(pickPorts(parts)).toEqual(['D3', 'BTN', 'D1', 'D2']);
+        expect(pickPorts(parts, {D1: true, D2: true})).toEqual(['USR', 'BTN', 'D3', null]);
+        expect(pickPorts([null, moduleById('servo')])).toEqual([null, 'D1']);
     });
 });
 
@@ -186,15 +203,20 @@ describe('the ready-made projects', () => {
         expect(templateById('rfid-door')).toBeNull();
     });
 
-    test('the first ones need nothing but the board', () => {
+    test('the first ones have an LED and a button on a cable', () => {
         const first = quickStartTemplates().slice(0, 2);
         expect(first.map(t => [t.id, t.connections.map(c => [c.portId, c.pin])])).toEqual([
-            ['led-blink', [['USR', '47']]],
-            ['button-lamp', [['BTN', '0'], ['USR', '47']]]
+            ['led-blink', [['D1', '17']]],
+            ['button-lamp', [['D1', '17'], ['D2', '14']]]
         ]);
         const lamp = generatePython(first[1].connections, first[1].program);
-        expect(lamp).toContain('btn = tinkerbit.Button("BTN")');
-        expect(lamp).toContain('led = tinkerbit.Led("USR")');
+        expect(lamp).toContain('btn = tinkerbit.Button("D1")');
+        expect(lamp).toContain('led = tinkerbit.Led("D2")');
+    });
+
+    test('none of them needs the light or the button of the board itself', () => {
+        const own = TEMPLATES.filter(t => t.connections.some(c => ['USR', 'BTN'].indexOf(c.portId) !== -1));
+        expect(own.map(t => t.id)).toEqual([]);
     });
 
     test('programs say which board they are for and name its jacks', () => {
@@ -253,12 +275,31 @@ describe('in Studio', () => {
         expect(api.connections.map(c => [c.moduleId, c.portId])).toEqual([['cloud', 'ONBOARD'], ['soil', 'A2']]);
     });
 
-    test('the board\'s own light and button snap into place, also with Cloud on, with their first block', () => {
-        act(() => api.selectModule('led'));
+    const plug = (part, jack) => {
+        act(() => api.selectModule(part));
+        act(() => api.connectToPort(jack));
+    };
+
+    test('an LED and a button plug in like any other part, more than one of each', () => {
+        plug('btn', 'D1');
+        plug('led', 'D2');
+        expect(api.wireHint).toBeNull();
+        plug('led', 'D3');
+        expect(api.wireHint).toBe('LED 2 added. It has its own blocks and reading.');
+        expect(api.connections.map(c => [c.moduleId, c.portId, c.pin]))
+            .toEqual([['btn', 'D1', '17'], ['led', 'D2', '14'], ['led', 'D3', '39']]);
+        expect(api.generatedCode).toContain('btn = tinkerbit.Button("D1")');
+        plug('btn', 'USR');
+        expect(api.wireHint).toBe('The Push Button goes into D1, D2 or D3, or use BOOT on the board');
+        expect(api.connections.length).toBe(3);
+    });
+
+    test('without the modules, the board\'s own light and button do, also with Cloud on', () => {
+        plug('led', 'USR');
         expect(api.wireHint).toBe('USR: the light on the board, no cable needed');
         expect(api.flashPortId).toBe('USR');
         act(() => api.selectModule('cloud'));
-        act(() => api.selectModule('btn'));
+        plug('btn', 'BTN');
         expect(api.wireHint).toBe('BOOT: the button on the board, no cable needed');
         expect(api.selectedModule).toBeNull();
         expect(api.connections.map(c => [c.moduleId, c.portId, c.pin]))
@@ -268,11 +309,10 @@ describe('in Studio', () => {
         const boxes = api.connections.map(c => connectionBox(c, c.offsetX, c.offsetY)).sort((a, b) => a.x - b.x);
         expect(boxes[0].x + boxes[0].w).toBeLessThanOrEqual(boxes[1].x);
         expect(boxes[1].x + boxes[1].w).toBeLessThanOrEqual(boxes[2].x);
-        act(() => api.selectModule('led'));
-        expect(api.wireHint).toBe('LED is already on the board');
-        expect(api.connections.length).toBe(3);
-        // A second LED cannot go into a jack.
+        // There is one light on the board; a second LED is a module.
+        plug('led', 'USR');
+        expect(api.wireHint).toBe('USR already has a part plugged in');
         act(() => api.connectToPort('D1'));
-        expect(api.connections.length).toBe(3);
+        expect(api.connections[3]).toMatchObject({moduleId: 'led', portId: 'D1', n: 2});
     });
 });

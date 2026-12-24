@@ -111,7 +111,7 @@ const MODULES = [
     },
     {
         id: 'l293d',
-        name: 'L293D Motor Driver',
+        name: 'Motor Driver',
         signal: 'digital',
         dir: 'out',
         category: 'output',

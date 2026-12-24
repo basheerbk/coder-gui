@@ -1,6 +1,6 @@
 import {moduleById} from './modules';
 import {partName} from './partCopies';
-import {isPortCompatible, pickPortForModule, portById} from './ports';
+import {isPortCompatible, pickPorts, portById} from './ports';
 import {deleteBlocksByCid} from './tree';
 
 /**
@@ -25,11 +25,10 @@ const moveFromOlderBoard = ({connections, program}) => {
             place(conn, port);
         }
     });
-    connections.filter(conn => !jacks[conn.id]).forEach(conn => {
-        const mod = moduleById(conn.moduleId);
-        const port = mod && portById(pickPortForModule(mod, used));
-        if (port) {
-            place(conn, port);
+    const others = connections.filter(conn => !jacks[conn.id]);
+    pickPorts(others.map(conn => moduleById(conn.moduleId)), used).forEach((portId, i) => {
+        if (portId) {
+            place(others[i], portById(portId));
         }
     });
     const removed = connections.filter(conn => !jacks[conn.id]);

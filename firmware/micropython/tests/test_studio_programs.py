@@ -124,7 +124,7 @@ def test_every_program_is_valid_python():
 @needs_node
 def test_programs_use_every_jack_a_part_can_go_into():
     used = set(re.findall(r'tinkerbit\.(\w+)\("(\w+)"\)', "\n".join(p["code"] for p in PROGRAMS.values())))
-    on_d = ("Relay", "Buzzer", "Servo", "DHT11", "Ultrasonic", "Obstacle", "Light", "Flame")
+    on_d = ("Led", "Button", "Relay", "Buzzer", "Servo", "DHT11", "Ultrasonic", "Obstacle", "Light", "Flame")
     assert {(part, jack) for part in on_d for jack in ("D1", "D2", "D3")} <= used
     assert {(part, jack) for part in ("Soil", "Gas") for jack in ("A1", "A2")} <= used
     assert {(part, jack) for part in ("Oled", "Motion") for jack in ("I2C1", "I2C2")} <= used

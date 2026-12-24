@@ -33,9 +33,9 @@ const TWO_BEDS = [
 const TWO_DHT = [conn('d1', 'dht', 'D1', '17'), conn('d2', 'dht', 'D2', '14', 2)];
 
 describe('which parts can repeat', () => {
-    test('parts for the D and A jacks; not I2C, motors, radios or the board\'s own light and button', () => {
+    test('parts for the D and A jacks; not I2C, motors or radios', () => {
         const ids = MODULES.filter(mod => boardHasPart(mod) && canRepeat(mod)).map(m => m.id).sort();
-        expect(ids).toEqual(['buzzer', 'dht', 'flame', 'ir', 'ldr', 'mq2', 'relay', 'servo', 'soil', 'ultra']);
+        expect(ids).toEqual(['btn', 'buzzer', 'dht', 'flame', 'ir', 'ldr', 'led', 'mq2', 'relay', 'servo', 'soil', 'ultra']);
     });
 
     test('copies take the lowest free number and keep it', () => {

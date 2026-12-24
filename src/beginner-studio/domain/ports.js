@@ -33,17 +33,18 @@ const portById = id => PORTS.find(p => p.id === id) || null;
 const boardHasPart = moduleDef => Boolean(moduleDef) && board.parts.indexOf(moduleDef.id) !== -1;
 
 /**
- * Where a part that is on the board itself is: the radio for Bluetooth and Cloud, the USR light for
- * the LED and BOOT for the button.
+ * Where a part that is only on the board itself is: the radio, for Bluetooth and Cloud.
  * @param {object} moduleDef a part
  * @returns {string|null} port id, or null for a part that plugs into a jack
  */
-const builtInPort = moduleDef => {
-    if (!moduleDef) {
-        return null;
-    }
-    return moduleDef.onboard ? 'ONBOARD' : (board.builtIn[moduleDef.id] || null);
-};
+const builtInPort = moduleDef => (moduleDef && moduleDef.onboard ? 'ONBOARD' : null);
+
+/**
+ * The board's own one of a part that plugs into a jack: the USR light for the LED, BOOT for the button.
+ * @param {object} moduleDef a part
+ * @returns {string|null} port id, or null when the board has none
+ */
+const ownPort = moduleDef => (moduleDef && board.builtIn[moduleDef.id]) || null;
 
 const neededKind = moduleDef => {
     if (!moduleDef) {
@@ -81,7 +82,10 @@ const isPortCompatible = (port, moduleDef) => {
         return false;
     }
     const home = builtInPort(moduleDef);
-    return home ? port.id === home : port.takes.indexOf(neededKind(moduleDef)) !== -1;
+    if (home) {
+        return port.id === home;
+    }
+    return port.id === ownPort(moduleDef) || port.takes.indexOf(neededKind(moduleDef)) !== -1;
 };
 
 const compatibilityHint = (port, moduleDef) => {
@@ -95,15 +99,19 @@ const compatibilityHint = (port, moduleDef) => {
         return `${moduleDef.name} does not work with this board`;
     }
     const need = neededKind(moduleDef);
-    return need === 'onboard' ?
-        `${moduleDef.name} is built into the board, so it needs no cable` :
-        board.goesInto[need](moduleDef.name);
+    if (need === 'onboard') {
+        return `${moduleDef.name} is built into the board, so it needs no cable`;
+    }
+    const own = portById(ownPort(moduleDef));
+    return `${board.goesInto[need](moduleDef.name)}${own ? `, or use ${own.label} on the board` : ''}`;
 };
 
-// The jacks Studio tries for a part, best first.
+// The jacks Studio tries for a part, best first. The board's own light and button come last.
 const jackOrder = moduleDef => {
     const home = builtInPort(moduleDef);
-    const order = home ? [home] : (board.prefer[moduleDef.id] || board.prefer[neededKind(moduleDef)] || []);
+    const order = home ?
+        [home] :
+        (board.prefer[moduleDef.id] || board.prefer[neededKind(moduleDef)] || []).concat(ownPort(moduleDef) || []);
     return order.filter(id => isPortCompatible(portById(id), moduleDef));
 };
 
@@ -116,6 +124,25 @@ const pickPortForModule = (moduleDef, usedIds) => {
     }
     // I2C is a bus: with no jack left, share the first one.
     return (neededKind(moduleDef) === 'i2c' && order[0]) || null;
+};
+
+/**
+ * A jack for each part of a project. The LED and the button choose last: the board has its own, so they
+ * never keep another part out of a jack.
+ * @param {Array<object|null>} mods parts; null for one Studio does not know
+ * @param {object} [usedIds] {port id: true} for the jacks that are taken
+ * @returns {Array<string|null>} port id for each part, null when no jack is left for it
+ */
+const pickPorts = (mods, usedIds) => {
+    const used = Object.assign({}, usedIds);
+    const picked = mods.map(() => null);
+    [false, true].forEach(own => mods.forEach((mod, i) => {
+        if (mod && Boolean(ownPort(mod)) === own) {
+            picked[i] = pickPortForModule(mod, used);
+            used[picked[i]] = true;
+        }
+    }));
+    return picked;
 };
 
 // The name of the jack Studio would use first for this part ("I2C1" for the OLED screen).
@@ -277,6 +304,7 @@ export {
     isPortCompatible,
     compatibilityHint,
     pickPortForModule,
+    pickPorts,
     usualJack,
     portPosition,
     cardCablePoint,
