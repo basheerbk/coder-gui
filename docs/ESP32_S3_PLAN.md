@@ -67,7 +67,7 @@ Read from the 19 module projects in `Documents/KiCad/TinkerBit modules/moduels` 
 **In Studio but with no module checked on the S3:** knob, 4-channel relay, pump, solenoid, PIR, reed, water, heartbeat, RFID, HC-05, stepper. They are hidden. Old-kit modules should not simply be allowed on this board:
 - The I2C jacks idle at about 4.7 V unless the module corrects for it.
 
-**LED and push button:** both are modules in the kit, for D1, D2 or D3 (since 2026-12-24). A student without them can use the board's own **USR light** and **BOOT button**. The LED module blinks on the real board (2026-12-24). The button module only connects pin 3 to GND when pressed and has no pull-up (measured on the real board, 2026-12-24), so it puts no voltage on the pin.
+**LED and push button:** both are modules in the kit, for D1, D2 or D3 (since 2026-12-24). A student without them can use the board's own **USR light** and **BOOT button**. The LED module blinks on the real board (2026-12-24). The button module only connects pin 3 to GND when pressed and has no pull-up (measured on the real board, 2026-12-24), so it puts no voltage on the pin. It works in Button Lamp on the real board since the fix below.
 
 **Knob:** not in Studio yet. The jack gives the 10K knob module about 4.7 V, and the module very likely passes more than 3.3 V on to the signal pin. It needs 5.1k between VCC and the pot first.
 

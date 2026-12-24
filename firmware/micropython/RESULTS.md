@@ -445,6 +445,7 @@ level a module would give.
 | Button that goes LOW when pressed, HIGH at rest | the same |
 | Button module on D1, six presses (by hand, by the user) | it connects pin 3 to GND: with the chip's pull-up on, 711 mV at rest and 1 mV pressed. Set HIGH and let go, the wire stays HIGH for 0.4 to 1.4 µs at rest and falls at once when pressed |
 | New button reading, not pressed, on D1–D3 | 51,000 readings of each jack: none read as pressed; the same while WiFi searched for networks. 38 µs a reading |
-| Button Lamp from Studio with the new `boot.py`, not pressed | uploaded in 3.9 s; 37,000 readings, none read as pressed. The press with this version still has to be tried by hand |
+| Button Lamp from Studio with the new `boot.py`, not pressed | uploaded in 3.9 s; 37,000 readings, none read as pressed |
+| The same Button Lamp with the button pressed (by hand, by the user) | it works: the LED module lights up when the button is pressed |
 | LED module on its cable, LED Blink (by hand, by the user) | it blinks. Not checked yet: that it is lit when the pin is HIGH and not the other way round |
 | LED module on its cable, Fade LED (by hand, by the user) | it fades, so PWM works on the module too |
