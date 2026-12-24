@@ -1,0 +1,43 @@
+[Unit]
+Description=TinkerBit website: sign-in, waitlist and who may open which page
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tinkerbit-site
+Group=tinkerbit-site
+WorkingDirectory=/opt/tinkerbit-site/current/app
+EnvironmentFile=/etc/tinkerbit-site/env
+ExecStart=/opt/tinkerbit-iot/node/bin/node services/site/src/main.mjs
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+StateDirectory=tinkerbit-site
+StateDirectoryMode=0700
+
+MemoryHigh=200M
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0077
+SyslogIdentifier=tinkerbit-site
+
+[Install]
+WantedBy=multi-user.target

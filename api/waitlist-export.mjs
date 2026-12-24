@@ -1,6 +1,6 @@
 import {createHash, timingSafeEqual} from 'node:crypto';
 
-import {WAITLIST_KEY, getRedisConfig, redisPipeline, sendJson} from '../lib/waitlist/store.mjs';
+import {getWaitlist, sendJson} from '../lib/waitlist/store.mjs';
 
 const sha256 = value => createHash('sha256').update(String(value))
     .digest();
@@ -39,19 +39,17 @@ export default async function handler (req, res) {
         return;
     }
 
-    const config = getRedisConfig();
-    if (!config) {
+    const list = getWaitlist();
+    if (!list) {
         sendJson(res, 503, {ok: false, error: 'not_configured'});
         return;
     }
 
     try {
-        const [flat] = await redisPipeline(config, [['ZRANGE', WAITLIST_KEY, 0, -1, 'WITHSCORES']]);
         const rows = ['email,signed_up_at'];
-        for (let i = 0; i < (flat || []).length; i += 2) {
-            const signedUp = new Date(Number(flat[i + 1])).toISOString();
-            rows.push(`${csvCell(flat[i])},${signedUp}`);
-        }
+        (await list.all()).forEach(([email, at]) => {
+            rows.push(`${csvCell(email)},${new Date(at).toISOString()}`);
+        });
         const day = new Date().toISOString()
             .slice(0, 10);
         res.statusCode = 200;

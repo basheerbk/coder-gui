@@ -1,9 +1,7 @@
 import {
-    WAITLIST_KEY,
-    getRedisConfig,
+    getWaitlist,
     normalizeEmail,
     readJsonBody,
-    redisPipeline,
     sendJson
 } from '../lib/waitlist/store.mjs';
 
@@ -35,29 +33,22 @@ export default async function handler (req, res) {
         return;
     }
 
-    const config = getRedisConfig();
-    if (!config) {
-        console.error('[waitlist] Redis is not configured (KV_REST_API_URL / KV_REST_API_TOKEN).');
+    const list = getWaitlist();
+    if (!list) {
+        console.error('[waitlist] Not configured (WAITLIST_FILE, or KV_REST_API_URL / KV_REST_API_TOKEN).');
         sendJson(res, 503, {ok: false, error: 'not_configured'});
         return;
     }
 
     try {
-        const rateKey = `waitlist:rl:${clientIp(req)}`;
-        const [attempts] = await redisPipeline(config, [
-            ['INCR', rateKey],
-            ['EXPIRE', rateKey, 3600]
-        ]);
-        if (attempts > RATE_LIMIT_PER_HOUR) {
+        if (await list.attempts(clientIp(req)) > RATE_LIMIT_PER_HOUR) {
             sendJson(res, 429, {ok: false, error: 'rate_limited'});
             return;
         }
 
-        // NX keeps the first signup time; duplicates are a normal success for the visitor.
-        const [added] = await redisPipeline(config, [
-            ['ZADD', WAITLIST_KEY, 'NX', Date.now(), email]
-        ]);
-        sendJson(res, 200, {ok: true, duplicate: added === 0});
+        // The first signup time is kept; duplicates are a normal success for the visitor.
+        const added = await list.add(email);
+        sendJson(res, 200, {ok: true, duplicate: !added});
     } catch (err) {
         console.error('[waitlist] store failed', err && err.message);
         sendJson(res, 502, {ok: false, error: 'store_failed'});

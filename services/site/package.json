@@ -1,0 +1,15 @@
+{
+  "name": "tinkerbit-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The part of www.tinkerbit.io that is not files: sign-in, the waitlist and who may open which page.",
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
