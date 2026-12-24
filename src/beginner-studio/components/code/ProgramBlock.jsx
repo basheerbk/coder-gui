@@ -448,6 +448,35 @@ const Sentence = ({block, meta, ctx}) => {
                 <Word>{'sec each'}</Word>
             </React.Fragment>
         );
+    case 'fade':
+        return (
+            <React.Fragment>
+                <Word>{'fade'}</Word>{part}
+                <Choice
+                    value={p.way === 'up' || p.way === 'down' ? p.way : 'both'}
+                    label="Which way"
+                    options={[
+                        {value: 'up', label: 'from dark to bright'},
+                        {value: 'down', label: 'from bright to dark'},
+                        {value: 'both', label: 'to bright and back'}
+                    ]}
+                    onChange={v => set({way: v})}
+                />
+                <Word>{'in'}</Word>
+                <NumberField
+                    value={p.ms}
+                    fallback={2000}
+                    min={200}
+                    max={60000}
+                    step={0.1}
+                    scale={1000}
+                    width={72}
+                    label="Seconds"
+                    onChange={v => set({ms: Math.round(v)})}
+                />
+                <Word>{'sec'}</Word>
+            </React.Fragment>
+        );
     case 'beep':
         return (
             <React.Fragment>

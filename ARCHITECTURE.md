@@ -50,7 +50,7 @@ There is no student project database in this repository. Work lives in the brows
 - A shelf of kit modules. Click a module, then click a jack that accepts it. Illegal jacks stay blocked and show a short hint.  
 - SVG cables from jack to module card. Cards can be dragged; the cable midpoint can bend. Moving a card does not change the GPIO in the sketch.  
 - A project library and a quick-start strip. Opening a project lands on **Build**, not Code, so the student sees the wiring first.  
-- A Code view: wait, repeat, if/else, print text, print a variable, plus one action per wired module (LED on/off/blink/brightness, read soil, print climate, and so on).  
+- A Code view: wait, repeat, if/else, print text, print a variable, plus one action per wired module (LED on/off/blink/brightness/fade, read soil, print climate, and so on).  
 - A live code panel ("Your program as MicroPython") that updates whenever wiring or blocks change. That text is what Upload sends, as `main.py`.  
 - **Connect board**, **Upload**, and a serial monitor. **Start** restarts the board so the program's first lines show. Studio finds the board again by itself after RESET or a pulled cable.  
 - **Update board** in the account menu: shows what the board runs and installs the TinkerBit firmware.  
@@ -203,7 +203,7 @@ On the board itself: USR light (47), NET light (48, kept for the Cloud state), B
 | Module | Jack | Actions in Beginner |
 |--------|--------------|---------------------|
 | Push button | D1–D3, or BOOT on the board | Is pressed? |
-| LED | D1–D3, or USR on the board | On/Off, Brightness 0–255 PWM, Blink |
+| LED | D1–D3, or USR on the board | On/Off, Brightness 0–255 PWM, Blink, Fade |
 | Relay (1 ch) | D1–D3 | On/Off |
 | Buzzer | D1–D3 | Beep, On/Off |
 | Servo | D1–D3 | Set angle |

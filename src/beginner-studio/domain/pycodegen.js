@@ -53,6 +53,10 @@ const BLE_TEXT_MAX = 20;
 
 const HC05_BAUD = 9600;
 
+// A fade goes through the levels 0-255 in steps that end exactly at both ends, and rests at each one.
+const FADE_STEPS = [1, 3, 5, 15];
+const FADE_REST_MS = 5;
+
 /** How the program asks tinkerbit.cloud for each dashboard control. */
 const CLOUD_CONTROL_EXPR = {};
 CLOUD_SWITCHES.forEach((c, i) => {
@@ -191,6 +195,27 @@ const emitLeaf = (block, ctx, level) => {
         add(`${obj}.off()`);
         add(`time.sleep_ms(${ms})`);
         say(`${label}: blink ${ms}ms`);
+        break;
+    }
+    case 'fade': {
+        const up = p.way !== 'down';
+        const down = p.way !== 'up';
+        const ms = Math.round(num(p.ms, 2000, 200, 60000));
+        const oneWay = up && down ? ms / 2 : ms;
+        const levels = by => (255 / by) + 1;
+        const by = FADE_STEPS.find(s => levels(s) * FADE_REST_MS <= oneWay) || 15;
+        const loopOver = range => {
+            add(`for level in range(${range}):`);
+            add(`${obj}.brightness(level)`, 1);
+            add(`time.sleep_ms(${Math.round(oneWay / levels(by))})`, 1);
+        };
+        if (up) {
+            loopOver(`0, 256, ${by}`);
+        }
+        if (down) {
+            loopOver(`255, -1, -${by}`);
+        }
+        say(`${label}: fade ${up && down ? 'up and down' : (up ? 'up' : 'down')} ${ms}ms`);
         break;
     }
     case 'set_brightness': {

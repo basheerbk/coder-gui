@@ -44,7 +44,8 @@ const MODULES = [
         actions: [
             {type: 'set_on', label: 'On / Off', params: {on: true}},
             {type: 'set_brightness', label: 'Brightness', params: {brightness: 128}},
-            {type: 'blink', label: 'Blink', params: {ms: 500}}
+            {type: 'blink', label: 'Blink', params: {ms: 500}},
+            {type: 'fade', label: 'Fade', params: {way: 'both', ms: 2000}}
         ]
     },
     {

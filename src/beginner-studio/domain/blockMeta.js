@@ -91,6 +91,7 @@ const PALETTE_LABELS = {
         `Turn ${n} on or off`),
     set_brightness: n => `Set ${n} brightness`,
     blink: n => `Blink ${n}`,
+    fade: n => `Fade ${n}`,
     beep: n => `Beep ${n}`,
     set_angle: n => `Turn ${n} to an angle`,
     motor_speed: () => 'Spin a motor',

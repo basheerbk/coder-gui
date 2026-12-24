@@ -65,7 +65,7 @@ Yes / no sensors are used as "If ... sees something" blocks; number sensors are 
 
 | Part | Jack | Blocks | Limits | Notes |
 |------|------|--------|--------|-------|
-| LED | D1–D3, or USR on the board | On / off, brightness, blink | Brightness 0–255; blink 20–60000 ms | Brightness is PWM on the same pin |
+| LED | D1–D3, or USR on the board | On / off, brightness, blink, fade | Brightness 0–255; blink 20–60000 ms; fade 200–60000 ms | Brightness is PWM on the same pin; a fade is a loop over it |
 | Relay Module | D1–D3 | On / off | — | Switches a bigger gadget |
 | Buzzer | D1–D3 | Beep, on / off | Beep 20–10000 ms | Kept off while the board starts |
 | Servo Motor | D1–D3 | Set angle | 0–180° | 500–2400 µs pulses |

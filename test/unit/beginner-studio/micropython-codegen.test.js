@@ -119,6 +119,28 @@ describe('MicroPython blocks', () => {
         expect(code).toContain('led.brightness(min(4095, max(0, int(gasLevel))) * 255 // 4095)');
     });
 
+    test('Fade goes through every level and back', () => {
+        const fade = params => generatePython([conn('c2', 'led', 'D1')], [{uid: 'f', type: 'fade', cid: 'c2', params}])
+            .split('while True:\n')[1]
+            .split('\n')
+            .filter(Boolean)
+            .map(l => l.slice(4));
+        const up = [
+            'for level in range(0, 256, 3):',
+            '    led.brightness(level)',
+            '    time.sleep_ms(12)'
+        ];
+        const down = ['for level in range(255, -1, -3):'].concat(up.slice(1));
+        expect(fade({way: 'up', ms: 1000})).toEqual(up.concat('print("LED: fade up 1000ms")'));
+        expect(fade({way: 'down', ms: 1000})).toEqual(down.concat('print("LED: fade down 1000ms")'));
+        expect(fade({way: 'both', ms: 2000})).toEqual(up.concat(down, 'print("LED: fade up and down 2000ms")'));
+        // A tampered or empty block is the block as it comes from the shelf.
+        const {params} = MODULES.find(m => m.id === 'led').actions.find(a => a.type === 'fade');
+        expect(fade({way: 'constructor', ms: '1); import os'})).toEqual(fade(params));
+        expect(fade({})).toEqual(fade(params));
+        expect(fade({way: 'up', ms: 0})[3]).toBe('print("LED: fade up 200ms")');
+    });
+
     test('text from the student is a safe Python string', () => {
         const nasty = 'He said "hi"\\\n\'); import os #';
         const code = generatePython(wires, [{uid: 'p', type: 'serial_print', params: {text: nasty}}]);
