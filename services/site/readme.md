@@ -54,3 +54,16 @@ To go back before step 6, put the old records back at Namecheap: `A @` 216.198.7
 ## Tests
 
 `npm test` in this folder. They also check that every page address in `vercel.json` still works.
+
+## The AI helper
+
+Studio's wish box and Helper ask Google Gemini through `/api/wish` (`api/wish.mjs`, `lib/wish/`). It is off until there is a key:
+
+```bash
+sudo /opt/tinkerbit-site/bin/settings ai
+```
+
+- The same command switches it off: type `off` instead of a key.
+- Google's terms: only for people of 18 and older, and not for a website that people under 18 are likely to use. Each account confirms its age once (`/var/lib/tinkerbit-site/ai-adults.jsonl`).
+- 20 wishes a day for each account and 300 for everyone (`WISH_PER_DAY` and `WISH_TOTAL_PER_DAY` in `/etc/tinkerbit-site/env`). The count starts again at midnight in India, and when the service restarts.
+- The log has the result, the model and the time of each wish, never who asked or what.

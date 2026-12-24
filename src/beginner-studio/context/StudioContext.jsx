@@ -42,6 +42,8 @@ const freshState = () => ({
     // The chat with the AI about the open project (components/wish/useWish.js). It is not saved.
     chat: [],
     chatOpen: false,
+    // The AI helper: null until it is known, false without one, or {adult}
+    helper: null,
     // Edge AI is recording: undo waits until the examples are saved.
     aiBusy: false,
     // {removed: part names} after a project of the older board was opened, until the student has seen it.

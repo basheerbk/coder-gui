@@ -29,7 +29,7 @@ const App = () => (
                     In short: if you ask to hear when kits ship, we keep your email address. We also look at how
                     people use this website so we can make it better. Ask us any time and we’ll delete your details.
                 </p>
-                <p className="privacy-updated">Last updated: 1 November 2026</p>
+                <p className="privacy-updated">Last updated: 25 December 2026</p>
 
                 <h2>Who this website is for</h2>
                 <p>
@@ -86,6 +86,23 @@ const App = () => (
                     On the Cloud “Data” page you can download everything we hold or delete it all at once, which
                     removes it straight away. Deleting a single board hides it at once and erases its data within
                     7 days. Copies in our server backups disappear as those backups are replaced.
+                </p>
+
+                <h2>The AI helper</h2>
+                <p>
+                    The coding app has an AI helper, only for people of 18 and older. When you use it, what you type,
+                    your last few messages to it and your block project go to Google Gemini, which writes the answer. We
+                    don’t send your name, your email address or your WiFi details, so please don’t type them either.
+                    Google may use what it gets to improve its products, and people at Google may read it. See{' '}
+                    <a
+                        href="https://aistudio.google.com/docs/terms"
+                        rel="noopener noreferrer"
+                        target="_blank"
+                    >Google’s terms for Gemini</a>.
+                </p>
+                <p>
+                    We keep the date you told us you are 18 or older, with your Google account number. We count your
+                    questions for a day, and we don’t keep what you ask. You can build projects without the AI helper.
                 </p>
 
                 <h2>Keeping the website running</h2>

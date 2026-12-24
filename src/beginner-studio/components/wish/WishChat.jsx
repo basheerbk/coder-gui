@@ -4,6 +4,7 @@ import {useStudio} from '../../context/StudioContext.jsx';
 import {MAX_WISH} from '../../domain/wish/ask';
 import buttonStyle from '../shared/buttonStyle';
 
+import AdultsOnly from './AdultsOnly.jsx';
 import {useWishChat} from './useWish';
 
 const IDEAS = ['How does it work?', 'What can I try next?'];
@@ -28,7 +29,7 @@ const Bubble = ({mine, K, children}) => (
     </div>
 );
 
-const Panel = ({busy, ask}) => {
+const Panel = ({locked, busy, ask}) => {
     const {K, chat, program, canUndo, undo, setChatOpen} = useStudio();
     const [text, setText] = useState('');
     const end = useRef(null);
@@ -58,13 +59,14 @@ const Panel = ({busy, ask}) => {
             <div style={{display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 12px 10px 16px', borderBottom: `1.5px solid ${K.border}`}}>
                 <div style={{flex: 1, minWidth: 0}}>
                     <h2 style={{margin: 0, fontFamily: K.fontDisplay, fontSize: 18, fontWeight: 700}}>{'Helper'}</h2>
-                    <span style={{fontSize: 13, color: K.sub}}>{'An AI, only for tests. It can be wrong.'}</span>
+                    <span style={{fontSize: 13, color: K.sub}}>{'An AI (Google Gemini). It can be wrong.'}</span>
                 </div>
                 <button type="button" aria-label="Close the helper" onClick={() => setChatOpen(false)} style={Object.assign(buttonStyle(K, 'quiet', false, true), {padding: '0 11px'})}>
                     {'×'}
                 </button>
             </div>
-            <div
+            {locked ? <div style={{padding: 16, overflowY: 'auto'}}><AdultsOnly /></div> : null}
+            {locked ? null : <div
                 ref={end}
                 role="log"
                 aria-live="polite"
@@ -86,8 +88,8 @@ const Panel = ({busy, ask}) => {
                         {IDEAS.map(idea => <button key={idea} type="button" onClick={() => ask(idea)} style={linkStyle}>{idea}</button>)}
                     </div>
                 ) : null}
-            </div>
-            <form
+            </div>}
+            {locked ? null : <form
                 onSubmit={e => {
                     e.preventDefault();
                     send();
@@ -111,7 +113,7 @@ const Panel = ({busy, ask}) => {
                     style={{flex: 1, minWidth: 0, resize: 'none', border: `2px solid ${K.border}`, borderRadius: 12, background: K.bg, color: K.text, fontFamily: 'inherit', fontSize: 15, lineHeight: 1.4, padding: '8px 11px'}}
                 />
                 <button type="submit" disabled={busy || !text.trim()} style={buttonStyle(K, 'primary', busy || !text.trim(), true)}>{'Send'}</button>
-            </form>
+            </form>}
         </aside>
     );
 };
@@ -122,13 +124,13 @@ const Panel = ({busy, ask}) => {
  */
 const WishChat = () => {
     const {K, view, chatOpen, setChatOpen, showCodePanel, showSerial} = useStudio();
-    const {ai, busy, ask} = useWishChat();
-    if (!ai || (view !== 'build' && view !== 'code')) {
+    const {helper, busy, ask} = useWishChat();
+    if (!helper || (view !== 'build' && view !== 'code')) {
         return null;
     }
     // The code and the messages need the same place.
     if (chatOpen && !(view === 'code' && (showCodePanel || showSerial))) {
-        return <Panel busy={busy} ask={ask} />;
+        return <Panel locked={!helper.adult} busy={busy} ask={ask} />;
     }
     return (
         <div style={{flexShrink: 0, padding: '14px 8px', background: K.panel, borderLeft: `1.5px solid ${K.border}`}}>

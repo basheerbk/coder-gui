@@ -5,11 +5,13 @@ import {kitText} from './kit';
 import {answerFromWords, closeTo} from './words';
 
 /**
- * From a wish to a project. With a test AI (only on a developer's own computer, tools/wish-dev-server.js) the
- * AI answers; without one Studio goes by the words. Both answers pass the same checks.
+ * From a wish to a project. When there is an AI, it answers: /api/wish asks Google Gemini (api/wish.mjs on the
+ * live website, tools/wish-dev-server.js on a developer's computer). Without one Studio goes by the words. Both
+ * answers pass the same checks.
  */
 
 const PATH = '/api/wish';
+const JSON_TYPE = {'content-type': 'application/json'};
 const MAX_WISH = 300;
 // The AI hears once what was wrong with its answer.
 const TRIES = 2;
@@ -17,34 +19,42 @@ const TRIES = 2;
 const PATIENCE_MS = 15000;
 // How much of the chat goes along, so that "a bit slower again" makes sense.
 const REMEMBER = 6;
-const HAS_AI = process.env.NODE_ENV !== 'production';
+// The live server knows the kit itself, so that its key is of no use for anything else.
+const rules = () => (process.env.NODE_ENV === 'production' ? {} : {system: kitText()});
 
 const TROUBLE = {
-    bad_key: 'Google does not accept the key in .env.local.',
+    bad_key: 'Google does not accept the AI’s key.',
     limit: 'The free AI has no answers left for now. Try again in a minute, or tomorrow.',
+    used_up: 'You have used all your AI wishes for today.',
+    all_used: 'The AI has no wishes left for today.',
+    one_at_a_time: 'The AI is still busy with your last wish.',
+    signed_out: 'You are signed out. Refresh the page and sign in again.',
     busy: 'The AI is busy.',
     blocked: 'The AI did not want to answer this.',
     offline: 'The AI cannot be reached.'
 };
 
-/** Is there an AI to ask? */
-const aiReady = async () => {
-    if (!HAS_AI) {
-        return false;
-    }
+/** What the server says about the AI: {adult}, or false when there is none. */
+const readHelper = async options => {
     try {
-        const res = await fetch(PATH);
-        return res.ok && (await res.json()).ready === true;
+        const res = await fetch(PATH, options);
+        const said = res.ok ? await res.json() : {};
+        return said.ready === true ? {adult: said.adult !== false} : false;
     } catch (err) {
         return false;
     }
 };
 
+/** Is there an AI to ask? `adult` is false until this account said to be 18 or older. */
+const aiReady = () => readHelper();
+
+const confirmAdult = () => readHelper({method: 'POST', headers: JSON_TYPE, body: '{"adult": true}'});
+
 const post = async question => {
     try {
         const res = await fetch(PATH, {
             method: 'POST',
-            headers: {'content-type': 'application/json'},
+            headers: JSON_TYPE,
             body: JSON.stringify(question)
         });
         return await res.json();
@@ -67,7 +77,7 @@ const askAi = async (wish, now, earlier) => {
     const messages = [{role: 'student', text: wishText(wish, now, earlier)}];
     const start = Date.now();
     for (let i = 0; i < TRIES && Date.now() - start < PATIENCE_MS; i++) {
-        const said = await post({system: kitText(), messages}); // eslint-disable-line no-await-in-loop
+        const said = await post(Object.assign({messages}, rules())); // eslint-disable-line no-await-in-loop
         if (!said.text) {
             return {trouble: TROUBLE[said.code] || 'The AI gave no answer.'};
         }
@@ -124,4 +134,4 @@ const buildWish = async (wish, open, ai, earlier = []) => {
     return {no: why, close: closeTo(text)};
 };
 
-export {MAX_WISH, aiReady, buildWish};
+export {MAX_WISH, aiReady, buildWish, confirmAdult};

@@ -48,26 +48,30 @@ const aboutParts = (connections, before, email) => {
 /** One line of the chat: {id, from: 'me' or 'ai', text, lines, program}; `program` is what this answer built. */
 const line = (from, text, extra) => Object.assign({id: uid('chat'), from, text, lines: []}, extra);
 
-const useAiReady = () => {
-    const [ai, setAi] = useState(null);
+/** The AI helper, asked for once: null until it is known, false without one, or {adult}. */
+const useHelper = () => {
+    const {helper, setHelper} = useStudio();
     useEffect(() => {
         let alive = true;
-        aiReady().then(ready => alive && setAi(ready));
+        if (helper === null) {
+            aiReady().then(ready => alive && setHelper(ready));
+        }
         return () => {
             alive = false;
         };
-    }, []);
-    return ai;
+    }, [helper, setHelper]);
+    return helper;
 };
 
 /**
  * The wish box of the start page: a new project from a wish.
- * @returns {{ai, busy, no, close, ask, clear}} ai is null until it is known
+ * @returns {{ai, locked, busy, no, close, ask, clear}} ai: does it answer? locked: only after "I am 18 or older"
  */
 const useWish = () => {
     const {user, openBuilt} = useStudio();
     const email = user && user.email;
-    const ai = useAiReady();
+    const helper = useHelper();
+    const ai = Boolean(helper && helper.adult);
     const [busy, setBusy] = useState(false);
     const [answer, setAnswer] = useState({no: '', close: []});
     const alive = useRef(true);
@@ -99,17 +103,18 @@ const useWish = () => {
     }, [ai, busy, email, openBuilt]);
 
     const clear = useCallback(() => setAnswer({no: '', close: []}), []);
-    return Object.assign({ai, busy, ask, clear}, answer);
+    return Object.assign({ai, locked: Boolean(helper && !helper.adult), busy, ask, clear}, answer);
 };
 
 /**
  * The chat beside the open project: change it, or ask about it.
- * @returns {{ai, busy, ask}} ask(text) puts the wish and what comes of it into the chat
+ * @returns {{helper, busy, ask}} ask(text) puts the wish and what comes of it into the chat
  */
 const useWishChat = () => {
     const {user, projectId, connections, program, chat, addChat, changeBuilt} = useStudio();
     const email = user && user.email;
-    const ai = useAiReady();
+    const helper = useHelper();
+    const ai = Boolean(helper && helper.adult);
     const [busyWith, setBusyWith] = useState(null);
 
     const ask = useCallback(async text => {
@@ -130,7 +135,7 @@ const useWishChat = () => {
             line('ai', 'You changed the project while I was thinking, so I left it alone. Ask me again.'));
     }, [ai, busyWith, projectId, connections, program, chat, email, addChat, changeBuilt]);
 
-    return {ai, busy: busyWith === projectId, ask};
+    return {helper, busy: busyWith === projectId, ask};
 };
 
 export {useWish, useWishChat};

@@ -1,5 +1,5 @@
 /**
- * The part of www.tinkerbit.io that is not files: sign-in, the waitlist and who may open which page.
+ * The part of www.tinkerbit.io that is not files: sign-in, the waitlist, the AI and who may open which page.
  * nginx sends the files (deploy/nginx-site.conf) and asks this service about everything else. For a
  * page the answer is "X-Accel-Redirect": nginx then sends that file.
  */
@@ -11,6 +11,7 @@ import authLogout from '../../../api/auth/logout.mjs';
 import authMe from '../../../api/auth/me.mjs';
 import waitlist from '../../../api/waitlist.mjs';
 import waitlistExport from '../../../api/waitlist-export.mjs';
+import wish from '../../../api/wish.mjs';
 import middleware, {config as guard} from '../../../middleware.js';
 
 const API = {
@@ -19,7 +20,8 @@ const API = {
     '/api/auth/logout': authLogout,
     '/api/auth/me': authMe,
     '/api/waitlist': waitlist,
-    '/api/waitlist-export': waitlistExport
+    '/api/waitlist-export': waitlistExport,
+    '/api/wish': wish
 };
 
 // Address -> file in the build. Only these addresses are pages; anything else is a 404.

@@ -30,6 +30,9 @@ STAGE="$WORK/stage"
 mkdir -p "$STAGE/app/node_modules" "$STAGE/build"
 tar -C "$SRC" -cf - middleware.js api lib services/site/src services/site/tools | tar -C "$STAGE/app" -xf -
 echo '{"type": "module", "private": true}' > "$STAGE/app/package.json"
+# What the AI is told about the kit, from the same code as the pages.
+(cd "$SRC" && node services/site/tools/kit-text.cjs) > "$STAGE/app/lib/wish/kit.txt"
+grep -q '^{' "$STAGE/app/lib/wish/kit.txt" || { echo "the kit text is not complete"; exit 1; }
 cp -rL "$MODULES/jose" "$STAGE/app/node_modules/jose"
 cp -r "$SRC/services/site/deploy" "$STAGE/deploy"
 # What settings.sh runs as root. Its own copy, because app/ also comes from GitHub without deploy.sh.

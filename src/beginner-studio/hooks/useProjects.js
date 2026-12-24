@@ -152,6 +152,8 @@ const useProjects = (state, setState, email, saveNow) => {
     const setChatOpen = useCallback(chatOpen => setState(prev => Object.assign({}, prev, {chatOpen},
         chatOpen ? {showCodePanel: false, showSerial: false} : null)), [setState]);
 
+    const setHelper = useCallback(helper => setState(prev => Object.assign({}, prev, {helper})), [setState]);
+
     const closeWish = useCallback(() => setState(prev => Object.assign({}, prev, {wish: null})), [setState]);
 
     const newProject = useCallback(() => {
@@ -202,8 +204,8 @@ const useProjects = (state, setState, email, saveNow) => {
     }, [email]);
 
     return useMemo(
-        () => ({loadTemplate, newProject, openBuilt, changeBuilt, addChat, setChatOpen, closeWish, openSaved, openFile, deleteSaved, fileOf}),
-        [loadTemplate, newProject, openBuilt, changeBuilt, addChat, setChatOpen, closeWish, openSaved, openFile, deleteSaved, fileOf]
+        () => ({loadTemplate, newProject, openBuilt, changeBuilt, addChat, setChatOpen, setHelper, closeWish, openSaved, openFile, deleteSaved, fileOf}),
+        [loadTemplate, newProject, openBuilt, changeBuilt, addChat, setChatOpen, setHelper, closeWish, openSaved, openFile, deleteSaved, fileOf]
     );
 };
 

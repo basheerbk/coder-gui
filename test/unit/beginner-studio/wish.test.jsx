@@ -15,7 +15,8 @@ import {describeProject, projectFrom, readAnswer} from '../../../src/beginner-st
 import {aiReady, buildWish} from '../../../src/beginner-studio/domain/wish/ask';
 import {WISH_PARTS, kitText} from '../../../src/beginner-studio/domain/wish/kit';
 import {answerFromWords, closeTo} from '../../../src/beginner-studio/domain/wish/words';
-import {addWishRoutes, askGemini} from '../../../tools/wish-dev-server';
+import {askGemini} from '../../../lib/wish/gemini.cjs';
+import {addWishRoutes} from '../../../tools/wish-dev-server';
 
 jest.mock('../../../src/beginner-studio/domain/sound', () => ({
     playConnect: () => {},
@@ -530,6 +531,32 @@ describe('the wish box in Studio', () => {
         type('aside textarea', 'tell my phone');
         await submit('aside form');
         expect(said().pop()).toBe('Your phone gets a message.Next, click Cloud at the top. There you connect the board to your WiFi and your phone.');
+    });
+
+    test('the AI answers only after "I am 18 or older"', async () => {
+        const sent = [];
+        global.fetch = (url, options) => {
+            const body = options ? JSON.parse(options.body) : null;
+            sent.push(body);
+            const said = !body ? {ready: true, adult: false, left: 20} : body.adult ? {ready: true, adult: true, left: 20} : {text: JSON.stringify(NIGHT)};
+            return Promise.resolve({ok: true, json: () => Promise.resolve(said)});
+        };
+        await open();
+        type('#tb-wish', 'Beep when something is close');
+        await submit('section form');
+        expect(studio.connections.map(c => c.moduleId)).toEqual(['ultra', 'buzzer']);
+        expect(sent.filter(Boolean)).toEqual([]);
+
+        act(() => studio.setChatOpen(true));
+        expect(root.querySelector('aside textarea')).toBe(null);
+        act(() => root.querySelector('aside [data-adults-only] button').dispatchEvent(new MouseEvent('click', {bubbles: true})));
+        await settle();
+        expect(sent.filter(Boolean)).toEqual([{adult: true}]);
+        expect(root.querySelector('aside textarea')).not.toBe(null);
+        expect(root.querySelector('[data-adults-only]')).toBe(null);
+        type('aside textarea', 'a light for the night');
+        await submit('aside form');
+        expect(said().pop()).toContain(NIGHT.say);
     });
 
     test('an answer in the chat changes nothing, nor does trouble', async () => {

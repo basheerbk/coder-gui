@@ -4,6 +4,7 @@ import {useStudio} from '../../context/StudioContext.jsx';
 import {MAX_WISH} from '../../domain/wish/ask';
 import buttonStyle from '../shared/buttonStyle';
 
+import AdultsOnly from './AdultsOnly.jsx';
 import {useWish} from './useWish';
 
 const IDEAS = ['Turn on a light when it gets dark', 'Beep when something is close'];
@@ -11,8 +12,9 @@ const IDEAS = ['Turn on a light when it gets dark', 'Beep when something is clos
 /** "What do you want to make?" on the start page: type it, and Studio builds a project from it. */
 const WishBox = () => {
     const {K, loadTemplate} = useStudio();
-    const {ai, busy, no, close, ask, clear} = useWish();
+    const {ai, locked, busy, no, close, ask, clear} = useWish();
     const [text, setText] = useState('');
+    const [about, setAbout] = useState(false);
     const linkStyle = {border: 'none', background: 'transparent', color: K.accent, fontFamily: 'inherit', fontSize: 15, fontWeight: 600, padding: '6px 2px', cursor: 'pointer'};
     const submit = e => {
         e.preventDefault();
@@ -70,9 +72,13 @@ const WishBox = () => {
             )}
             {ai ? (
                 <p data-wish-by style={{margin: '4px 0 0', fontSize: 14, color: K.sub}}>
-                    {'An AI answers (Gemini, only for tests on this computer). It can be wrong. Do not type names or other private things.'}
+                    {'An AI answers (Google Gemini). It can be wrong. Do not type names or other private things.'}
                 </p>
             ) : null}
+            {locked && !about ? (
+                <button type="button" onClick={() => setAbout(true)} style={Object.assign({}, linkStyle, {fontSize: 14})}>{'Use the AI helper (18+)'}</button>
+            ) : null}
+            {locked && about ? <div style={{maxWidth: 560, margin: '12px auto 0'}}><AdultsOnly centre /></div> : null}
         </section>
     );
 };

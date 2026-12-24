@@ -50,6 +50,13 @@ export const checkGoogle = async ({id, secret, redirectUri, url = 'https://oauth
     return error === 'invalid_client' || error === 'unauthorized_client' ? 'wrong' : `unknown (${String(error || res.status).slice(0, 40)})`;
 };
 
+/** Asks Google for its list of models: only a key that works gets it. */
+export const checkGemini = async (key, url = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1') => {
+    const res = await fetch(url, {headers: {'x-goog-api-key': key}});
+    if (res.ok) return 'right';
+    return [400, 401, 403].includes(res.status) ? 'wrong' : `unknown (${res.status})`;
+};
+
 export const importWaitlist = async ({url, token, file}) => {
     const from = await createRedisWaitlist({url: url.replace(/\/$/, ''), token}).all();
     const to = createFileWaitlist(file);
@@ -81,6 +88,12 @@ const commands = {
         console.log(await checkGoogle({
             id: env.GOOGLE_CLIENT_ID, secret, redirectUri: `${env.AUTH_BASE_URL}/api/auth/callback`
         }));
+    },
+    // gemini: the key on standard input
+    async gemini () {
+        const key = cleanValue(await stdin(), 'GEMINI_API_KEY');
+        if (!key) throw new Error('that does not look like a key (spaces or quotes inside)');
+        console.log(await checkGemini(key));
     },
     // import: OLD_KV_REST_API_URL, OLD_KV_REST_API_TOKEN and WAITLIST_FILE from the environment
     async import () {
