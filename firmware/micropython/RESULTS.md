@@ -439,9 +439,12 @@ level a module would give.
 
 | Test | Real board |
 |---|---|
-| D1–D3 with nothing plugged in | all six wires rest LOW, also with the chip's own pull-up on: a button that only connects its wire to GND cannot work |
+| D1–D3 with nothing plugged in | all six wires rest LOW, also with the chip's own pull-up on: the level alone cannot show a button that only connects its wire to GND |
 | Upload from Studio | 3.7 s; the new `boot.py` goes along by itself |
 | Button that goes HIGH when pressed | the light on D2 follows within 50 ms |
 | Button that goes LOW when pressed, HIGH at rest | the same |
+| Button module on D1, six presses (by hand, by the user) | it connects pin 3 to GND: with the chip's pull-up on, 711 mV at rest and 1 mV pressed. Set HIGH and let go, the wire stays HIGH for 0.4 to 1.4 µs at rest and falls at once when pressed |
+| New button reading, not pressed, on D1–D3 | 51,000 readings of each jack: none read as pressed; the same while WiFi searched for networks. 38 µs a reading |
+| Button Lamp from Studio with the new `boot.py`, not pressed | uploaded in 3.9 s; 37,000 readings, none read as pressed. The press with this version still has to be tried by hand |
 | LED module on its cable, LED Blink (by hand, by the user) | it blinks. Not checked yet: that it is lit when the pin is HIGH and not the other way round |
 | LED module on its cable, Fade LED (by hand, by the user) | it fades, so PWM works on the module too |

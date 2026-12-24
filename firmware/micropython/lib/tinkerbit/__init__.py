@@ -6,6 +6,7 @@ import sys
 import time
 
 import machine
+import micropython
 from machine import Pin
 
 from . import board
@@ -485,22 +486,55 @@ class Stepper(_Part):
             pin.value(0)
 
 
+@micropython.viper
+def _to_gnd(gpio: int, look: int, bit: int) -> int:
+    # A wire that reads LOW: 1 when something connects it to GND, 0 when only the jack's 10k does.
+    # It is set HIGH for about 0.2 us and let go. A loose wire stays HIGH for about 0.5 us, one on
+    # GND falls at once. An interrupt can make it look too late, so one HIGH out of 4 tries counts.
+    p = ptr32(gpio)
+    q = ptr32(look)
+    left = 4
+    while left:
+        p[2] = bit
+        p[9] = bit
+        a = q[0]
+        a = q[0]
+        p[10] = bit
+        a = q[0]
+        b = q[0]
+        p[3] = bit
+        if (a | b) & bit:
+            return 0
+        left -= 1
+    return 1
+
+
 class Button(_Part):
     """The board's BOOT button, or a button module on a D jack."""
     NAME = "button"
     USE = "button"
 
     def _setup(self):
-        self._pin = Pin(self._gpio(), Pin.IN, Pin.PULL_UP)
+        gpio = self._gpio()
+        self._pin = Pin(gpio, Pin.IN, Pin.PULL_UP)
         # BOOT connects its pin to GND, also when it is held while the program starts.
+        self._wire = None
         self._released = 1
         if board.JACKS[self.jack]["kind"] == "io":
-            # A module may pull its wire up or down when pressed, so the level now is "released".
+            # A module may pull its wire up, pull it down or connect it to GND when pressed, so what
+            # it does now is "released". The ESP32-S3's GPIO registers, for pins 0-31 and 32-48:
+            high = gpio > 31
+            self._wire = (0x60004000 + 12 * high, 0x6000403C + 4 * high, 1 << (gpio & 31))
             time.sleep_ms(BUTTON_SETTLE_MS)
-            self._released = self._pin.value()
+            self._released = self._level()
+
+    def _level(self):
+        """1 HIGH, 0 LOW, -1 connected to GND."""
+        level = self._pin.value()
+        return -_to_gnd(*self._wire) if self._wire and not level else level
 
     def pressed(self):
-        return self._pin.value() != self._released
+        return self._level() != self._released
 
 
 class _Detector(_Part):

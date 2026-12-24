@@ -26,6 +26,50 @@ def _module(name, **attrs):
     return m
 
 
+class Ptr32:
+    """MicroPython's ptr32 on the ESP32-S3's GPIO registers, enough for tinkerbit.Button: a wire set
+    HIGH and let go stays HIGH for LOOSE_LOOKS reads, unless something connects it to GND."""
+    LOOSE_LOOKS = 5
+
+    def __init__(self, board, address):
+        self._board, self._address = board, address
+
+    def _at(self, index):
+        # Pins 0-31, or the same registers for pins 32-48.
+        address = self._address + 4 * index - 0x60004000
+        for names, first in (({0x08: "high", 0x0C: "low", 0x24: "on", 0x28: "off", 0x3C: "in"}, 0),
+                             ({0x14: "high", 0x18: "low", 0x30: "on", 0x34: "off", 0x40: "in"}, 32)):
+            if address in names:
+                return names[address], first
+        raise AssertionError("register 0x%x is not simulated" % (address + 0x60004000))
+
+    def __setitem__(self, index, bits):
+        what, first = self._at(index)
+        for gpio in (first + i for i in range(32) if bits >> i & 1):
+            wire = self._board.driven.setdefault(gpio, {"high": False, "on": False, "looks": 0})
+            if what in ("high", "low"):
+                wire["high"] = what == "high"
+            else:
+                wire["on"] = what == "on"
+                wire["looks"] = self.LOOSE_LOOKS if wire["high"] else 0
+
+    def __getitem__(self, index):
+        what, first = self._at(index)
+        assert what == "in"
+        bits = 0
+        for i in range(32):
+            wire = self._board.driven.get(first + i)
+            if not wire or not wire["looks"]:
+                level = self._board.level(first + i)
+            elif wire["on"]:
+                level = 1
+            else:
+                wire["looks"] -= 1
+                level = 0 if first + i in self._board.grounded else 1
+            bits |= level << i
+        return bits
+
+
 def _oserror(code):
     return OSError(code, errno.errorcode.get(code, str(code)))
 
@@ -93,11 +137,7 @@ def build(board):
         def value(self, v=None):
             st = board.pins[self.id]
             if v is None:
-                if st["mode"] == "out":
-                    return st["value"]
-                if self.id in board.inputs:
-                    return board.inputs[self.id]
-                return 1 if st["pull"] == "up" else 0
+                return board.level(self.id)
             st["value"] = 1 if v else 0
             board.pin_log.append((self.id, st["value"]))
             del board.pin_log[:-200]
@@ -331,6 +371,7 @@ def build(board):
     mods["micropython"] = _module(
         "micropython",
         const=lambda x: x,
+        viper=lambda f: f,
         kbd_intr=kbd_intr,
         opt_level=lambda level=None: 0,
         alloc_emergency_exception_buf=lambda n: None,

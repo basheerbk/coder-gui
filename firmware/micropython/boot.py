@@ -72,6 +72,7 @@ def _tb_safe(window_ms):
 def _tb_button_on_d():
     import time
 
+    import micropython
     import tinkerbit
     from machine import Pin
 
@@ -80,16 +81,43 @@ def _tb_button_on_d():
     if "io" in kinds:
         return
 
-    # The same as tinkerbit.Button in library 0.4.0.
+    # The same as _to_gnd and Button in library 0.4.0, which say how it works.
+    @micropython.viper
+    def to_gnd(gpio: int, look: int, bit: int) -> int:
+        p = ptr32(gpio)
+        q = ptr32(look)
+        left = 4
+        while left:
+            p[2] = bit
+            p[9] = bit
+            a = q[0]
+            a = q[0]
+            p[10] = bit
+            a = q[0]
+            b = q[0]
+            p[3] = bit
+            if (a | b) & bit:
+                return 0
+            left -= 1
+        return 1
+
+    def level(self):
+        now = self._pin.value()
+        return -to_gnd(*self._wire) if self._wire and not now else now
+
     def setup(self):
-        self._pin = Pin(self._gpio(), Pin.IN, Pin.PULL_UP)
+        gpio = self._gpio()
+        self._pin = Pin(gpio, Pin.IN, Pin.PULL_UP)
+        self._wire = None
         self._released = 1
         if self.jack != jack:
+            high = gpio > 31
+            self._wire = (0x60004000 + 12 * high, 0x6000403C + 4 * high, 1 << (gpio & 31))
             time.sleep_ms(10)
-            self._released = self._pin.value()
+            self._released = level(self)
 
     button._setup = setup
-    button.pressed = lambda self: self._pin.value() != self._released
+    button.pressed = lambda self: level(self) != self._released
     uses["button"] = (jack, where + ", D1, D2 or D3", kinds + ("io",))
 
 

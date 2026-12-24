@@ -230,7 +230,7 @@ These are the reasons a jack stays grey.
 |------|---------------|-------------------|
 | A1 and A2 take analog sensors only | Their filter is too slow for the DHT11, a servo or an echo | Other parts go to D1–D3; the hint says so. |
 | USR and BOOT take one part each | They are the board's own light and button | Only the LED goes on USR and only the button on BOOT, without a cable. Studio uses them by itself only when D1–D3 are full. |
-| A button module needs the right wiring | The 10k pull-down on D1–D3 wins against the chip's own pull-up | The library takes the level while the program starts as "not pressed". See [ESP32_S3_PLAN.md](docs/ESP32_S3_PLAN.md) for the modules that work. |
+| A button on D1–D3 is not read like BOOT | The 10k pull-down wins against the chip's own pull-up, so the kit's button (to GND) reads LOW either way | The library sets the wire HIGH for about 0.2 µs and looks right after: only a pressed button pulls it LOW at once. What it does while the program starts counts as "not pressed". See [ESP32_S3_PLAN.md](docs/ESP32_S3_PLAN.md). |
 | Two I2C jacks | I2C1 and I2C2 are separate buses | Each part gets a bus of its own while there is one; after that they share. The buses run at 100 kHz, because the board pulls them up to about 4.7 V and the modules pull them back down. |
 | Motor pins are interleaved | The module's wiring is A1, B1, A2, B2 | `board.py` has the right pairs. All four pins rest LOW, so the motors coast. |
 | Only what was checked | An older I2C module would put 4.7 V on the chip's pins | A part is not offered until it is in `parts` in `board.js`. |

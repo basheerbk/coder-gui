@@ -37,6 +37,8 @@ FROZEN_BOOT = os.path.join(PROTO, "firmware", "frozen", "_boot.py")
 
 CTRL_A, CTRL_B, CTRL_C, CTRL_D, CTRL_E = 1, 2, 3, 4, 5
 FORCED_EXIT = 0x100
+# D1-D3: 10k to GND on the main board.
+PULLED_DOWN = {14, 17, 18, 21, 39, 40}
 STDIN_RINGBUF = 260
 PASTE_WINDOW = 128
 CLOUD_KEYS = ("switch1", "switch2", "switch3", "switch4", "slider1", "slider2")
@@ -148,6 +150,9 @@ class Board:
         # Hardware the fake modules read and write.
         self.pins = {}
         self.inputs = {}
+        # GPIOs that something connects to GND, like a pressed button.
+        self.grounded = set()
+        self.driven = {}
         self.analog = {}
         self.pwm = {}
         self.pin_log = []
@@ -181,9 +186,22 @@ class Board:
         self.globals = {}
         self._user_files = set()
         self._builtins = dict(builtins.__dict__)
-        self._builtins.update(__import__=self._import, print=self.print, open=self.open, input=self.input)
+        self._builtins.update(__import__=self._import, print=self.print, open=self.open, input=self.input,
+                              ptr32=lambda address: mocks.Ptr32(self, address))
         self.stdin = _Stdin(self)
         self.stdout = _Stdout(self)
+
+    def level(self, gpio):
+        """What a pin reads: 0 or 1."""
+        st = self.pins.get(gpio, {"mode": None, "pull": None, "value": 0})
+        if st["mode"] == "out":
+            return st["value"]
+        if gpio in self.grounded:
+            return 0
+        if gpio in self.inputs:
+            return self.inputs[gpio]
+        # The 10k to GND on the main board wins from the chip's own pull-up.
+        return 1 if st["pull"] == "up" and gpio not in PULLED_DOWN else 0
 
     # ================= host side =================
     def power_on(self):

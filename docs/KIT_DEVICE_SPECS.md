@@ -28,7 +28,7 @@ Board: TinkerBit ESP32-S3 (ESP32-S3-WROOM-1 N16R8: 16 MB flash, 8 MB PSRAM), USB
 Jack rules:
 
 - **A1 and A2 are for analog sensors only**: their 1k + 100nF filter is too slow for anything else. They keep working while Cloud is on.
-- **D1–D3 have 10k pull-downs**: a button module that only connects its wire to GND cannot work there. See [ESP32_S3_PLAN.md](ESP32_S3_PLAN.md) for the ones that do.
+- **D1–D3 have 10k pull-downs**: the kit's button only connects its wire to GND, which reads LOW anyway. The library sees the press with a trick, see "LED and push button" in [ESP32_S3_PLAN.md](ESP32_S3_PLAN.md).
 - **I2C1 and I2C2 are two buses** at 100 kHz: the OLED and the MPU6050 can use one each.
 - No jack shares a wire with another, and none is a strapping pin.
 
@@ -47,7 +47,7 @@ Parts for D1–D3, A1 and A2 can be plugged in more than once, as long as there 
 
 | Part | Jack | Reading (variable) | Range / unit | Notes |
 |------|------|--------------------|--------------|-------|
-| Push Button | D1–D3, or BOOT on the board | Pressed or not (`buttonState`) | Yes / no | Do not hold it while the program starts: that level counts as not pressed. With BOOT held, the board waits for an install |
+| Push Button | D1–D3, or BOOT on the board | Pressed or not (`buttonState`) | Yes / no | Do not hold it while the program starts: that state counts as not pressed. With BOOT held, the board waits for an install |
 | MQ-2 Gas Sensor | A1, A2 | Gas level (`gasLevel`) | 0–4095 (raw) | Average of 16 readings. Heater needs about a minute. Not ppm |
 | Capacitive Soil Moisture | A1, A2 | Soil moisture (`soilMoisture`) | 0–100 % | Raw ≈3200 in air = 0 %, ≈1200 in water = 100 %, measured on the older module. The new one still has to be measured |
 | DHT11 Temp & Humid | D1–D3 | Temperature (`temperature`), humidity (`humidity`) | °C, % | Read at most every 2 s |

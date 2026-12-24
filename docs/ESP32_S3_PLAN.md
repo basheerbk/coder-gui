@@ -67,7 +67,9 @@ Read from the 19 module projects in `Documents/KiCad/TinkerBit modules/moduels` 
 **In Studio but with no module checked on the S3:** knob, 4-channel relay, pump, solenoid, PIR, reed, water, heartbeat, RFID, HC-05, stepper. They are hidden. Old-kit modules should not simply be allowed on this board:
 - The I2C jacks idle at about 4.7 V unless the module corrects for it.
 
-**LED and push button:** both are modules in the kit, for D1, D2 or D3 (since 2026-12-24). A student without them can use the board's own **USR light** and **BOOT button**. The LED module blinks on the real board (2026-12-24). The schematics of the button and knob modules have not been checked: the jack's VCC is about 4.7 V, and no module may put more than 3.3 V on a signal pin.
+**LED and push button:** both are modules in the kit, for D1, D2 or D3 (since 2026-12-24). A student without them can use the board's own **USR light** and **BOOT button**. The LED module blinks on the real board (2026-12-24). The button module only connects pin 3 to GND when pressed and has no pull-up (measured on the real board, 2026-12-24), so it puts no voltage on the pin.
+
+**Knob:** not in Studio yet. The jack gives the 10K knob module about 4.7 V, and the module very likely passes more than 3.3 V on to the signal pin. It needs 5.1k between VCC and the pot first.
 
 What works for a button module with the 10k pull-downs on D1–D3:
 
@@ -76,9 +78,11 @@ What works for a button module with the 10k pull-downs on D1–D3:
 | Pulls its wire up when pressed | LOW | HIGH | Works, if the wire gets 3.3 V at most |
 | Connects its wire to GND, with a 4.7k pull-up to VCC | about 3.2 V | LOW | Works |
 | The same with a 10k pull-up | about 2.4 V | LOW | Not reliable: the chip promises HIGH only above 2.5 V |
-| Connects its wire to GND, no pull-up | LOW | LOW | Cannot work |
+| Connects its wire to GND, no pull-up (**the kit's module**) | LOW | LOW, but firmly | Works, with the trick below |
 
-`Button` in the library takes the level while the program starts as "not pressed", so it reads both working sorts.
+`Button` in the library takes the state while the program starts as "not pressed", so it reads all the working sorts.
+
+**The trick for a button to GND:** the level alone cannot show the press, because the wire reads LOW anyway. When it reads LOW, the library sets it HIGH for about 0.2 µs, lets go and looks at once. A loose wire stays HIGH for about 0.5 µs, because the 10k needs that long to pull it down. A pressed button pulls it LOW straight away. The 100 Ω in the wire keeps the current to about 25 mA for that moment. BOOT has no such resistor, so it is never driven.
 
 ## Decisions (defaults unless you say otherwise)
 
@@ -205,5 +209,5 @@ The last five need Update PCB from Schematic (F8), routing and DRC before boards
 
 1. ~~An S3 board on your computer for the Phase 1 test.~~ Done.
 2. ~~The main board's PCB file or a straight-down photo, to correct the drawing.~~ Done, from a 3D picture.
-3. The schematics of the button and 10K knob modules. The button needs a design that works with the 10k pull-downs (table above). Neither may put more than 3.3 V on a signal pin.
+3. The KiCad files of the 10K knob module, to add its resistor ("Knob" above). ~~The button module's schematic~~: measured on the board instead.
 4. Which module boards were actually made, and from which files.

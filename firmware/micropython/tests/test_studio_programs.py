@@ -138,6 +138,23 @@ def test_program_runs_on_the_board(make_board, tid):
 
 
 @needs_node
+def test_button_lamp_with_the_kits_button(make_board):
+    """The kit's button connects its wire to GND."""
+    b, h, files = start_board(make_board)
+    files["/main.py"] = PROGRAMS["button-lamp"]["code"]
+    h.install_files(files)
+    b.time_scale = 0.02
+    h.soft_reset_run_main()
+    assert "PRESSED" not in h.read_until("Push Button: open").decode()
+    for _ in range(2):
+        b.grounded.add(BOARD_MAP.pin("D1"))
+        h.read_until("Push Button: PRESSED")
+        h.read_until("LED: ON")
+        b.grounded.clear()
+        h.read_until("Push Button: open")
+    h.write(b"\x03")
+
+
 def test_reads_two_distance_sensors(make_board):
     out = run_program(make_board, PROGRAMS["extra-two-distance"]["code"])
     assert "HC-SR04 1 cm=" in out and "HC-SR04 2 cm=" in out

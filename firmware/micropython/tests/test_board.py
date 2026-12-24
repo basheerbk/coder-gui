@@ -140,12 +140,36 @@ def check_buttons(b, h):
         assert run(h, "m = tinkerbit.Button('%s')\nprint(m.pressed())" % jack) == "False"
         for level in (1 - released, released):
             b.inputs[pin] = level
+            b.driven.clear()
             assert run(h, "print(m.pressed())") == str(level != released)
+            # Only a wire that reads LOW is set HIGH for a moment.
+            assert set(b.driven) == (set() if level else {pin})
     assert "can't go on A1. Use BTN (the BOOT button on the board), D1, D2 or D3" in run_err(h, "tinkerbit.Button('A1')")
+
+
+def check_button_to_gnd(b, h, jacks):
+    # The kit's button only connects its wire to GND. The wire reads LOW either way: D1-D3 have 10k to GND.
+    for jack in jacks:
+        pin = S3.pin(jack)
+        see = "print(g._pin.value(), g.pressed())"
+        assert run(h, "import tinkerbit\ng = tinkerbit.Button('%s')\n%s" % (jack, see)) == "0 False"
+        for down in (True, False, True, False):
+            (b.grounded.add if down else b.grounded.discard)(pin)
+            assert run(h, see) == "0 %s" % down
+        assert b.driven[pin]["on"] is False and b.driven[pin]["high"] is False
 
 
 def test_s3_button_is_boot_or_a_module_on_a_d_jack(s3):
     check_buttons(*s3)
+
+
+def test_s3_button_that_only_connects_to_gnd(s3):
+    b, h = s3
+    check_button_to_gnd(b, h, ("D1", "D2", "D3"))
+    b.driven.clear()
+    b.grounded.add(0)
+    assert run(h, "print(tinkerbit.Button().pressed())") == "True"
+    assert not b.driven, "BOOT has no resistor in its way: never drive it"
 
 
 def test_boot_py_lets_the_first_s3_firmware_use_a_button_module(make_board, tmp_path, monkeypatch):
@@ -172,6 +196,7 @@ def test_boot_py_lets_the_first_s3_firmware_use_a_button_module(make_board, tmp_
     assert "TB_BOOT" not in h.read_until(">>> ").decode()
     h.enter_raw()
     check_buttons(b, h)
+    check_button_to_gnd(b, h, ("D3",))
 
 
 def test_s3_analog_keeps_working_with_wifi_on(s3):
