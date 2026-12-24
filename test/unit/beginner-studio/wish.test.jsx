@@ -207,6 +207,7 @@ describe('a wish without an AI', () => {
     test('says so when the words are not enough, and names projects that come close', () => {
         ['', 'a robot that dances', 'count my steps with a light', 'send my mum a photo', '😀'].forEach(w => expect(answerFromWords(w)).toBe(null));
         expect(closeTo('something with a plant')[0].name).toMatch(/plant|garden|soil/i);
+        expect(closeTo('control the light from my phone')[0].name).toMatch(/^Phone/);
         expect(closeTo('')).toEqual([]);
     });
 });

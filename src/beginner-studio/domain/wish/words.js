@@ -126,8 +126,10 @@ const STOP_WORDS = /^(the|and|when|with|that|this|make|want|turn|have|gets?|some
 const closeTo = (wish, limit = 3) => {
     const words = (String(wish || '').toLowerCase().match(/[a-z]{3,}/g) || []).filter(w => !STOP_WORDS.test(w));
     return TEMPLATES.map((tpl, i) => {
-        const text = `${tpl.name} ${tpl.description}`.toLowerCase();
-        return {tpl, i, score: words.filter(w => text.indexOf(w.replace(/(ing|es|s)$/, '')) !== -1).length};
+        // The name says best what a project is.
+        const score = [tpl.name, tpl.name, tpl.description].reduce((sum, text) => sum +
+            words.filter(w => text.toLowerCase().indexOf(w.replace(/(ing|es|s)$/, '')) !== -1).length, 0);
+        return {tpl, i, score};
     }).filter(x => x.score > 0)
         .sort((a, b) => (b.score - a.score) || (a.i - b.i))
         .slice(0, limit)
