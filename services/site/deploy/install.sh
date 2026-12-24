@@ -92,6 +92,7 @@ back() {
     systemctl disable --now --quiet tinkerbit-site || true
   fi
   nginx -t 2>/dev/null && systemctl reload nginx
+  rm -rf "$NEW"
   exit 1
 }
 switch_to "$NEW"
