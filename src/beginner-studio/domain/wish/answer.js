@@ -1,13 +1,14 @@
-import {COMPARE_OPS, VALUE_TOP, isBooleanModule} from '../condition';
+import {telemetryReadings, usedCloudControls} from '../cloudReadings';
+import {COMPARE_OPS, VALUE_TOP} from '../condition';
 import {uid} from '../ids';
 import {moduleById} from '../modules';
-import {canRepeat, copyNo, nextCopyNo, partValues} from '../partCopies';
+import {canRepeat, copyNo, nextCopyNo} from '../partCopies';
 import {pickPorts, portById} from '../ports';
-import {SILENT_READS} from '../sensorReads';
+import {SILENT_READS, walkBlocks} from '../sensorReads';
 import {createBlock} from '../tree';
 
 import {FREE_BLOCKS, PART_BLOCKS} from './blocks';
-import {wishPart} from './kit';
+import {readingsOf, wishPart} from './kit';
 
 /**
  * Checks an answer to a wish and makes a Studio project of it. Nothing in an answer is trusted, whoever
@@ -70,6 +71,11 @@ const plugIn = (parts, keep, problems) => {
         }
         fresh.push({id, mod});
     });
+    const kinds = Object.keys(byId).map(id => byId[id].moduleId).concat(fresh.map(f => f.mod.id));
+    if (kinds.indexOf('cloud') !== -1 && kinds.indexOf('ble') !== -1) {
+        problems.push('cloud and ble cannot run together: use only one of them.');
+        return byId;
+    }
     pickPorts(fresh.map(f => f.mod), taken).forEach((portId, i) => {
         const {id, mod} = fresh[i];
         const others = Object.keys(byId).map(key => byId[key]);
@@ -92,6 +98,15 @@ const plugIn = (parts, keep, problems) => {
     return byId;
 };
 
+/** Does anything reach the phone, or come from it? */
+const usesCloud = (connections, program) => {
+    let used = usedCloudControls(program).length > 0 || telemetryReadings(connections, program).length > 0;
+    walkBlocks(program, b => {
+        used = used || b.type === 'cloud_alert';
+    });
+    return used;
+};
+
 /**
  * @param {object} answer {can, say, name, parts, program} as kit.js describes it
  * @param {object} [keep] {id: connection} of the parts that are on the board already
@@ -112,18 +127,18 @@ const projectFrom = (answer, keep = {}) => {
     let count = 0;
     let pauses = false;
 
-    /** The variable of a reading such as "dht1.humidity", or null. */
+    /** The reading that "dht1.humidity" stands for, or null. */
     const reading = (ref, where) => {
         const [id, name] = plain(ref, 60).split('.');
         const conn = byId[id];
-        const values = conn && moduleById(conn.moduleId).dir === 'in' ? partValues(conn) : [];
+        const values = conn ? readingsOf(conn) : [];
         const value = name ? values.find(v => v.base === name) : values[0];
         if (!value) {
             problems.push(`"${plain(ref, 60)}" in ${where} is not a reading of a sensor in "parts".`);
             return null;
         }
         used[conn.id] = true;
-        return {name: value.name, base: value.base, yesNo: isBooleanModule(moduleById(conn.moduleId))};
+        return value;
     };
 
     const settings = (b, fields, name) => {
@@ -143,10 +158,12 @@ const projectFrom = (answer, keep = {}) => {
             } else {
                 const n = Number.isFinite(given) ? Math.min(f.max, Math.max(f.min, given)) : f.fallback;
                 out[to] = f.kind === 'seconds' ? Math.round(n * 1000) : n;
-                if (f.follow && b.follow) {
-                    const value = reading(b.follow, name);
+                // Some answers put the reading where the number goes.
+                const follow = f.follow && (b.follow || (typeof given === 'string' ? given : ''));
+                if (follow) {
+                    const value = reading(follow, name);
                     if (value && !VALUE_TOP[value.base]) {
-                        problems.push(`${name} cannot follow "${plain(b.follow, 60)}": it has no fixed top. Use an if.`);
+                        problems.push(`${name} cannot follow "${plain(follow, 60)}": it has no fixed top. Use an if.`);
                     } else if (value) {
                         out[f.follow] = value.name;
                     }
@@ -212,11 +229,16 @@ const projectFrom = (answer, keep = {}) => {
     if (count > MAX_BLOCKS) {
         problems.push(`The program is too long: at most ${MAX_BLOCKS} blocks.`);
     }
-    // A part without a block is only in the way. One the student plugged in stays.
+    // A part without a block is only in the way. One the student plugged in stays, and Cloud sends by itself.
     const mine = Object.keys(keep).map(id => keep[id].id);
-    const connections = Object.keys(byId).map(id => byId[id]).filter(c => used[c.id] || mine.indexOf(c.id) !== -1);
+    const connections = Object.keys(byId).map(id => byId[id])
+        .filter(c => used[c.id] || c.moduleId === 'cloud' || mine.indexOf(c.id) !== -1);
     if (!problems.length && !program.length) {
         problems.push('The program is empty.');
+    }
+    // It would say "from your phone", and the phone page would be empty.
+    if (!problems.length && connections.some(c => c.moduleId === 'cloud' && mine.indexOf(c.id) === -1) && !usesCloud(connections, program)) {
+        problems.push('The part cloud does nothing: use one of its readings, cloud_alert, or a sensor whose reading the phone shows.');
     }
     if (problems.length) {
         return {problems: problems.filter((p, i) => problems.indexOf(p) === i).slice(0, 8)};
@@ -250,7 +272,7 @@ const describeProject = (connections, program) => {
         const id = `${c.moduleId}${copyNo(c)}`;
         keep[id] = c;
         ids[c.id] = id;
-        partValues(c).forEach((v, i, all) => {
+        readingsOf(c).forEach((v, i, all) => {
             refs[v.name] = all.length > 1 ? `${id}.${v.base}` : id;
         });
     });

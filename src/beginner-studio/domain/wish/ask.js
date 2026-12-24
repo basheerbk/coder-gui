@@ -104,7 +104,7 @@ const buildWish = async (wish, open, ai, earlier = []) => {
     const text = String(wish || '').trim().slice(0, MAX_WISH);
     const now = open ? describeProject(open.connections, open.program) : null;
     if (open && !now) {
-        return {no: 'This project uses the Cloud or the AI, and a wish cannot change those yet.', close: []};
+        return {no: 'This project uses what the board learned under “AI” at the top. I cannot change those projects yet.', close: []};
     }
     const told = ai ? await askAi(text, now, earlier) : {};
     if (told.project) {

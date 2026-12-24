@@ -7,6 +7,9 @@ import {moduleById} from '../../domain/modules';
 import {uid} from '../../domain/ids';
 import {aiReady, buildWish} from '../../domain/wish/ask';
 
+// Inside the board, not in the box.
+const INSIDE = ['ble', 'cloud'];
+const CLOUD = 'Next, click Cloud at the top. There you connect the board to your WiFi and your phone.';
 const RELAY = 'Use the relay only for things with batteries, never for a wall socket.';
 
 const joined = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
@@ -17,7 +20,7 @@ const aboutParts = (connections, before, email) => {
     const fresh = connections.filter(c => old.indexOf(c.id) === -1);
     const box = readBox(email);
     const missing = fresh.map(c => c.moduleId)
-        .filter((id, i, all) => box.length && id !== 'ble' && box.indexOf(id) === -1 && all.indexOf(id) === i)
+        .filter((id, i, all) => box.length && INSIDE.indexOf(id) === -1 && box.indexOf(id) === -1 && all.indexOf(id) === i)
         .map(id => moduleById(id).name);
     const lines = [];
     if (before) {
@@ -29,6 +32,9 @@ const aboutParts = (connections, before, email) => {
         if (gone.length) {
             lines.push(`You can unplug ${joined(gone)}.`);
         }
+    }
+    if (fresh.some(c => c.moduleId === 'cloud')) {
+        lines.push(CLOUD);
     }
     if (missing.length) {
         lines.push(`You also need: ${joined(missing)}.`);

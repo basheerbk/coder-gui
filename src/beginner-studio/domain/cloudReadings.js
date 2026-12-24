@@ -3,7 +3,7 @@ import {usesAi} from './ai/aiPython';
 import {CLOUD_SLIDERS, CLOUD_SWITCHES} from './cloud';
 import {moduleById} from './modules';
 import {copyVar, partValues} from './partCopies';
-import {readConnectionIds, walkBlocks} from './sensorReads';
+import {readConnectionIds, varsUsedBy, walkBlocks} from './sensorReads';
 
 /** What a program sends to TinkerBit Cloud, and the dashboard controls it listens to. */
 
@@ -55,7 +55,7 @@ const telemetryReadings = (connections, program, ai) => {
     return out;
 };
 
-// Dashboard control keys (switch1, slider2, …) that the program's If blocks listen to.
+// Dashboard control keys (switch1, slider2, …) that the program listens to, in an If or to follow one.
 const usedCloudControls = program => {
     const byVar = {};
     CLOUD_SWITCHES.concat(CLOUD_SLIDERS).forEach(c => {
@@ -63,10 +63,11 @@ const usedCloudControls = program => {
     });
     const used = [];
     walkBlocks(program, block => {
-        const key = block.params && byVar[block.params.sensor];
-        if (key && used.indexOf(key) < 0) {
-            used.push(key);
-        }
+        varsUsedBy(block).concat((block.params || {}).sensor).map(name => byVar[name]).filter(Boolean).forEach(key => {
+            if (used.indexOf(key) < 0) {
+                used.push(key);
+            }
+        });
     });
     return used.sort();
 };

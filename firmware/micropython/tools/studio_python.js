@@ -60,7 +60,18 @@ const wishes = [
     'beep and flash a light if something comes closer than 15 cm',
     'show the temperature on the screen',
     'dim the lamp with a knob'
-].map((wish, i) => Object.assign({id: `extra-wish-${i + 1}`}, projectFrom(answerFromWords(wish))));
+].map((wish, i) => Object.assign({id: `extra-wish-${i + 1}`}, projectFrom(answerFromWords(wish)))).concat(
+    // As an AI answers "a light I can dim from my phone, and an alert from the button".
+    Object.assign({id: 'extra-wish-cloud'}, projectFrom({
+        name: 'Phone Dimmer',
+        parts: [{id: 'cloud1', part: 'cloud'}, {id: 'led1', part: 'led'}, {id: 'btn1', part: 'btn'}],
+        program: [
+            {do: 'set_brightness', part: 'led1', follow: 'cloud1.cloudSlider1'},
+            {do: 'if', of: 'btn1', is: true, then: [{do: 'cloud_alert', part: 'cloud1', text: 'Ding dong'}]},
+            {do: 'wait', seconds: 0.1}
+        ]
+    }))
+);
 
 const out = {};
 TEMPLATES.concat(twoDistance, everyJack(), wishes).forEach(t => {

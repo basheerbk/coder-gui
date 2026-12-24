@@ -7,6 +7,7 @@ import WishBar from '../../../src/beginner-studio/components/wish/WishBar.jsx';
 import WishChat from '../../../src/beginner-studio/components/wish/WishChat.jsx';
 import {StudioProvider, useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import {UploadProvider} from '../../../src/beginner-studio/context/UploadContext.jsx';
+import {usedCloudControls} from '../../../src/beginner-studio/domain/cloudReadings';
 import {programSentence} from '../../../src/beginner-studio/domain/guide';
 import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 import {TEMPLATES} from '../../../src/beginner-studio/domain/templates';
@@ -44,8 +45,8 @@ describe('checking an answer', () => {
         expect(made.name).toBe('Night Light');
     });
 
-    test('every ready-made project without Cloud and AI can be told and built again, with the same program', () => {
-        const plain = TEMPLATES.filter(t => !t.cloud && !t.ai);
+    test('every ready-made project without Edge AI can be told and built again, with the same program', () => {
+        const plain = TEMPLATES.filter(t => !t.ai);
         expect(plain.length).toBeGreaterThan(40);
         plain.forEach(t => {
             const told = describeProject(t.connections, t.program);
@@ -63,7 +64,7 @@ describe('checking an answer', () => {
 
     test('unknown parts, blocks and readings are refused, with the reason', () => {
         expect(withProgram([], [{id: 'a', part: 'laser'}]).problems[0]).toContain('no part "laser"');
-        expect(withProgram([], [{id: 'c', part: 'cloud'}]).problems[0]).toContain('no part "cloud"');
+        expect(withProgram([], [{id: 'c', part: 'rfid'}]).problems[0]).toContain('no part "rfid"');
         expect(withProgram([{do: 'explode', part: 'led1'}]).problems[0]).toContain('no block "explode"');
         expect(withProgram([{do: 'set_on', part: 'led9'}]).problems[0]).toContain('needs a part');
         expect(withProgram([{do: 'write_value', of: 'led1'}]).problems[0]).toContain('not a reading');
@@ -141,17 +142,50 @@ describe('checking an answer', () => {
         expect(new Set(after.connections.map(c => c.portId)).size).toBe(3);
     });
 
-    test('a project with Cloud or AI is not told', () => {
-        const cloud = TEMPLATES.find(t => t.cloud);
-        expect(describeProject(cloud.connections, cloud.program)).toBe(null);
+    test('a project with Edge AI is not told', () => {
+        const ai = TEMPLATES.find(t => t.ai);
+        expect(describeProject(ai.connections, ai.program)).toBe(null);
+    });
+
+    test('Cloud: a switch, a slider and an alert', () => {
+        const parts = [{id: 'cloud1', part: 'cloud'}, {id: 'led1', part: 'led'}, {id: 'btn1', part: 'btn'}];
+        const made = withProgram([
+            {do: 'if', of: 'cloud1.cloudSwitch1', is: true, then: [{do: 'set_brightness', part: 'led1', follow: 'cloud1.cloudSlider1'}], else: [{do: 'set_on', part: 'led1', on: false}]},
+            {do: 'if', of: 'btn1', is: true, then: [{do: 'cloud_alert', part: 'cloud1', text: 'വാതിൽ തുറന്നു'}, {do: 'wait', seconds: 2}]}
+        ], parts);
+        expect(made.connections.find(c => c.moduleId === 'cloud').portId).toBe('ONBOARD');
+        expect(usedCloudControls(made.program)).toEqual(['slider1', 'switch1']);
+        expect(made.program[1].children[0].params.text).toBe('വാതിൽ തുറന്നു');
+        expect(generatePython(made.connections, made.program)).toContain('cloud.alert(');
+    });
+
+    test('a reading where a number goes is followed, not dropped', () => {
+        const parts = [{id: 'cloud1', part: 'cloud'}, {id: 'led1', part: 'led'}];
+        const made = withProgram([{do: 'set_brightness', part: 'led1', brightness: 'cloud1.cloudSlider1'}, {do: 'wait', seconds: 0.1}], parts);
+        expect(made.program[0].params.brightnessVar).toBe('cloudSlider1');
+        expect(withProgram([{do: 'set_brightness', part: 'led1', brightness: 'bright'}], parts).problems[0]).toContain('not a reading');
+    });
+
+    test('Cloud that does nothing is refused', () => {
+        const parts = [{id: 'cloud1', part: 'cloud'}, {id: 'led1', part: 'led'}];
+        expect(withProgram([{do: 'set_on', part: 'led1', on: true}, {do: 'wait', seconds: 1}], parts).problems[0]).toContain('cloud does nothing');
+    });
+
+    test('Cloud stays without a block, and never with Bluetooth', () => {
+        const parts = [{id: 'cloud1', part: 'cloud'}, {id: 'dht1', part: 'dht'}];
+        const made = withProgram([{do: 'write_value', of: 'dht1.temperature'}, {do: 'wait', seconds: 2.5}], parts);
+        expect(made.connections.map(c => c.moduleId)).toEqual(['cloud', 'dht']);
+        expect(withProgram([{do: 'wait', seconds: 1}], parts.concat({id: 'ble1', part: 'ble'})).problems.join()).toContain('cannot run together');
     });
 });
 
 describe('what the AI is told', () => {
-    test('every part a wish can use, no Cloud, and its own example is a good answer', () => {
+    test('every part a wish can use, that there is a Cloud, and its own example is a good answer', () => {
         const text = kitText();
         WISH_PARTS.forEach(mod => expect(text).toContain(`- ${mod.id} (`));
-        expect(text).not.toContain('- cloud (');
+        expect(text).toContain('- cloud (');
+        expect(text).toContain('Never ask for a WiFi name');
+        expect(text).not.toContain('no internet');
         const example = text.split('\n').find(line => line.indexOf('{"can": true') === 0);
         expect(projectFrom(JSON.parse(example.replace(/"\.\.\."/g, '"x"'))).problems).toBeUndefined();
     });
@@ -483,6 +517,18 @@ describe('the wish box in Studio', () => {
         press('Undo this change');
         expect(studio.connections).toHaveLength(2);
         expect(root.textContent).not.toContain('Undo this change');
+    });
+
+    test('adding Cloud says where to connect it', async () => {
+        await builtByAi();
+        answers = [{text: JSON.stringify({
+            say: 'Your phone gets a message.',
+            parts: NIGHT.parts.concat({id: 'cloud1', part: 'cloud'}),
+            program: NIGHT.program.concat({do: 'cloud_alert', part: 'cloud1', text: 'Dark!'})
+        })}];
+        type('aside textarea', 'tell my phone');
+        await submit('aside form');
+        expect(said().pop()).toBe('Your phone gets a message.Next, click Cloud at the top. There you connect the board to your WiFi and your phone.');
     });
 
     test('an answer in the chat changes nothing, nor does trouble', async () => {

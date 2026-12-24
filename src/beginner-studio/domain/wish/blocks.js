@@ -8,7 +8,7 @@
  *   number  min, max, fallback, follow: the block's setting for "follows a sensor"
  *   seconds like number, stored in milliseconds
  *   choice  of, fallback
- *   text    max, fallback
+ *   text    max, fallback, any: in any language (the board's own screen and Bluetooth know plain letters only)
  *   value   a reading, such as "dht1.humidity"
  */
 const SECONDS = {kind: 'seconds', key: 'seconds', to: 'ms'};
@@ -35,7 +35,9 @@ const PART_BLOCKS = {
     print_soil: [],
     print_climate: [],
     ble_advertise: [{key: 'name', kind: 'text', max: 20, fallback: 'TinkerBit'}],
-    ble_send: [{key: 'text', kind: 'text', max: 20, fallback: 'Hello'}]
+    ble_send: [{key: 'text', kind: 'text', max: 20, fallback: 'Hello'}],
+    cloud_alert: [{key: 'text', kind: 'text', max: 120, fallback: 'Check on me!', any: true}],
+    cloud_send_now: []
 };
 
 /** Blocks that need no part. `repeat` and `if` hold other blocks. */
