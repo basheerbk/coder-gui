@@ -2,6 +2,7 @@ import React from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import EmptyState from '../shared/EmptyState.jsx';
+import buttonStyle from '../shared/buttonStyle';
 
 import {useBlockDrag} from './BlockDrag.jsx';
 import PanelToggles from './PanelToggles.jsx';
@@ -33,74 +34,44 @@ const UpArrow = ({color}) => (
     </svg>
 );
 
-/** The board runs loop() over and over; the frame and its left return line make that visible. */
+/** The board runs the program over and over; the line on the left goes back up to make that visible. */
 const ForeverFrame = ({K, children}) => (
-    <div
-        style={{
-            position: 'relative',
-            maxWidth: 680,
-            margin: '6px auto 0',
-            padding: '30px 18px 38px 32px',
-            border: `2px dashed ${K.accent}66`,
-            borderRadius: 18,
-            background: `${K.accent}0d`
-        }}
-    >
+    <div style={{position: 'relative', maxWidth: 720, margin: '0 auto', padding: '0 14px 34px 34px'}}>
         <div
             style={{
-                position: 'absolute',
-                top: -13,
-                left: 16,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
-                padding: '4px 12px',
-                borderRadius: 999,
-                background: K.accent,
-                color: '#fff',
-                fontSize: 12,
-                fontWeight: 800,
-                boxShadow: `0 3px 0 ${K.accent}88`,
-                zIndex: 1
+                gap: 8,
+                margin: '0 0 14px -34px',
+                fontFamily: K.fontDisplay,
+                fontSize: 17,
+                fontWeight: 700,
+                color: K.accent
             }}
         >
-            <LoopIcon />
-            {'Repeat forever'}
+            <span style={{width: 24, display: 'flex', justifyContent: 'center'}}><LoopIcon size={18} /></span>
+            {'Again and again'}
         </div>
-        <div aria-hidden style={{position: 'absolute', left: 8, top: 16, pointerEvents: 'none'}}>
+        <div aria-hidden style={{position: 'absolute', left: 6, top: 28, pointerEvents: 'none'}}>
             <UpArrow color={K.accent} />
         </div>
         <div
             aria-hidden
             style={{
                 position: 'absolute',
-                left: 13,
-                top: 19,
-                bottom: 17,
+                left: 11,
+                top: 31,
+                bottom: 10,
                 width: 18,
-                borderLeft: `2px solid ${K.accent}88`,
-                borderBottom: `2px solid ${K.accent}88`,
+                borderLeft: `2px solid ${K.accent}`,
+                borderBottom: `2px solid ${K.accent}`,
                 borderBottomLeftRadius: 10,
+                opacity: 0.55,
                 pointerEvents: 'none'
             }}
         />
         {children}
-        <div
-            style={{
-                position: 'absolute',
-                bottom: 9,
-                left: 36,
-                right: 12,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                fontSize: 11,
-                fontWeight: 700,
-                color: K.accent,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden'
-            }}
-        >
+        <div style={{position: 'absolute', bottom: 0, left: 36, fontSize: 14, fontWeight: 700, color: K.accent}}>
             {'then back to the top'}
         </div>
     </div>
@@ -117,33 +88,20 @@ const ProgramCanvas = () => {
                 minWidth: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                background: K.canvas,
+                backgroundColor: K.canvas,
+                backgroundImage: `radial-gradient(circle, ${K.gridDot} 1px, transparent 1.4px)`,
+                backgroundSize: '22px 22px',
                 minHeight: 0
             }}
         >
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '10px 14px',
-                    borderBottom: `1px solid ${K.border}`
-                }}
-            >
-                <div style={{fontSize: 13, fontWeight: 700, flex: 1}}>Program</div>
+            <div style={{display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, padding: '12px 18px 0'}}>
                 <PanelToggles />
                 <button
                     type="button"
                     onClick={clearProgram}
-                    style={{
-                        border: 'none',
-                        background: K.surface,
-                        color: K.sub,
-                        borderRadius: 8,
-                        padding: '5px 10px',
-                        fontSize: 11,
-                        cursor: 'pointer'
-                    }}
+                    disabled={!program.length}
+                    title="Take all blocks out (Undo brings them back)"
+                    style={buttonStyle(K, 'quiet', !program.length, true)}
                 >
                     Clear
                 </button>
@@ -153,10 +111,7 @@ const ProgramCanvas = () => {
                 style={{
                     flex: 1,
                     overflowY: 'auto',
-                    padding: '16px 18px 28px',
-                    backgroundColor: K.canvas,
-                    backgroundImage: `radial-gradient(circle, ${K.gridDot} 1px, transparent 1.4px)`,
-                    backgroundSize: '18px 18px'
+                    padding: '10px 18px 32px'
                 }}
             >
                 {program.length === 0 ? (

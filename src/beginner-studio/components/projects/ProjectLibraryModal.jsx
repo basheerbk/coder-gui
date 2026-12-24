@@ -1,135 +1,89 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
+import {readBox} from '../../domain/autosave';
+import {makeable} from '../../domain/box';
 import {TEMPLATES} from '../../domain/templates';
 import Modal from '../shared/Modal.jsx';
 
-import TemplateCard from './TemplateCard.jsx';
+import ProjectCard from './ProjectCard.jsx';
 
 const FILTERS = [
     {id: 'all', label: 'All'},
-    {id: 'Beginner', label: 'Beginner'},
+    {id: 'box', label: 'With my parts'},
+    {id: 'Beginner', label: 'Easy'},
     {id: 'Medium', label: 'Medium'},
-    {id: 'Advanced', label: 'Advanced'},
+    {id: 'Advanced', label: 'Hard'},
     {id: 'cloud', label: 'Cloud'},
-    {id: 'ai', label: 'Edge AI'}
+    {id: 'ai', label: 'AI'}
 ];
 
-const matches = (tpl, filter) => {
-    if (filter === 'all') {
-        return true;
+const RANK = {Beginner: 0, Medium: 1, Advanced: 2};
+
+const listFor = (filter, mine) => {
+    if (filter === 'box') {
+        return mine;
     }
-    if (filter === 'cloud') {
-        return Boolean(tpl.cloud);
-    }
-    if (filter === 'ai') {
-        return Boolean(tpl.ai);
-    }
-    return tpl.difficulty === filter;
+    return TEMPLATES.filter(tpl => {
+        if (filter === 'all') {
+            return true;
+        }
+        if (filter === 'cloud' || filter === 'ai') {
+            return Boolean(tpl[filter]);
+        }
+        return tpl.difficulty === filter;
+    }).sort((a, b) => ((RANK[a.difficulty] || 0) - (RANK[b.difficulty] || 0)) || a.name.localeCompare(b.name));
 };
 
+/** Every ready-made project. showProjectLibrary is 'box' when it opens on what the student's parts can make. */
 const ProjectLibraryModal = () => {
-    const {showProjectLibrary, setShowProjectLibrary, loadTemplate, activeTemplateId, K} = useStudio();
+    const {showProjectLibrary, setShowProjectLibrary, user, K} = useStudio();
     const [filter, setFilter] = useState('all');
+    const open = Boolean(showProjectLibrary);
+    const mine = useMemo(() => (open ? makeable(readBox(user && user.email)) : []), [open, user]);
+    const shown = useMemo(() => listFor(filter, mine), [filter, mine]);
 
-    const filtered = useMemo(() => {
-        const list = TEMPLATES.filter(t => matches(t, filter));
-        const rank = {Beginner: 0, Medium: 1, Advanced: 2};
-        return list.sort((a, b) => {
-            const da = rank[a.difficulty] != null ? rank[a.difficulty] : 9;
-            const db = rank[b.difficulty] != null ? rank[b.difficulty] : 9;
-            if (da !== db) {
-                return da - db;
-            }
-            return a.name.localeCompare(b.name);
-        });
-    }, [filter]);
+    useEffect(() => {
+        if (open) {
+            setFilter(showProjectLibrary === 'box' ? 'box' : 'all');
+        }
+    }, [open, showProjectLibrary]);
 
-    if (!showProjectLibrary) {
+    if (!open) {
         return null;
     }
 
-    const chipColor = id => {
-        if (id === 'Beginner') {
-            return K.green;
-        }
-        if (id === 'Advanced') {
-            return K.red;
-        }
-        if (id === 'Medium') {
-            return K.orange;
-        }
-        if (id === 'cloud') {
-            return K.cyan;
-        }
-        return K.accent;
-    };
-
     return (
-        <Modal
-            title={`Project Library · ${filtered.length}`}
-            onClose={() => setShowProjectLibrary(false)}
-            width={860}
-        >
-            <div
-                style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: 8,
-                    marginBottom: 14,
-                    alignItems: 'center'
-                }}
-            >
-                <span style={{fontSize: 11, fontWeight: 700, color: K.muted, marginRight: 4}}>
-                    Show
-                </span>
-                {FILTERS.map(f => {
+        <Modal title="Ready-made projects" onClose={() => setShowProjectLibrary(false)} width={1080}>
+            <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18}}>
+                {FILTERS.filter(f => f.id !== 'box' || mine.length).map(f => {
                     const active = filter === f.id;
-                    const color = chipColor(f.id);
-                    const count = TEMPLATES.filter(t => matches(t, f.id)).length;
                     return (
                         <button
                             key={f.id}
                             type="button"
+                            aria-pressed={active}
                             onClick={() => setFilter(f.id)}
                             style={{
-                                border: active ? `1.5px solid ${color}` : `1px solid ${K.border}`,
-                                background: active ? `${color}22` : K.surface,
-                                color: active ? color : K.sub,
+                                border: `1.5px solid ${active ? K.accent : K.border}`,
+                                background: active ? K.accent : K.panel,
+                                color: active ? K.onAccent : K.sub,
                                 borderRadius: 999,
-                                padding: '6px 12px',
-                                fontSize: 11,
-                                fontWeight: 800,
+                                minHeight: 38,
+                                padding: '0 16px',
+                                fontSize: 15,
+                                fontWeight: 700,
                                 cursor: 'pointer'
                             }}
                         >
-                            {f.label}
-                            <span style={{opacity: 0.7, fontWeight: 700}}> · {count}</span>
+                            {`${f.label} · ${listFor(f.id, mine).length}`}
                         </button>
                     );
                 })}
             </div>
-            <div
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-                    gap: 12
-                }}
-            >
-                {filtered.map(tpl => (
-                    <TemplateCard
-                        key={tpl.id}
-                        template={tpl}
-                        loaded={activeTemplateId === tpl.id}
-                        onLoad={loadTemplate}
-                    />
-                ))}
+            <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 18, padding: '0 4px 6px 0'}}>
+                {shown.map(tpl => <ProjectCard key={tpl.id} template={tpl} needs />)}
             </div>
-            {filtered.length === 0 ? (
-                <div style={{fontSize: 13, color: K.dim, textAlign: 'center', padding: 24}}>
-                    No projects in this level yet.
-                </div>
-            ) : null}
         </Modal>
     );
 };

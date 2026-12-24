@@ -8,17 +8,17 @@ const CONTROL_BY_TYPE = CONTROL_BLOCKS.reduce((acc, block) => {
 
 /*
  * One calm palette: orange = control, teal family = sensing and messages, cool blues/purples = parts
- * that do things. Every colour keeps white bold text readable in both themes.
+ * that do things. White text on every colour passes 4.5:1.
  */
-const CONTROL_COLOR = '#d97706';
-const WAIT_COLOR = '#56739e';
+const CONTROL_COLOR = '#b45309';
+const WAIT_COLOR = '#475c85';
 const MESSAGE_COLOR = '#0f766e';
-const SENSE_COLOR = '#0891b2';
+const SENSE_COLOR = '#0e7490';
 const DEFAULT_PART_COLOR = '#6d28d9';
 const MISSING_COLOR = '#6b7280';
 const MESSAGE_TYPES = {serial_print: true, serial_var: true};
 const PART_COLORS = {
-    led: '#7c3aed',
+    led: '#6d28d9',
     relay: '#2563eb',
     relay4: '#2563eb',
     buzzer: '#9333ea',
@@ -30,7 +30,7 @@ const PART_COLORS = {
     oled: '#0369a1',
     ble: '#1d4ed8',
     hc05: '#1d4ed8',
-    cloud: '#059669'
+    cloud: '#047857'
 };
 
 /** Short names that read naturally inside a block sentence ("turn LED on", "show … on screen"). */
@@ -56,7 +56,7 @@ const PART_NAMES = {
     ldr: 'light sensor',
     flame: 'flame sensor',
     water: 'water sensor',
-    mpu6050: 'MPU6050',
+    mpu6050: 'motion sensor',
     buzzer: 'buzzer',
     pump: 'pump',
     solenoid: 'door lock',

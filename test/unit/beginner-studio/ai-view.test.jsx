@@ -109,7 +109,7 @@ describe('Edge AI page', () => {
     test('starts by asking what to learn, and says which parts are missing', () => {
         render({studio: {connections: []}});
         expect(root.textContent).toContain('What should it learn?');
-        expect(button('Motion').textContent).toContain('Needs the MPU6050 motion sensor');
+        expect(button('Motion').textContent).toContain('Needs the motion sensor');
         expect(button('Sensors').textContent).toContain('Needs a sensor on the board');
         click(button('Motion'));
         expect(studio.setAiKind).toHaveBeenCalledWith('motion');

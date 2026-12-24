@@ -157,7 +157,7 @@ describe('Studio Cloud page: one checklist', () => {
 
         const aside = root.querySelector('aside');
         expect(aside.textContent).toContain('Online');
-        expect(aside.textContent).toContain('HC-SR04 Ultrasonic');
+        expect(aside.textContent).toContain('Distance sensor');
         expect(aside.textContent).toContain('42 cm');
         // A control the program uses shows; one never touched does not.
         expect(aside.textContent).toContain('On');

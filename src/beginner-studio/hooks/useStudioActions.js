@@ -1,8 +1,7 @@
 import {useCallback} from 'react';
 
-import {clearOffset, spreadConnections} from '../components/build/ModuleArt.jsx';
+import {clearOffset} from '../components/build/ModuleArt.jsx';
 
-import {cleanAi} from '../domain/ai/aiState';
 import {cloudAddProblem, hasCloud} from '../domain/cloud';
 import {buildSensorOptions, buildValueOptions, defaultIfParams, ifParamsFor} from '../domain/condition';
 import {uid} from '../domain/ids';
@@ -11,7 +10,6 @@ import {canRepeat, nextCopyNo, partName} from '../domain/partCopies';
 import {builtInPort, compatibilityHint, isPortCompatible, portById} from '../domain/ports';
 import {SILENT_READS} from '../domain/sensorReads';
 import {playConnect, playDisconnect, playTick} from '../domain/sound';
-import {templateById} from '../domain/templates';
 import {persistTheme} from '../domain/tokens';
 import {
     createBlock,
@@ -271,33 +269,13 @@ const useStudioActions = (state, setState) => {
         }));
     }, [setState]);
 
-    const loadTemplate = useCallback(templateId => {
-        const tpl = templateById(templateId);
-        if (!tpl) {
-            return;
-        }
-        playConnect();
-        setState(prev => Object.assign({}, prev, {
-            connections: spreadConnections(tpl.connections),
-            program: JSON.parse(JSON.stringify(tpl.program)),
-            ai: cleanAi(tpl.ai),
-            projectName: tpl.name,
-            activeTemplateId: tpl.id,
-            selectedModule: null,
-            addTarget: null,
-            showProjectLibrary: false,
-            showCloudSetup: false,
-            view: 'build'
-        }));
-    }, [setState]);
-
     const setView = useCallback(view => patch({view}), [patch]);
     const setProjectName = useCallback(projectName => patch({projectName}), [patch]);
     const setCategoryFilter = useCallback(categoryFilter => patch({categoryFilter}), [patch]);
-    const setBlockPaletteCategory = useCallback(blockPaletteCategory => patch({blockPaletteCategory}), [patch]);
     const setShowCodePanel = useCallback(showCodePanel => patch({showCodePanel}), [patch]);
     const setShowSerial = useCallback(showSerial => patch({showSerial}), [patch]);
     const setShowProjectLibrary = useCallback(showProjectLibrary => patch({showProjectLibrary}), [patch]);
+    const setShowMyProjects = useCallback(showMyProjects => patch({showMyProjects}), [patch]);
     const setTheme = useCallback(theme => {
         const next = theme === 'light' ? 'light' : 'dark';
         persistTheme(next);
@@ -320,16 +298,15 @@ const useStudioActions = (state, setState) => {
         setBlockPart,
         setAddTarget,
         clearProgram,
-        loadTemplate,
         moveConnection,
         bendConnection,
         setView,
         setProjectName,
         setCategoryFilter,
-        setBlockPaletteCategory,
         setShowCodePanel,
         setShowSerial,
         setShowProjectLibrary,
+        setShowMyProjects,
         setTheme,
         setCloud,
         setShowCloudSetup,

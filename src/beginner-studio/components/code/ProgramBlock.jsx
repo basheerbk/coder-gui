@@ -10,25 +10,24 @@ import {DropLine, useBlockDrag} from './BlockDrag.jsx';
 import FlowConnector from './FlowConnector.jsx';
 
 const inputBase = {
-    height: 32,
+    height: 36,
     border: 'none',
     borderRadius: 9,
     padding: '0 10px',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: 700,
-    color: '#111827',
+    color: '#1D1140',
     background: '#fff',
     fontFamily: 'inherit',
-    boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.12)',
     minWidth: 0
 };
 
 const Word = ({children, fill}) => (
     <span
         style={{
-            fontSize: 14,
+            fontSize: 17,
             fontWeight: 700,
-            lineHeight: '20px',
+            lineHeight: '24px',
             padding: '6px 0',
             minWidth: 0,
             flex: fill ? '1 1 120px' : '0 1 auto'
@@ -41,12 +40,12 @@ const Word = ({children, fill}) => (
 const Part = ({children}) => (
     <span
         style={{
-            fontSize: 14,
-            fontWeight: 800,
-            lineHeight: '24px',
-            padding: '4px 9px',
-            borderRadius: 8,
-            background: 'rgba(255,255,255,0.22)',
+            fontSize: 17,
+            fontWeight: 700,
+            lineHeight: '26px',
+            padding: '5px 11px',
+            borderRadius: 9,
+            background: 'rgba(29,17,64,0.32)',
             whiteSpace: 'nowrap'
         }}
     >
@@ -57,7 +56,7 @@ const Part = ({children}) => (
 const Hint = ({children}) => (
     <span
         style={{
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: 700,
             padding: '6px 10px',
             borderRadius: 8,
@@ -130,7 +129,7 @@ const Toggle = ({on, color, label, words, onChange}) => (
         style={{
             display: 'inline-flex',
             borderRadius: 999,
-            background: 'rgba(0,0,0,0.22)',
+            background: 'rgba(29,17,64,0.35)',
             padding: 3,
             gap: 2
         }}
@@ -145,8 +144,8 @@ const Toggle = ({on, color, label, words, onChange}) => (
                     border: 'none',
                     borderRadius: 999,
                     padding: '0 14px',
-                    height: 26,
-                    fontSize: 13,
+                    height: 30,
+                    fontSize: 15,
                     fontWeight: 800,
                     cursor: 'pointer',
                     background: on === v ? '#fff' : 'transparent',
@@ -187,7 +186,7 @@ const Slider = ({value, max, label, onChange}) => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
-                height: 32,
+                height: 36,
                 padding: '0 12px',
                 borderRadius: 999,
                 background: 'rgba(0,0,0,0.22)'
@@ -203,7 +202,7 @@ const Slider = ({value, max, label, onChange}) => {
                 onChange={e => onChange(Number(e.target.value))}
                 style={{width: 110, accentColor: '#fff', cursor: 'pointer'}}
             />
-            <span style={{minWidth: 40, textAlign: 'right', fontSize: 14, fontWeight: 800}}>
+            <span style={{minWidth: 40, textAlign: 'right', fontSize: 15, fontWeight: 800}}>
                 {`${Math.round((v / max) * 100)}%`}
             </span>
         </span>
@@ -229,7 +228,7 @@ const LinkedOrSlider = ({linked, linkedWord, values, value, max, label, onSlider
                     color: '#fff',
                     borderRadius: 999,
                     padding: '4px 10px',
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: 700,
                     cursor: 'pointer'
                 }}
@@ -342,7 +341,7 @@ const Condition = ({block, options, set}) => {
             />
             {selected.unit ? <Word>{selected.unit}</Word> : null}
             {selected.hint ? (
-                <span style={{fontSize: 12, fontWeight: 600, opacity: 0.8}}>{`(${selected.hint})`}</span>
+                <span style={{fontSize: 13, fontWeight: 600, opacity: 0.8}}>{`(${selected.hint})`}</span>
             ) : null}
         </React.Fragment>
     );
@@ -703,7 +702,7 @@ const IconTile = ({iconId}) => (
             width: 32,
             height: 32,
             borderRadius: 9,
-            background: 'rgba(255,255,255,0.22)',
+            background: 'rgba(29,17,64,0.25)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -736,7 +735,7 @@ const Line = ({iconId, children}) => (
             flexWrap: 'wrap',
             gap: '6px 8px',
             padding: '10px 16px 10px 10px',
-            minHeight: 52
+            minHeight: 56
         }}
     >
         <Grip />
@@ -753,13 +752,13 @@ const Badge = ({label, title, step, onClick, children}) => (
         data-step={step}
         onClick={onClick}
         style={{
-            width: 26,
-            height: 26,
+            width: 30,
+            height: 30,
             borderRadius: '50%',
             border: '2px solid #fff',
-            background: '#1f2937',
+            background: '#1D1140',
             color: '#fff',
-            fontSize: 15,
+            fontSize: 16,
             fontWeight: 800,
             lineHeight: 1,
             padding: 0,
@@ -836,13 +835,13 @@ const AddSlot = ({active, over, compact, K, onClick}) => {
                 title="Add a block here"
                 style={{
                     alignSelf: 'flex-start',
-                    height: 28,
-                    padding: '0 12px',
+                    height: 34,
+                    padding: '0 14px',
                     borderRadius: 999,
                     border: `1px dashed ${K.dim}`,
                     background: 'transparent',
                     color: K.dim,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: 700,
                     cursor: 'pointer'
                 }}
@@ -864,7 +863,7 @@ const AddSlot = ({active, over, compact, K, onClick}) => {
                 color: lit ? K.accent : K.dim,
                 borderRadius: 12,
                 padding: '8px 10px',
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: 700,
                 cursor: 'pointer'
             }}
@@ -908,11 +907,8 @@ const Lane = ({title, blocks, parentId, branch, depth, active, K, onAdd}) => (
         {title ? (
             <div
                 style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    letterSpacing: 0.8,
-                    textTransform: 'uppercase',
-                    opacity: 0.95,
+                    fontSize: 16,
+                    fontWeight: 700,
                     margin: '2px 0 6px',
                     display: 'flex',
                     alignItems: 'center',
@@ -926,8 +922,8 @@ const Lane = ({title, blocks, parentId, branch, depth, active, K, onAdd}) => (
         <div
             style={{
                 borderRadius: 12,
-                background: K.canvas,
-                boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.18)',
+                background: K.panel,
+                border: `2px solid ${K.ink}`,
                 padding: 10,
                 color: K.text
             }}
@@ -977,10 +973,10 @@ const ProgramBlock = ({block, depth = 0}) => {
                 style={{
                     position: 'relative',
                     opacity: drag && drag.what.uid === block.uid ? 0.35 : 1,
-                    borderRadius: isContainer ? 16 : 14,
+                    borderRadius: isContainer ? 18 : 14,
+                    border: `2px solid ${K.ink}`,
                     background: meta.color,
                     color: '#fff',
-                    boxShadow: '0 4px 0 rgba(0,0,0,0.22), 0 6px 14px rgba(0,0,0,0.14)',
                     outline: meta.kind === 'orphan' || meta.kind === 'unknown' ? '2px dashed rgba(255,255,255,0.7)' : 'none',
                     outlineOffset: -4,
                     paddingBottom: isContainer ? 12 : 0
@@ -990,7 +986,7 @@ const ProgramBlock = ({block, depth = 0}) => {
                     <Sentence block={block} meta={meta} ctx={ctx} />
                 </Line>
                 {meta.kind === 'orphan' || meta.kind === 'unknown' ? (
-                    <div style={{padding: '0 14px 10px 52px', fontSize: 12, fontWeight: 700, opacity: 0.95}}>
+                    <div style={{padding: '0 14px 10px 52px', fontSize: 13, fontWeight: 700, opacity: 0.95}}>
                         {meta.kind === 'orphan' ?
                             `The ${meta.moduleName} is not on the board. Add it in Build, or delete this block.` :
                             'This block is not supported here. Delete it to keep going.'}
@@ -1033,8 +1029,9 @@ const ProgramBlock = ({block, depth = 0}) => {
                             background: 'transparent',
                             color: '#fff',
                             borderRadius: 999,
-                            padding: '5px 12px',
-                            fontSize: 12,
+                            minHeight: 34,
+                            padding: '0 14px',
+                            fontSize: 14,
                             fontWeight: 700,
                             cursor: 'pointer'
                         }}

@@ -470,14 +470,14 @@ module.exports = [
                 template: 'src/site/site.ejs',
                 filename: 'beginner.html',
                 title: 'TinkerBit Beginner Studio',
+                fontsHref: SITE_FONTS_HREF,
                 description: 'Wire RJ11 modules and program them with blocks — live MicroPython for beginners.',
                 robots: 'noindex',
                 canonical: `${SITE_ORIGIN}/beginner`,
                 extraHead: [
                     // The IoT tab's live dashboards connect straight to the API host, like /iot.
                     `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; script-src 'self' 'unsafe-eval' https://*.clarity.ms https://c.bing.com; connect-src 'self' https://*.clarity.ms https://c.bing.com wss://api.tinkerbit.io${IOT_DEV_WS}; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">`,
-                    '<meta http-equiv="X-Frame-Options" content="DENY">',
-                    '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">'
+                    '<meta http-equiv="X-Frame-Options" content="DENY">'
                 ].join('\n    ')
             }),
             new HtmlWebpackPlugin({

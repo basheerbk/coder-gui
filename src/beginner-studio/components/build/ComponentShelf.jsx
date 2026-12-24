@@ -1,12 +1,12 @@
-import React, {useState} from 'react';
+import React from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import board from '../../domain/board';
 import {hasBle, hasCloud} from '../../domain/cloud';
-import {MODULES} from '../../domain/modules';
-import {canRepeat} from '../../domain/partCopies';
-import {boardHasPart} from '../../domain/ports';
-import PartIcon from '../shared/PartIcon.jsx';
+import {MODULES, moduleById} from '../../domain/modules';
+import {canRepeat, partName} from '../../domain/partCopies';
+import {boardHasPart, portById} from '../../domain/ports';
+import PartPicture from '../shared/PartPicture.jsx';
 
 const FILTERS = [
     {id: 'all', label: 'All', categories: null},
@@ -30,145 +30,124 @@ const unavailableReason = (mod, cloudOn, bleOn) => {
     return null;
 };
 
-const FilterPill = ({active, label, title, onClick, K}) => {
-    const [hover, setHover] = useState(false);
+const FilterPill = ({active, label, title, onClick, K}) => (
+    <button
+        type="button"
+        title={title}
+        aria-pressed={active}
+        onClick={onClick}
+        style={{
+            border: `1.5px solid ${active ? K.accent : K.border}`,
+            borderRadius: 999,
+            padding: '0 12px',
+            minHeight: 34,
+            fontSize: 14,
+            fontWeight: 700,
+            cursor: 'pointer',
+            background: active ? K.accent : K.panel,
+            color: active ? K.onAccent : K.sub
+        }}
+    >
+        {label}
+    </button>
+);
+
+const Title = ({K, children}) => (
+    <h2 style={{margin: '0 0 10px', fontFamily: K.fontDisplay, fontSize: 17, fontWeight: 700, color: K.text}}>{children}</h2>
+);
+
+const Words = ({K, name, tech}) => (
+    <span style={{flex: 1, minWidth: 0}}>
+        <span style={{display: 'block', fontSize: 15, fontWeight: 700, lineHeight: 1.25, color: K.text}}>{name}</span>
+        {tech ? <span style={{display: 'block', fontSize: 13, lineHeight: 1.3, color: K.dim}}>{tech}</span> : null}
+    </span>
+);
+
+const rowStyle = K => ({
+    display: 'flex',
+    alignItems: 'center',
+    gap: 12,
+    width: '100%',
+    minHeight: 60,
+    padding: '6px 10px',
+    marginBottom: 8,
+    borderRadius: 14,
+    border: `1.5px solid ${K.border}`,
+    background: K.panel,
+    textAlign: 'left'
+});
+
+/** A part that is on the board: where it is plugged in, and the way to take it out. */
+const PluggedRow = ({conn, connections, onRemove, K}) => {
+    const mod = moduleById(conn.moduleId);
+    const port = portById(conn.portId);
+    if (!mod || !port) {
+        return null;
+    }
+    const name = partName(conn, connections);
     return (
-        <button
-            type="button"
-            title={title}
-            onClick={onClick}
-            onMouseEnter={() => setHover(true)}
-            onMouseLeave={() => setHover(false)}
-            style={{
-                border: 'none',
-                borderRadius: 999,
-                padding: '4px 8px',
-                fontSize: 10,
-                cursor: 'pointer',
-                background: active ? K.accent : (hover ? K.border : K.surface),
-                color: active ? '#fff' : K.sub,
-                transform: hover && !active ? 'translateY(-1px)' : 'none',
-                boxShadow: hover && !active ? `0 4px 10px ${K.border}` : 'none',
-                transition: 'background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease'
-            }}
-        >
-            {label}
-        </button>
+        <li style={Object.assign(rowStyle(K), {paddingRight: 4})}>
+            <PartPicture id={mod.id} />
+            <Words K={K} name={name} />
+            <span
+                title={port.about}
+                style={{
+                    fontSize: 14,
+                    fontWeight: 700,
+                    background: K.greenSoft,
+                    color: K.greenText,
+                    borderRadius: 8,
+                    padding: '4px 9px',
+                    whiteSpace: 'nowrap'
+                }}
+            >
+                {port.id === 'ONBOARD' ? 'Built in' : port.label}
+            </span>
+            <button
+                type="button"
+                aria-label={`Remove the ${name}`}
+                title="Take it off the board, with its blocks"
+                onClick={() => onRemove(conn.id)}
+                style={{border: 'none', background: 'transparent', color: K.dim, width: 30, height: 36, fontSize: 20, lineHeight: 1, cursor: 'pointer', borderRadius: 8}}
+            >
+                {'×'}
+            </button>
+        </li>
     );
 };
 
-const ComponentTile = ({mod, count, repeat, unavailable, selected, onSelect, K}) => {
-    const [hover, setHover] = useState(false);
-    const connected = count > 0 && !repeat;
-    const live = !connected && !unavailable;
-    const lit = selected || (hover && live);
+const PartRow = ({mod, count, unavailable, selected, onSelect, K}) => {
     let tip = describe(mod);
     if (unavailable) {
         tip = unavailable;
-    } else if (connected) {
-        tip = `${mod.name} is already on the board`;
     } else if (count > 0) {
         tip = `${count} on the board. Pick it to add another.`;
     }
-
     return (
         <button
             type="button"
+            className="tb-lift"
             aria-pressed={selected}
             aria-label={`${mod.name}: ${tip}`}
             title={tip}
-            onClick={() => {
-                // Unavailable tiles still call onSelect so the board explains why.
-                if (!connected) {
-                    onSelect(mod.id);
-                }
-            }}
-            onMouseEnter={() => setHover(true)}
-            onMouseLeave={() => setHover(false)}
-            style={{
-                position: 'relative',
-                font: 'inherit',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'flex-start',
-                gap: 6,
-                minHeight: 82,
-                padding: '10px 6px 8px',
-                borderRadius: 12,
-                border: `1.5px solid ${selected ? mod.color : (lit ? `${mod.color}88` : K.border)}`,
-                background: selected ? `${mod.color}22` : (lit ? `${mod.color}12` : K.panel),
-                cursor: connected ? 'default' : (unavailable ? 'not-allowed' : 'pointer'),
-                opacity: connected || unavailable ? 0.5 : 1,
-                transform: hover && live ? 'translateY(-2px)' : 'none',
-                boxShadow: hover && live ? `0 6px 16px ${mod.color}33` : 'none',
-                transition: 'background 0.15s ease, border-color 0.15s ease, transform 0.15s ease, ' +
-                    'box-shadow 0.15s ease, opacity 0.15s ease'
-            }}
+            // An unavailable part still answers, so the board can say why.
+            onClick={() => onSelect(mod.id)}
+            style={Object.assign(rowStyle(K), {
+                border: `1.5px solid ${selected ? K.ink : K.border}`,
+                background: selected ? K.lilac : K.panel,
+                boxShadow: selected ? K.shadowSmall : 'none',
+                cursor: unavailable ? 'not-allowed' : 'pointer',
+                opacity: unavailable ? 0.6 : 1
+            })}
         >
-            <span
-                style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 10,
-                    background: lit ? `${mod.color}30` : 'transparent',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transition: 'background 0.15s ease'
-                }}
-            >
-                <PartIcon id={mod.id} color={mod.color} size={40} muted={Boolean(unavailable)} />
-            </span>
-            <span
-                style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: K.text,
-                    lineHeight: 1.25,
-                    textAlign: 'center',
-                    overflowWrap: 'anywhere'
-                }}
-            >
-                {mod.name}
-            </span>
-            {count > 0 ? (
-                <span
-                    aria-hidden
-                    style={{
-                        position: 'absolute',
-                        top: 6,
-                        right: 6,
-                        minWidth: 18,
-                        height: 18,
-                        padding: '0 4px',
-                        boxSizing: 'border-box',
-                        borderRadius: 9,
-                        background: K.green,
-                        color: '#fff',
-                        fontSize: 11,
-                        fontWeight: 800,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                    }}
-                >
-                    {count > 1 ? `×${count}` : '✓'}
-                </span>
-            ) : null}
+            <PartPicture id={mod.id} muted={Boolean(unavailable)} />
+            <Words K={K} name={mod.name} tech={unavailable || mod.tech} />
         </button>
     );
 };
 
 const ComponentShelf = () => {
-    const {
-        categoryFilter,
-        setCategoryFilter,
-        selectedModule,
-        selectModule,
-        connections,
-        K
-    } = useStudio();
+    const {categoryFilter, setCategoryFilter, selectedModule, selectModule, connections, disconnect, K} = useStudio();
 
     const used = {};
     connections.forEach(c => {
@@ -178,25 +157,34 @@ const ComponentShelf = () => {
     const cloudOn = hasCloud(connections);
     const bleOn = hasBle(connections);
     const filter = filterById(categoryFilter);
-    const list = MODULES.filter(m => boardHasPart(m) &&
+    const list = MODULES.filter(m => boardHasPart(m) && (!used[m.id] || canRepeat(m)) &&
         (!filter.categories || filter.categories.indexOf(m.category) !== -1));
 
     return (
         <aside
+            className="tb-side"
             style={{
-                width: 280,
                 flexShrink: 0,
                 height: '100%',
                 background: K.panel,
-                borderRight: `1px solid ${K.border}`,
-                display: 'flex',
-                flexDirection: 'column',
-                minHeight: 0,
-                overflow: 'hidden'
+                borderRight: `1.5px solid ${K.border}`,
+                overflowY: 'auto',
+                overflowX: 'hidden',
+                padding: 16
             }}
         >
-            <div style={{padding: '12px 12px 8px', fontSize: 13, fontWeight: 700}}>Components</div>
-            <div style={{display: 'flex', flexWrap: 'wrap', gap: 4, padding: '0 10px 10px'}}>
+            {connections.length ? (
+                <React.Fragment>
+                    <Title K={K}>{'In this project'}</Title>
+                    <ul style={{listStyle: 'none', margin: '0 0 18px', padding: 0}}>
+                        {connections.map(conn => (
+                            <PluggedRow key={conn.id} conn={conn} connections={connections} onRemove={disconnect} K={K} />
+                        ))}
+                    </ul>
+                </React.Fragment>
+            ) : null}
+            <Title K={K}>{'Add a part'}</Title>
+            <div style={{display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12}}>
                 {FILTERS.map(f => (
                     <FilterPill
                         key={f.id}
@@ -208,33 +196,18 @@ const ComponentShelf = () => {
                     />
                 ))}
             </div>
-            <div
-                style={{
-                    flex: 1,
-                    minHeight: 0,
-                    overflowY: 'auto',
-                    overflowX: 'hidden',
-                    padding: '2px 10px 12px'
-                }}
-            >
-                <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8}}>
-                    {list.map(mod => {
-                        const repeat = canRepeat(mod);
-                        return (
-                            <ComponentTile
-                                key={mod.id}
-                                mod={mod}
-                                count={used[mod.id] || 0}
-                                repeat={repeat}
-                                unavailable={used[mod.id] && !repeat ? null : unavailableReason(mod, cloudOn, bleOn)}
-                                selected={selectedModule === mod.id}
-                                onSelect={selectModule}
-                                K={K}
-                            />
-                        );
-                    })}
-                </div>
-            </div>
+            {list.map(mod => (
+                <PartRow
+                    key={mod.id}
+                    mod={mod}
+                    count={used[mod.id] || 0}
+                    unavailable={unavailableReason(mod, cloudOn, bleOn)}
+                    selected={selectedModule === mod.id}
+                    onSelect={selectModule}
+                    K={K}
+                />
+            ))}
+            {list.length ? null : <p style={{margin: 0, fontSize: 14, color: K.dim}}>{'All of these are on your board already.'}</p>}
         </aside>
     );
 };

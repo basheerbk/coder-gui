@@ -4,6 +4,7 @@ import {act} from 'react-dom/test-utils';
 
 import {useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import ComponentShelf from '../../../src/beginner-studio/components/build/ComponentShelf.jsx';
+import {moduleArtSrc} from '../../../src/beginner-studio/components/build/ModuleArt.jsx';
 import PartIcon, {partIconUri} from '../../../src/beginner-studio/components/shared/PartIcon.jsx';
 import board from '../../../src/beginner-studio/domain/board';
 import {MODULES} from '../../../src/beginner-studio/domain/modules';
@@ -75,18 +76,23 @@ describe('part icons', () => {
 });
 
 describe('shelf tiles', () => {
-    test('show the colour icon at full detail size', () => {
+    test('show the part as it looks on the table', () => {
         const img = tileImg(shelf([]), 'LED');
-        expect(img.getAttribute('width')).toBe('40');
+        expect(img.style.width).toBe('58px');
+        expect(img.getAttribute('src')).toBe(moduleArtSrc('led'));
         expect(img.style.filter).toBe('none');
     });
 
     test('parts that cannot be used right now are greyed out; parts on the board keep their colours', () => {
         const host = shelf([{id: 'c1', moduleId: 'cloud', portId: 'ONBOARD'}, {id: 'c2', moduleId: 'led', portId: 'USR'}]);
-        expect(tileImg(host, 'Bluetooth (BLE)').style.filter).toBe('grayscale(1)');
-        expect(tileImg(host, 'Capacitive Soil Moisture').style.filter).toBe('none');
+        expect(tileImg(host, 'Bluetooth').style.filter).toBe('grayscale(1)');
+        expect(tileImg(host, 'Soil sensor').style.filter).toBe('none');
         expect(tileImg(host, 'LED').style.filter).toBe('none');
-        expect(tileImg(host, 'TinkerBit Cloud').style.filter).toBe('none');
+        // What is on the board and cannot repeat is only in the list of this project.
+        expect(tileImg(host, 'TinkerBit Cloud')).toBeFalsy();
+        const mine = Array.from(host.querySelectorAll('li'));
+        expect(mine.map(li => li.textContent.replace('×', ''))).toEqual(['TinkerBit CloudBuilt in', 'LEDUSR']);
+        expect(mine.every(li => li.querySelector('img').style.filter === 'none')).toBe(true);
     });
 
     test('parts the board does not take are not on the shelf', () => {

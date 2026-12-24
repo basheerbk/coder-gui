@@ -43,11 +43,11 @@ describe('which parts can repeat', () => {
         expect(nextCopyNo([], 'relay')).toBe(1);
         expect(nextCopyNo(TWO_BEDS, 'relay')).toBe(3);
         expect(nextCopyNo([second], 'relay')).toBe(1);
-        expect(partName(first, TWO_BEDS)).toBe('Relay Module 1');
-        expect(partName(second, TWO_BEDS)).toBe('Relay Module 2');
+        expect(partName(first, TWO_BEDS)).toBe('Relay 1');
+        expect(partName(second, TWO_BEDS)).toBe('Relay 2');
         // Relay 1 unplugged: Relay 2 keeps its name, a lone first copy has no number.
-        expect(partName(second, [second])).toBe('Relay Module 2');
-        expect(partName(first, [first])).toBe('Relay Module');
+        expect(partName(second, [second])).toBe('Relay 2');
+        expect(partName(first, [first])).toBe('Relay');
     });
 });
 
@@ -81,7 +81,7 @@ describe('two of the same part in a program', () => {
         expect(code).toContain('    if soilMoisture < 40:\n        relay.on()\n');
         expect(code).toContain('    if soilMoisture2 < 40:\n        relay2.on()\n');
         expect(code).toContain('print("Soil moisture 2=" + ');
-        expect(code).toContain('print("Relay Module 2: ON")');
+        expect(code).toContain('print("Relay 2: ON")');
     });
 
     test('two DHT11s keep their own readings', () => {
@@ -118,17 +118,17 @@ describe('two of the same part in a program', () => {
             {uid: 'j', type: 'if_then', params: {sensor: 'temperature2', op: '>', value: 30}, children: [], elseChildren: []}];
         expect(telemetryReadings(wires, program).map(r => r.key)).toEqual(['temperature', 'humidity', 'temperature2', 'humidity2']);
         const title = keyTitles(wires, null);
-        expect(title('temperature2')).toBe('DHT11 Temp & Humid 2');
-        expect(title('humidity2')).toBe('DHT11 Temp & Humid 2 humidity');
+        expect(title('temperature2')).toBe('Climate sensor 2');
+        expect(title('humidity2')).toBe('Climate sensor 2 humidity');
     });
 
     test('Edge AI learns from both copies', () => {
         const inputs = sensorInputs(TWO_DHT);
         expect(inputs.map(i => [i.name, i.label])).toEqual([
-            ['humidity', 'DHT11 Temp & Humid 1 humidity'],
-            ['humidity2', 'DHT11 Temp & Humid 2 humidity'],
-            ['temperature', 'DHT11 Temp & Humid 1'],
-            ['temperature2', 'DHT11 Temp & Humid 2']
+            ['humidity', 'Climate sensor 1 humidity'],
+            ['humidity2', 'Climate sensor 2 humidity'],
+            ['temperature', 'Climate sensor 1'],
+            ['temperature2', 'Climate sensor 2']
         ]);
         const code = generatePythonRecorder('sensors', TWO_DHT);
         expect(code).toContain(`tbai.record(tbai.Sensors(_ai_read, 4), "${aiSignature('sensors', TWO_DHT)}")`);
@@ -191,7 +191,7 @@ describe('plugging in a second copy', () => {
         const [first, second] = api.state.connections;
         expect(first.n).toBeUndefined();
         expect(second.n).toBe(2);
-        expect(api.state.wireHint).toBe('IR Obstacle Sensor 2 added. It has its own blocks and reading.');
+        expect(api.state.wireHint).toBe('Obstacle sensor 2 added. It has its own blocks and reading.');
         expect(api.state.program.map(b => b.params.sensor)).toEqual(['obstacleNear', 'obstacleNear2']);
     });
 
@@ -209,7 +209,7 @@ describe('plugging in a second copy', () => {
         act(() => api.actions.selectModule('mpu6050'));
         act(() => api.actions.connectToPort('I2C2'));
         expect(api.state.connections).toHaveLength(1);
-        expect(api.state.wireHint).toBe('MPU6050 Motion is already on the board');
+        expect(api.state.wireHint).toBe('Motion sensor is already on the board');
     });
 
     test('a block can be moved to the other relay', () => {

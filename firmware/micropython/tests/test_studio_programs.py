@@ -147,13 +147,13 @@ def test_button_lamp_with_the_kits_button(make_board):
     h.install_files(files)
     b.time_scale = 0.02
     h.soft_reset_run_main()
-    assert "PRESSED" not in h.read_until("Push Button: open").decode()
+    assert "PRESSED" not in h.read_until("Button: open").decode()
     for _ in range(2):
         b.grounded.add(BOARD_MAP.pin("D1"))
-        h.read_until("Push Button: PRESSED")
+        h.read_until("Button: PRESSED")
         h.read_until("LED: ON")
         b.grounded.clear()
-        h.read_until("Push Button: open")
+        h.read_until("Button: open")
     h.write(b"\x03")
 
 

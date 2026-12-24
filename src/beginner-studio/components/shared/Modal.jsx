@@ -2,6 +2,8 @@ import React, {useEffect, useRef} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 
+import buttonStyle from './buttonStyle';
+
 const Modal = ({title, onClose, children, width = 720}) => {
     const {K} = useStudio();
     const close = useRef(onClose);
@@ -25,7 +27,7 @@ const Modal = ({title, onClose, children, width = 720}) => {
             style={{
                 position: 'fixed',
                 inset: 0,
-                background: 'rgba(0,0,0,0.55)',
+                background: 'rgba(20,12,46,0.6)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -42,28 +44,20 @@ const Modal = ({title, onClose, children, width = 720}) => {
                     maxHeight: '85vh',
                     overflow: 'auto',
                     background: K.panel,
-                    border: `1px solid ${K.border}`,
-                    borderRadius: 14,
-                    boxShadow: '0 20px 50px rgba(0,0,0,0.45)',
-                    padding: 18
+                    color: K.text,
+                    border: `2px solid ${K.ink}`,
+                    borderRadius: 20,
+                    boxShadow: '0 20px 50px rgba(20,12,46,0.45)',
+                    padding: 22
                 }}
             >
                 <div style={{display: 'flex', alignItems: 'center', marginBottom: 14}}>
-                    <div style={{fontSize: 16, fontWeight: 700, color: K.text, flex: 1}}>{title}</div>
+                    <h2 style={{margin: 0, fontFamily: K.fontDisplay, fontSize: 22, fontWeight: 700, color: K.text, flex: 1}}>{title}</h2>
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label="Close"
-                        style={{
-                            background: K.surface,
-                            border: 'none',
-                            color: K.sub,
-                            height: 28,
-                            padding: '0 10px',
-                            borderRadius: 8,
-                            cursor: 'pointer',
-                            fontSize: 12
-                        }}
+                        style={buttonStyle(K, 'quiet', false, true)}
                     >
                         Close
                     </button>

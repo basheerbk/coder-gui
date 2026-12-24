@@ -1,4 +1,4 @@
-import React, {createContext, useCallback, useContext, useMemo, useRef, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 
 import {aiModelBytes, aiPythonUploadProblem, usesAi} from '../domain/ai/aiPython';
 import {cloudUploadProblem, hasCloud} from '../domain/cloud';
@@ -18,8 +18,12 @@ const UploadProvider = ({children}) => {
     const [cloudNote, setCloudNote] = useState('');
     const [aiNote, setAiNote] = useState('');
     const uploadSecrets = useRef(null);
+    // The program that was sent last, and the one the board is known to run: {code, ai}.
+    const sent = useRef(null);
+    const [running, setRunning] = useState(null);
     const {uploadPython} = upload;
     const cloudOn = hasCloud(connections);
+    const aiUsed = usesAi(program) ? ai : null;
     const cloudLive = useCloudLive({
         cloud,
         uploadPhase: upload.phase,
@@ -29,7 +33,16 @@ const UploadProvider = ({children}) => {
     });
     const beginLive = cloudLive.begin;
 
+    useEffect(() => {
+        if (upload.phase === 'success') {
+            setRunning(sent.current);
+        } else if (upload.phase === 'uploading') {
+            setRunning(null);
+        }
+    }, [upload.phase]);
+
     const handleUpload = useCallback(() => {
+        sent.current = {code: generatedCode, ai: aiUsed};
         setCloudNote('');
         setAiNote('');
         const aiProblem = aiPythonUploadProblem(connections, program, ai);
@@ -38,7 +51,7 @@ const UploadProvider = ({children}) => {
             return;
         }
         // What the AI learned goes in its own file, not in the program.
-        const aiModel = usesAi(program) ? aiModelBytes(ai) : null;
+        const aiModel = aiUsed ? aiModelBytes(aiUsed) : null;
         if (!hasCloud(connections)) {
             uploadSecrets.current = null;
             uploadPython(generatedCode, null, aiModel);
@@ -53,10 +66,11 @@ const UploadProvider = ({children}) => {
         uploadSecrets.current = secrets;
         beginLive();
         uploadPython(generatedCode, micropythonCloudConfig(cloud, secrets), aiModel);
-    }, [connections, program, cloud, ai, generatedCode, uploadPython, beginLive]);
+    }, [connections, program, cloud, ai, aiUsed, generatedCode, uploadPython, beginLive]);
 
     /** Puts the Edge AI recorder on the board in place of the program (the next Upload brings it back). */
     const uploadRecorder = useCallback(kind => {
+        sent.current = null;
         setCloudNote('');
         setAiNote('');
         uploadSecrets.current = null;
@@ -77,8 +91,9 @@ const UploadProvider = ({children}) => {
         handleUpload,
         uploadRecorder,
         cloudLive,
-        hasCode: Boolean(generatedCode)
-    }), [upload, message, log, cloudNote, aiNote, handleUpload, uploadRecorder, cloudLive, generatedCode]);
+        hasCode: Boolean(generatedCode),
+        onBoard: Boolean(running) && running.code === generatedCode && running.ai === aiUsed
+    }), [running, aiUsed, upload, message, log, cloudNote, aiNote, handleUpload, uploadRecorder, cloudLive, generatedCode]);
 
     return (
         <UploadContext.Provider value={value}>

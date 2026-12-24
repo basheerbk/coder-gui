@@ -81,10 +81,10 @@ const SignOutDialog = ({onCancel}) => {
                 }}
             >
                 <h2 id="tb-signout-title" style={{margin: '0 0 6px', fontSize: 17}}>{'Sign out?'}</h2>
-                <p style={{margin: '0 0 14px', fontSize: 13, color: K.sub, lineHeight: 1.5}}>
+                <p style={{margin: '0 0 14px', fontSize: 14, color: K.sub, lineHeight: 1.5}}>
                     {shared ?
-                        'Your project, WiFi and Cloud keys will be removed from this computer.' :
-                        'Your project stays saved on this computer for next time.'}
+                        'Your projects, WiFi and Cloud keys will be removed from this computer.' :
+                        'Your projects stay saved on this computer for next time.'}
                 </p>
                 <label
                     style={{
@@ -94,7 +94,7 @@ const SignOutDialog = ({onCancel}) => {
                         padding: 10,
                         borderRadius: 10,
                         background: K.surface,
-                        fontSize: 13,
+                        fontSize: 14,
                         lineHeight: 1.45,
                         cursor: 'pointer'
                     }}
@@ -109,7 +109,7 @@ const SignOutDialog = ({onCancel}) => {
                         <strong>{'This is a shared computer'}</strong>
                         <br />
                         <span style={{color: K.dim}}>
-                            {'Remove my project, WiFi and Cloud keys. My board will need Cloud setup again.'}
+                            {'Remove my projects, WiFi and Cloud keys. My board will need Cloud setup again.'}
                         </span>
                     </span>
                 </label>
@@ -125,7 +125,7 @@ const SignOutDialog = ({onCancel}) => {
                             color: K.text,
                             borderRadius: 9,
                             padding: '8px 16px',
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: 600,
                             cursor: 'pointer'
                         }}
@@ -139,10 +139,10 @@ const SignOutDialog = ({onCancel}) => {
                         style={{
                             border: 'none',
                             background: K.red,
-                            color: '#fff',
+                            color: K.onAccent,
                             borderRadius: 9,
                             padding: '8px 16px',
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: 700,
                             cursor: busy ? 'wait' : 'pointer',
                             opacity: busy ? 0.7 : 1

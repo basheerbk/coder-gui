@@ -1,13 +1,15 @@
 import {K} from './tokens';
 
 /**
- * Every part Studio knows, with its blocks. Which of them a student gets is `parts` in board.js, and
+ * Every part Studio knows, with its blocks. `name` is the everyday word a beginner reads, `tech` the small
+ * line under it: what is printed on the part, or what it does. Which of them a student gets is `parts` in board.js, and
  * where they go is in ports.js. The rest belong to the older kit and wait for a jack or a module.
  */
 const MODULES = [
     {
         id: 'btn',
-        name: 'Push Button',
+        name: 'Button',
+        tech: 'Push button',
         signal: 'digital',
         dir: 'in',
         category: 'input',
@@ -21,7 +23,8 @@ const MODULES = [
     },
     {
         id: 'pot',
-        name: 'Potentiometer',
+        name: 'Knob',
+        tech: 'Potentiometer',
         signal: 'analog',
         dir: 'in',
         category: 'input',
@@ -36,6 +39,7 @@ const MODULES = [
     {
         id: 'led',
         name: 'LED',
+        tech: 'A little light',
         signal: 'digital',
         dir: 'out',
         category: 'output',
@@ -50,7 +54,8 @@ const MODULES = [
     },
     {
         id: 'relay',
-        name: 'Relay Module',
+        name: 'Relay',
+        tech: 'Switches a bigger gadget',
         signal: 'digital',
         dir: 'out',
         category: 'output',
@@ -63,6 +68,7 @@ const MODULES = [
     {
         id: 'buzzer',
         name: 'Buzzer',
+        tech: 'Makes sounds',
         signal: 'digital',
         dir: 'out',
         category: 'output',
@@ -100,7 +106,8 @@ const MODULES = [
     },
     {
         id: 'servo',
-        name: 'Servo Motor',
+        name: 'Servo',
+        tech: 'Turns to an angle',
         signal: 'digital',
         dir: 'out',
         category: 'output',
@@ -112,7 +119,8 @@ const MODULES = [
     },
     {
         id: 'l293d',
-        name: 'Motor Driver',
+        name: 'Motor driver',
+        tech: 'Spins one or two motors',
         signal: 'digital',
         dir: 'out',
         category: 'output',
@@ -150,7 +158,8 @@ const MODULES = [
     },
     {
         id: 'oled',
-        name: 'OLED Screen',
+        name: 'Screen',
+        tech: 'OLED display',
         signal: 'digital',
         dir: 'out',
         category: 'output',
@@ -164,7 +173,8 @@ const MODULES = [
     },
     {
         id: 'mq2',
-        name: 'MQ-2 Gas Sensor',
+        name: 'Gas sensor',
+        tech: 'MQ-2',
         signal: 'analog',
         dir: 'in',
         category: 'sensor',
@@ -208,7 +218,8 @@ const MODULES = [
     },
     {
         id: 'soil',
-        name: 'Capacitive Soil Moisture',
+        name: 'Soil sensor',
+        tech: 'Dry or wet soil',
         signal: 'analog',
         dir: 'in',
         category: 'sensor',
@@ -223,7 +234,8 @@ const MODULES = [
     },
     {
         id: 'dht',
-        name: 'DHT11 Temp & Humid',
+        name: 'Climate sensor',
+        tech: 'DHT11, warm or damp air',
         signal: 'digital',
         dir: 'in',
         category: 'sensor',
@@ -241,7 +253,8 @@ const MODULES = [
     },
     {
         id: 'ultra',
-        name: 'HC-SR04 Ultrasonic',
+        name: 'Distance sensor',
+        tech: 'HC-SR04',
         signal: 'digital',
         dir: 'in',
         category: 'sensor',
@@ -256,7 +269,8 @@ const MODULES = [
     },
     {
         id: 'ir',
-        name: 'IR Obstacle Sensor',
+        name: 'Obstacle sensor',
+        tech: 'Infrared',
         signal: 'digital',
         dir: 'in',
         category: 'sensor',
@@ -298,7 +312,8 @@ const MODULES = [
     },
     {
         id: 'ldr',
-        name: 'LDR Light Sensor',
+        name: 'Light sensor',
+        tech: 'LDR',
         signal: 'digital',
         dir: 'in',
         category: 'sensor',
@@ -312,7 +327,8 @@ const MODULES = [
     },
     {
         id: 'flame',
-        name: 'Flame Sensor',
+        name: 'Flame sensor',
+        tech: 'Sees fire',
         signal: 'digital',
         dir: 'in',
         category: 'sensor',
@@ -340,7 +356,8 @@ const MODULES = [
     },
     {
         id: 'mpu6050',
-        name: 'MPU6050 Motion',
+        name: 'Motion sensor',
+        tech: 'MPU6050',
         signal: 'digital',
         dir: 'in',
         category: 'sensor',
@@ -368,7 +385,8 @@ const MODULES = [
     },
     {
         id: 'ble',
-        name: 'Bluetooth (BLE)',
+        name: 'Bluetooth',
+        tech: 'Built into the board',
         signal: 'digital',
         dir: 'out',
         category: 'output',
@@ -383,6 +401,7 @@ const MODULES = [
     {
         id: 'cloud',
         name: 'TinkerBit Cloud',
+        tech: 'Your phone, over WiFi',
         signal: 'digital',
         dir: 'out',
         category: 'cloud',

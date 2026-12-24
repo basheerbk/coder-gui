@@ -12,9 +12,10 @@ const SerialMonitorPanel = ({connected, busy, fill}) => {
         border: `1px solid ${K.border}`,
         background: active ? `${K.green}22` : K.surface,
         color: danger ? K.red : (active ? K.green : K.text),
-        borderRadius: 8,
-        padding: '5px 10px',
-        fontSize: 11,
+        borderRadius: 10,
+        minHeight: 36,
+        padding: '0 12px',
+        fontSize: 13,
         fontWeight: 700,
         cursor: 'pointer'
     });
@@ -42,7 +43,7 @@ const SerialMonitorPanel = ({connected, busy, fill}) => {
             >
                 <div
                     title="Serial monitor"
-                    style={{fontSize: 11, fontWeight: 800, flex: 1, minWidth: 90}}
+                    style={{fontSize: 13, fontWeight: 800, flex: 1, minWidth: 90}}
                 >
                     Board messages
                 </div>
@@ -74,8 +75,8 @@ const SerialMonitorPanel = ({connected, busy, fill}) => {
                     flex: 1,
                     overflow: 'auto',
                     padding: '6px 10px',
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-                    fontSize: 10,
+                    fontFamily: K.fontMono,
+                    fontSize: 13,
                     lineHeight: 1.4,
                     color: K.sub,
                     background: K.codeBg,
@@ -114,7 +115,7 @@ const SerialMonitorPanel = ({connected, busy, fill}) => {
                         border: `1px solid ${K.border}`,
                         borderRadius: 8,
                         padding: '5px 8px',
-                        fontSize: 11,
+                        fontSize: 13,
                         background: K.surface,
                         color: K.text,
                         outline: 'none'
@@ -135,12 +136,12 @@ const SerialMonitorPanel = ({connected, busy, fill}) => {
                 </button>
             </div>
             {serial.hint && !serial.error ? (
-                <div style={{padding: '0 10px 6px', fontSize: 10, color: K.sub, fontWeight: 600}}>
+                <div style={{padding: '0 10px 6px', fontSize: 13, color: K.sub, fontWeight: 600}}>
                     {serial.hint}
                 </div>
             ) : null}
             {serial.error ? (
-                <div style={{padding: '0 10px 6px', fontSize: 10, color: K.red, fontWeight: 600}}>
+                <div style={{padding: '0 10px 6px', fontSize: 13, color: K.red, fontWeight: 600}}>
                     {serial.error}
                 </div>
             ) : null}

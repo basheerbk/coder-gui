@@ -14,7 +14,7 @@ const WifiStep = ({w}) => {
     const s = ui(K);
     const [showPass, setShowPass] = useState(false);
     const {wifi, setWifi, wifiCheck, touched, setTouched, busy} = w;
-    const error = text => (text ? <div style={{fontSize: 12, color: K.red, marginTop: 4}}>{text}</div> : null);
+    const error = text => (text ? <div style={{fontSize: 13, color: K.red, marginTop: 4}}>{text}</div> : null);
 
     return (
         <form
@@ -59,7 +59,7 @@ const WifiStep = ({w}) => {
                     </div>
                     {touched ? error(wifiCheck.errors.password) : null}
                 </div>
-                <label style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: K.sub}}>
+                <label style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: K.sub}}>
                     <input
                         type="checkbox"
                         checked={wifi.remember}

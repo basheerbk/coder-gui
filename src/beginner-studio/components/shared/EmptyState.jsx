@@ -2,6 +2,8 @@ import React from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 
+import buttonStyle from './buttonStyle';
+
 const EmptyState = ({title, hint, actionLabel, onAction}) => {
     const {K} = useStudio();
     return (
@@ -13,22 +15,13 @@ const EmptyState = ({title, hint, actionLabel, onAction}) => {
                 animation: 'tbSlideIn 0.25s ease'
             }}
         >
-            <div style={{fontSize: 15, fontWeight: 600, color: K.sub, marginBottom: 6}}>{title}</div>
-            {hint ? <div style={{fontSize: 12, lineHeight: 1.5, marginBottom: 12}}>{hint}</div> : null}
+            <div style={{fontFamily: K.fontDisplay, fontSize: 19, fontWeight: 700, color: K.text, marginBottom: 6}}>{title}</div>
+            {hint ? <div style={{fontSize: 15, lineHeight: 1.5, marginBottom: 14}}>{hint}</div> : null}
             {actionLabel && onAction ? (
                 <button
                     type="button"
                     onClick={onAction}
-                    style={{
-                        background: K.accent,
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: 8,
-                        padding: '8px 14px',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                    }}
+                    style={buttonStyle(K, 'primary')}
                 >
                     {actionLabel}
                 </button>

@@ -16,7 +16,7 @@ const colorize = (line, K) => {
         return {color: K.accent};
     }
     if (/\btinkerbit\./.test(line)) {
-        return {color: '#f472b6'};
+        return {color: K.purple};
     }
     if (/\btime\.sleep/.test(line)) {
         return {color: K.orange};
@@ -66,7 +66,7 @@ const CodeSection = ({K}) => {
                     borderBottom: `1px solid ${K.border}`
                 }}
             >
-                <div style={{fontSize: 12, fontWeight: 700, flex: 1}}>
+                <div style={{fontSize: 13, fontWeight: 700, flex: 1}}>
                     {'Your program as MicroPython'}
                 </div>
                 <button
@@ -77,8 +77,10 @@ const CodeSection = ({K}) => {
                         background: K.surface,
                         color: K.text,
                         borderRadius: 6,
-                        padding: '4px 8px',
-                        fontSize: 10,
+                        minHeight: 34,
+                        padding: '0 12px',
+                        fontSize: 13,
+                        fontWeight: 700,
                         cursor: 'pointer'
                     }}
                 >
@@ -87,14 +89,14 @@ const CodeSection = ({K}) => {
             </div>
 
             {showDetails ? (
-                <details style={{padding: '6px 10px', borderBottom: `1px solid ${K.border}`, fontSize: 11}}>
+                <details style={{padding: '6px 10px', borderBottom: `1px solid ${K.border}`, fontSize: 13}}>
                     <summary style={{cursor: 'pointer', color: K.sub}}>Details</summary>
                     <pre
                         style={{
                             margin: '6px 0 0',
                             maxHeight: 120,
                             overflow: 'auto',
-                            fontSize: 9,
+                            fontSize: 13,
                             lineHeight: 1.35,
                             color: K.muted,
                             background: K.panel,
@@ -116,8 +118,8 @@ const CodeSection = ({K}) => {
                     flex: 1,
                     overflow: 'auto',
                     padding: 0,
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-                    fontSize: 10,
+                    fontFamily: K.fontMono,
+                    fontSize: 13,
                     lineHeight: 1.45,
                     minHeight: 80
                 }}
@@ -126,11 +128,11 @@ const CodeSection = ({K}) => {
                     <div key={`L${i}`} style={{display: 'flex', minWidth: '100%'}}>
                         <span
                             style={{
-                                width: 32,
+                                width: 40,
                                 flexShrink: 0,
                                 textAlign: 'right',
                                 padding: '0 8px',
-                                color: K.muted,
+                                color: K.dim,
                                 userSelect: 'none',
                                 background: K.codeGutter
                             }}
@@ -159,7 +161,7 @@ const LiveCodePanel = () => {
     return (
         <aside
             style={{
-                width: 300,
+                width: 'min(400px, 34vw)',
                 flexShrink: 0,
                 background: K.codeBg,
                 borderLeft: `1px solid ${K.border}`,

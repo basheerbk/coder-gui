@@ -99,7 +99,7 @@ describe('what the AI can learn from', () => {
 
     test('says what is missing, one step at a time', () => {
         expect(aiProblem(null, MOTION)).toMatch(/pick what the AI should learn/);
-        expect(aiProblem(setKind(null, 'motion'), [])).toMatch(/MPU6050/);
+        expect(aiProblem(setKind(null, 'motion'), [])).toBe('Plug the motion sensor into I2C1 first.');
         let ai = addThing(setKind(null, 'motion'), 'wave', 'Wave');
         expect(aiProblem(ai, MOTION)).toMatch(/at least 2 things/);
         ai = addThing(ai, 'circle', 'Circle');
@@ -262,7 +262,7 @@ describe('the saved AI', () => {
         const ai = taughtMotion();
         expect(saveProject('kid@school.org', {projectName: 'Wand', connections: MOTION, program: [], ai})).toBe(true);
         expect(loadProject('kid@school.org').ai).toEqual(ai);
-        expect(saveProject('old@school.org', {projectName: 'Old', connections: [], program: []})).toBe(true);
+        expect(saveProject('old@school.org', {projectName: 'Old', connections: MOTION, program: []})).toBe(true);
         expect(loadProject('old@school.org').ai).toBeNull();
     });
 });

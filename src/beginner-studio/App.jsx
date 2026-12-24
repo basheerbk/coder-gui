@@ -6,9 +6,13 @@ import CloudAddDialog from './components/cloud/CloudAddDialog.jsx';
 import CloudView from './components/cloud/CloudView.jsx';
 import CodeView from './components/code/CodeView.jsx';
 import MovedProjectDialog from './components/layout/MovedProjectDialog.jsx';
-import QuickStartBar from './components/layout/QuickStartBar.jsx';
+import GuideLine from './components/layout/GuideLine.jsx';
+import SmallScreenNote from './components/layout/SmallScreenNote.jsx';
 import TopBar from './components/layout/TopBar.jsx';
+import MyProjectsDialog from './components/projects/MyProjectsDialog.jsx';
 import ProjectLibraryModal from './components/projects/ProjectLibraryModal.jsx';
+import StartView from './components/projects/StartView.jsx';
+import RunView from './components/run/RunView.jsx';
 import Keyframes from './components/shared/Keyframes.jsx';
 import {StudioProvider, useStudio} from './context/StudioContext.jsx';
 import {UploadProvider} from './context/UploadContext.jsx';
@@ -38,7 +42,7 @@ class ErrorBoundary extends React.Component {
                         onClick={() => window.location.reload()}
                         style={{
                             border: 'none',
-                            background: '#3b82f6',
+                            background: '#5B2BD1',
                             color: '#fff',
                             borderRadius: 8,
                             padding: '8px 16px',
@@ -71,14 +75,18 @@ const AppShell = () => {
         <div style={baseApp(K)}>
             <Keyframes />
             <TopBar />
-            <QuickStartBar />
+            <GuideLine />
+            {view === 'start' ? <StartView /> : null}
             {view === 'build' || (view === 'cloud' && !cloudPart) ? <BuildView /> : null}
             {view === 'code' ? <CodeView /> : null}
+            {view === 'run' ? <RunView /> : null}
             {cloudPart ? <CloudView /> : null}
             <AiView />
             <ProjectLibraryModal />
+            <MyProjectsDialog />
             <CloudAddDialog />
             <MovedProjectDialog />
+            <SmallScreenNote />
         </div>
     );
 };

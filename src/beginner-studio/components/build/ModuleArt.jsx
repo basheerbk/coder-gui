@@ -7,6 +7,12 @@ import {CARD, STUB, portById, portPosition} from '../../domain/ports';
 const DRAWN_AS = {l293d: 'drv8833'};
 const artOf = moduleId => MODULE_ART[DRAWN_AS[moduleId] || moduleId];
 
+/** The drawing of a part, or null when it is no module of its own. */
+const moduleArtSrc = moduleId => {
+    const art = artOf(moduleId);
+    return art ? art.src : null;
+};
+
 // Is the part drawn as a module? A part on the board itself (Bluetooth, the USR light) has a card instead.
 const hasModuleArt = (moduleId, port) => port.kind !== 'onboard' && Boolean(artOf(moduleId));
 
@@ -140,7 +146,7 @@ const UnplugButton = ({x, y, dragging, onDisconnect, K}) => (
             x={x}
             y={y + 4}
             textAnchor="middle"
-            fill="#fff"
+            fill={K.onAccent}
             fontSize={11}
             fontWeight={800}
         >
@@ -195,7 +201,7 @@ const ModuleArtNode = ({moduleId, name, copy, placement, dragging, onMoveStart, 
                         x={cx - (boxW / 2)}
                         y={closeY + 4}
                         textAnchor="middle"
-                        fill="#fff"
+                        fill={K.onAccent}
                         fontSize={11}
                         fontWeight={800}
                     >
@@ -214,5 +220,5 @@ const ModuleArtNode = ({moduleId, name, copy, placement, dragging, onMoveStart, 
     );
 };
 
-export {MODULE_ART, hasModuleArt, artPlacement, clearOffset, connectionBox, placeModule, spreadConnections, UnplugButton};
+export {MODULE_ART, hasModuleArt, moduleArtSrc, artPlacement, clearOffset, connectionBox, placeModule, spreadConnections, UnplugButton};
 export default ModuleArtNode;

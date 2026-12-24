@@ -1,4 +1,44 @@
-const brand = {
+import {FONT_BODY, FONT_DISPLAY, FONT_MONO, iotTokens} from '../../iot/theme';
+
+/**
+ * Studio wears the TinkerBit brand, like TinkerBit Cloud and the site: purple, ink and gold, Space
+ * Grotesk titles over DM Sans. The colours come from src/iot/theme.js; here are the ones only the
+ * board and the code need. Every text colour passes 4.5:1 on its background.
+ */
+const boardColors = {
+    pcb: '#6d28d9',
+    pcbL: '#7c3aed',
+    pcbB: '#4c1d95',
+    jackWell: '#0a0a0a'
+};
+
+const dark = Object.assign({}, boardColors, iotTokens('dark'), {
+    purple: '#C4B5FD',
+    analog: '#34D399',
+    digital: '#8AB4FF',
+    codeBg: '#0E0822',
+    codeGutter: '#1A1138',
+    canvasGlow: '#1A1138',
+    gridDot: 'rgba(185, 166, 245, 0.24)',
+    silkscreen: '#e9d5ff',
+    controller: '#f5f3ff'
+});
+
+const light = Object.assign({}, boardColors, iotTokens('light'), {
+    canvas: '#FBF9FF',
+    purple: '#6D28D9',
+    analog: '#047857',
+    digital: '#2563EB',
+    codeBg: '#FBF9FF',
+    codeGutter: '#F4F0FF',
+    canvasGlow: '#FBF9FF',
+    gridDot: '#D9CFFA',
+    silkscreen: '#faf5ff',
+    controller: '#faf5ff'
+});
+
+/** The colours of the parts (modules.js), the same in light and dark. */
+const K = Object.assign({}, boardColors, {
     accent: '#3b82f6',
     green: '#10b981',
     orange: '#f59e0b',
@@ -6,48 +46,7 @@ const brand = {
     cyan: '#06b6d4',
     red: '#ef4444',
     analog: '#10b981',
-    digital: '#3b82f6',
-    pcb: '#6d28d9',
-    pcbL: '#7c3aed',
-    pcbB: '#4c1d95'
-};
-
-const dark = Object.assign({}, brand, {
-    bg: '#111827',
-    canvas: '#0d1117',
-    panel: '#1f2937',
-    surface: '#374151',
-    border: '#374151',
-    text: '#f9fafb',
-    sub: '#d1d5db',
-    dim: '#9ca3af',
-    muted: '#6b7280',
-    jackWell: '#0a0a0a',
-    codeBg: '#0b1220',
-    codeGutter: '#0a0f18',
-    canvasGlow: '#1a1430',
-    gridDot: 'rgba(148, 163, 184, 0.28)',
-    silkscreen: '#e9d5ff',
-    controller: '#f5f3ff'
-});
-
-const light = Object.assign({}, brand, {
-    bg: '#f3f4f6',
-    canvas: '#e8eef5',
-    panel: '#ffffff',
-    surface: '#e5e7eb',
-    border: '#d1d5db',
-    text: '#111827',
-    sub: '#374151',
-    dim: '#6b7280',
-    muted: '#9ca3af',
-    jackWell: '#0a0a0a',
-    codeBg: '#f8fafc',
-    codeGutter: '#eef2f7',
-    canvasGlow: '#ede9fe',
-    gridDot: 'rgba(71, 85, 105, 0.22)',
-    silkscreen: '#faf5ff',
-    controller: '#faf5ff'
+    digital: '#3b82f6'
 });
 
 const THEMES = {dark, light};
@@ -55,14 +54,10 @@ const THEME_KEY = 'tb_beginner_theme';
 
 const readStoredTheme = () => {
     try {
-        const stored = window.localStorage.getItem(THEME_KEY);
-        if (stored === 'light' || stored === 'dark') {
-            return stored;
-        }
+        return window.localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
     } catch (err) {
-        // ignore
+        return 'light';
     }
-    return 'dark';
 };
 
 const persistTheme = mode => {
@@ -73,14 +68,15 @@ const persistTheme = mode => {
     }
 };
 
-const tokensFor = mode => THEMES[mode] || dark;
+const tokensFor = mode => THEMES[mode] || light;
 
-const fontFamily = '"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const fontFamily = FONT_BODY;
 
-const baseApp = K => ({
+const baseApp = theme => ({
     fontFamily,
-    background: K.bg,
-    color: K.text,
+    fontSize: 15,
+    background: theme.bg,
+    color: theme.text,
     height: '100vh',
     minHeight: '100vh',
     display: 'flex',
@@ -88,6 +84,16 @@ const baseApp = K => ({
     overflow: 'hidden'
 });
 
-const K = dark;
-
-export {K, dark, light, THEME_KEY, readStoredTheme, persistTheme, tokensFor, fontFamily, baseApp};
+export {
+    FONT_DISPLAY,
+    FONT_MONO,
+    K,
+    THEME_KEY,
+    baseApp,
+    dark,
+    fontFamily,
+    light,
+    persistTheme,
+    readStoredTheme,
+    tokensFor
+};

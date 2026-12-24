@@ -4,6 +4,7 @@ import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {friendlyUpload} from '../../domain/friendlyUpload';
 import {canLeave} from '../../../iot/router';
+import buttonStyle from '../shared/buttonStyle';
 
 const DONE_MS = 4000;
 
@@ -14,14 +15,14 @@ const Popover = ({K, tone, children, onClose}) => (
             position: 'absolute',
             top: 'calc(100% + 8px)',
             right: 0,
-            width: 290,
+            width: 320,
             zIndex: 50,
             background: K.panel,
-            border: `1px solid ${tone === 'error' ? K.red : K.orange}`,
-            borderRadius: 10,
-            padding: '10px 12px',
+            border: `2px solid ${tone === 'error' ? K.red : K.orange}`,
+            borderRadius: 14,
+            padding: '14px 16px',
             boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
-            fontSize: 12,
+            fontSize: 13,
             lineHeight: 1.45,
             color: K.text
         }}
@@ -37,7 +38,7 @@ const Popover = ({K, tone, children, onClose}) => (
                 border: 'none',
                 background: 'transparent',
                 color: K.dim,
-                fontSize: 16,
+                fontSize: 18,
                 cursor: 'pointer'
             }}
         >
@@ -51,17 +52,7 @@ const UploadButton = () => {
     const {K, setShowCloudSetup, view, setView} = useStudio();
     const upload = useUpload();
     const {phase, progress, connected, busy, cloudNote, setCloudNote, aiNote, setAiNote} = upload;
-    const noteAction = {
-        marginTop: 8,
-        border: 'none',
-        background: K.accent,
-        color: '#fff',
-        borderRadius: 6,
-        padding: '5px 10px',
-        fontSize: 12,
-        fontWeight: 600,
-        cursor: 'pointer'
-    };
+    const noteAction = Object.assign(buttonStyle(K, 'primary', false, true), {marginTop: 10});
     const friendly = friendlyUpload(upload);
     const [showDone, setShowDone] = useState(false);
     const [errorOpen, setErrorOpen] = useState(false);
@@ -80,17 +71,17 @@ const UploadButton = () => {
     const failed = phase === 'error';
 
     let label = connected ? 'Upload' : 'Connect board';
-    let color = K.accent;
+    let kind = 'gold';
     if (phase === 'connecting') {
         label = 'Connecting…';
     } else if (uploading) {
         label = `Uploading… ${progress || 0}%`;
     } else if (showDone) {
         label = 'Done!';
-        color = K.green;
+        kind = 'primary';
     } else if (failed) {
         label = 'Try again';
-        color = K.red;
+        kind = 'danger';
     }
 
     const handleClick = () => {
@@ -106,13 +97,14 @@ const UploadButton = () => {
 
     return (
         <div style={{position: 'relative', display: 'flex', alignItems: 'center', gap: 6}}>
-            {busy ? (
+            {busy && view !== 'run' ? (
                 <span
+                    className="tb-wide"
                     role="status"
                     title={friendly.text}
                     style={{
-                        maxWidth: 220,
-                        fontSize: 11,
+                        maxWidth: 180,
+                        fontSize: 13,
                         color: K.sub,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -127,22 +119,11 @@ const UploadButton = () => {
                 onClick={handleClick}
                 disabled={busy}
                 title={connected ? 'Send your program to the board' : 'Plug in your board with USB, then click here'}
-                style={{
-                    minWidth: 128,
-                    height: 34,
-                    border: 'none',
-                    background: uploading ?
-                        `linear-gradient(90deg, ${color} ${pct}%, ${color}66 ${pct}%)` :
-                        color,
-                    color: '#fff',
-                    borderRadius: 9,
-                    padding: '0 18px',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    whiteSpace: 'nowrap',
+                style={Object.assign(buttonStyle(K, kind), {
+                    minWidth: 146,
                     cursor: busy ? 'default' : 'pointer',
-                    opacity: phase === 'connecting' ? 0.7 : 1
-                }}
+                    opacity: phase === 'connecting' ? 0.75 : 1
+                }, uploading ? {background: `linear-gradient(90deg, ${K.gold} ${pct}%, #FBE7BC ${pct}%)`, color: K.onGold} : null)}
             >
                 {label}
             </button>
@@ -150,15 +131,7 @@ const UploadButton = () => {
                 <button
                     type="button"
                     onClick={upload.cancelUpload}
-                    style={{
-                        border: `1px solid ${K.border}`,
-                        background: K.surface,
-                        color: K.text,
-                        borderRadius: 8,
-                        padding: '6px 10px',
-                        fontSize: 12,
-                        cursor: 'pointer'
-                    }}
+                    style={buttonStyle(K, 'quiet', false, true)}
                 >
                     Cancel
                 </button>

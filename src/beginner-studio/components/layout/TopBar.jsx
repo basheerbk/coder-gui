@@ -3,9 +3,10 @@ import React from 'react';
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {aiProblem} from '../../domain/ai/aiKinds';
+import {isEmptyProject} from '../../domain/autosave';
 import {hasCloud} from '../../domain/cloud';
-import {moduleById} from '../../domain/modules';
 import {canLeave} from '../../../iot/router';
+import buttonStyle from '../shared/buttonStyle';
 
 import AccountMenu from './AccountMenu.jsx';
 import UndoButtons from './UndoButtons.jsx';
@@ -32,7 +33,7 @@ const cloudLook = (K, cloud, live) => {
     return {dot: K.dim, title: status ? `${name} is offline` : name};
 };
 
-/** Status dot on the Edge AI button: none until it is used, orange while it still needs teaching, green when ready. */
+/** Status dot on the AI button: none until it is used, orange while it still needs teaching, green when ready. */
 const aiLook = (K, ai, connections) => {
     if (!ai || !ai.kind) {
         return {dot: null, title: 'Teach your board to recognise moves and moments'};
@@ -41,245 +42,218 @@ const aiLook = (K, ai, connections) => {
     return problem ? {dot: K.orange, title: problem} : {dot: K.green, title: 'The AI is ready to use in your program'};
 };
 
+/** One of the three steps every project goes through. */
+const Step = ({K, n, label, active, done, onClick}) => (
+    <button
+        type="button"
+        className="tb-step"
+        aria-current={active ? 'step' : undefined}
+        onClick={onClick}
+        style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 9,
+            minHeight: 42,
+            border: 'none',
+            borderRadius: 999,
+            background: active ? K.accent : 'transparent',
+            color: active ? K.onAccent : K.sub,
+            fontWeight: 700,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap'
+        }}
+    >
+        <span
+            aria-hidden="true"
+            style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 15,
+                background: active ? K.onAccent : (done ? K.green : K.line),
+                color: active ? K.accent : (done ? K.onAccent : K.sub)
+            }}
+        >
+            {done && !active ? '✓' : n}
+        </span>
+        {label}
+    </button>
+);
+
+/** Cloud and AI are extras: quiet, with a + until the project uses them. */
+const Extra = ({K, label, name, title, used, dot, blink, active, onClick}) => (
+    <button
+        type="button"
+        title={title}
+        aria-label={name}
+        aria-pressed={active}
+        onClick={onClick}
+        style={Object.assign(buttonStyle(K, active ? 'primary' : 'quiet', false, true), {boxShadow: 'none', minHeight: 40})}
+    >
+        {used && dot ? (
+            <span
+                aria-hidden="true"
+                style={{
+                    width: 9,
+                    height: 9,
+                    borderRadius: 5,
+                    flexShrink: 0,
+                    background: dot,
+                    boxShadow: active ? `0 0 0 2px ${K.onAccent}` : 'none',
+                    animation: blink ? 'tbDotBlink 1.2s ease-in-out infinite' : 'none'
+                }}
+            />
+        ) : null}
+        {used ? label : `+ ${label}`}
+    </button>
+);
+
+const Logo = ({K}) => (
+    <span
+        aria-hidden="true"
+        style={{
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            background: K.accent,
+            color: K.onAccent,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontFamily: K.fontDisplay,
+            fontSize: 15,
+            fontWeight: 700
+        }}
+    >
+        {'TB'}
+    </span>
+);
+
 const TopBar = () => {
-    const {
-        view,
-        setView,
-        projectName,
-        setProjectName,
-        selectedModule,
-        connections,
-        setShowProjectLibrary,
-        clearSelection,
-        K,
-        cloud,
-        ai,
-        setShowCloudSetup
-    } = useStudio();
+    const studio = useStudio();
+    const {view, setView, projectName, setProjectName, connections, program, setShowMyProjects, K, cloud, ai, setShowCloudSetup} = studio;
     const cloudPart = hasCloud(connections);
-    const {cloudLive} = useUpload();
+    const {cloudLive, onBoard} = useUpload();
     const look = cloudLook(K, cloud, cloudLive);
     const smart = aiLook(K, ai, connections);
+    const starting = view === 'start';
 
-    const selectedDef = selectedModule ? moduleById(selectedModule) : null;
-    // The IoT page may hold an unsaved dashboard edit.
-    const leaveCloud = then => () => {
+    // The Cloud page may hold an unsaved change.
+    const go = then => () => {
         if (view === 'cloud' && !canLeave()) {
             return;
         }
         then();
     };
-
-    const tabStyle = active => ({
-        border: 'none',
-        background: active ? K.accent : 'transparent',
-        color: active ? '#fff' : K.sub,
-        borderRadius: 8,
-        padding: '6px 12px',
-        fontSize: 12,
-        fontWeight: 600,
-        cursor: 'pointer'
-    });
+    const steps = [
+        {id: 'build', label: 'Build', done: connections.length > 0},
+        {id: 'code', label: 'Code', done: program.length > 0},
+        {id: 'run', label: 'Run', done: onBoard}
+    ];
 
     return (
         <header
+            className="tb-bar"
             style={{
-                height: 48,
+                height: 64,
                 flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
-                padding: '0 12px',
                 background: K.panel,
-                borderBottom: `1px solid ${K.border}`
+                borderBottom: `2px solid ${K.ink}`
             }}
         >
-            <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
-                <div
-                    aria-hidden="true"
-                    style={{
-                        width: 26,
-                        height: 26,
-                        borderRadius: 7,
-                        background: `linear-gradient(135deg, ${K.accent}, ${K.cyan})`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 11,
-                        fontWeight: 800,
-                        color: '#fff'
-                    }}
-                >
-                    TB
-                </div>
-                <span style={{fontWeight: 700, fontSize: 14, color: K.text}}>TinkerBit</span>
-            </div>
-
             <button
                 type="button"
-                onClick={leaveCloud(() => setShowProjectLibrary(true))}
-                style={{
-                    background: K.surface,
-                    border: 'none',
-                    color: K.text,
-                    borderRadius: 8,
-                    padding: '6px 10px',
-                    fontSize: 12,
-                    cursor: 'pointer'
-                }}
+                aria-label="Start page"
+                title="Start page"
+                onClick={go(() => setView('start'))}
+                style={{border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, color: K.text}}
             >
-                Projects
+                <Logo K={K} />
+                {starting ? <span style={{fontFamily: K.fontDisplay, fontSize: 20, fontWeight: 700}}>{'TinkerBit'}</span> : null}
             </button>
-
-            <input
-                value={projectName}
-                onChange={e => setProjectName(e.target.value)}
-                aria-label="Project name"
-                style={{
-                    width: 160,
-                    minWidth: 90,
-                    flexShrink: 10,
-                    background: K.canvas,
-                    border: `1px solid ${K.border}`,
-                    borderRadius: 8,
-                    color: K.text,
-                    padding: '6px 10px',
-                    fontSize: 12
-                }}
-            />
-
-            <div
-                style={{
-                    display: 'flex',
-                    background: K.canvas,
-                    borderRadius: 10,
-                    padding: 3,
-                    gap: 2
-                }}
-            >
-                <button type="button" style={tabStyle(view === 'build')} onClick={leaveCloud(() => setView('build'))}>
-                    Build
+            {starting ? <div style={{flex: 1}} /> : null}
+            {starting && !isEmptyProject(studio) ? (
+                <button type="button" onClick={() => setView('build')} style={Object.assign(buttonStyle(K, 'secondary', false, true), {minHeight: 40})}>
+                    {`Back to ${projectName}`}
                 </button>
-                <button type="button" style={tabStyle(view === 'code')} onClick={leaveCloud(() => setView('code'))}>
-                    Code
-                </button>
-            </div>
-
-            <button
-                type="button"
-                title={cloudPart ? look.title : 'Send readings to your phone and control your board from it'}
-                aria-label={cloudPart ? `Cloud: ${look.title}` : 'Cloud: add it to this project'}
-                aria-pressed={view === 'cloud'}
-                onClick={() => (cloudPart ? setView('cloud') : setShowCloudSetup(true))}
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    border: `1px solid ${view === 'cloud' ? K.accent : K.border}`,
-                    background: view === 'cloud' ? K.accent : K.surface,
-                    color: view === 'cloud' ? '#fff' : K.text,
-                    borderRadius: 10,
-                    padding: '6px 12px',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    whiteSpace: 'nowrap',
-                    cursor: 'pointer'
-                }}
-            >
-                {cloudPart ? (
-                    <span
-                        aria-hidden="true"
-                        style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: 4,
-                            flexShrink: 0,
-                            background: look.dot,
-                            boxShadow: view === 'cloud' ? '0 0 0 2px #fff' : 'none',
-                            animation: look.blink ? 'tbDotBlink 1.2s ease-in-out infinite' : 'none'
-                        }}
-                    />
-                ) : null}
-                Cloud
-            </button>
-
-            <button
-                type="button"
-                title={smart.title}
-                aria-label={`Edge AI: ${smart.title}`}
-                aria-pressed={view === 'ai'}
-                onClick={leaveCloud(() => setView('ai'))}
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    border: `1px solid ${view === 'ai' ? K.accent : K.border}`,
-                    background: view === 'ai' ? K.accent : K.surface,
-                    color: view === 'ai' ? '#fff' : K.text,
-                    borderRadius: 10,
-                    padding: '6px 12px',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    whiteSpace: 'nowrap',
-                    cursor: 'pointer'
-                }}
-            >
-                {smart.dot ? (
-                    <span
-                        aria-hidden="true"
-                        style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: 4,
-                            flexShrink: 0,
-                            background: smart.dot,
-                            boxShadow: view === 'ai' ? '0 0 0 2px #fff' : 'none'
-                        }}
-                    />
-                ) : null}
-                Edge AI
-            </button>
-
-            <UndoButtons />
-
-            <div style={{flex: 1}} />
-
-            {selectedModule && selectedDef ? (
-                <div
-                    role="status"
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        background: `${K.accent}22`,
-                        border: `1px solid ${K.accent}`,
-                        borderRadius: 999,
-                        padding: '4px 10px',
-                        fontSize: 11,
-                        color: K.text
-                    }}
-                >
-                    {`Click a glowing port to plug in the ${selectedDef.name}`}
-                    <button
-                        type="button"
-                        onClick={clearSelection}
-                        style={{
-                            border: 'none',
-                            background: K.surface,
-                            color: K.text,
-                            borderRadius: 999,
-                            padding: '2px 8px',
-                            cursor: 'pointer',
-                            fontSize: 11
-                        }}
-                    >
-                        Cancel
-                    </button>
-                </div>
             ) : null}
+            <button
+                type="button"
+                onClick={go(() => setShowMyProjects(true))}
+                style={Object.assign(buttonStyle(K, 'quiet', false, true), {minHeight: 40})}
+            >
+                {'My projects'}
+            </button>
 
-            <UploadButton />
-
+            {starting ? null : (
+                <React.Fragment>
+                    <input
+                        className="tb-name"
+                        value={projectName}
+                        onChange={e => setProjectName(e.target.value)}
+                        maxLength={80}
+                        aria-label="Project name"
+                        title="Click to rename your project"
+                        style={{
+                            flexShrink: 10,
+                            minWidth: 80,
+                            height: 40,
+                            background: 'transparent',
+                            borderRadius: 10,
+                            color: K.text,
+                            padding: '0 8px',
+                            fontFamily: K.fontDisplay,
+                            fontSize: 18,
+                            fontWeight: 700,
+                            textOverflow: 'ellipsis'
+                        }}
+                    />
+                    <nav aria-label="Steps" style={{display: 'flex', alignItems: 'center', margin: '0 auto'}}>
+                        {steps.map((step, i) => (
+                            <React.Fragment key={step.id}>
+                                {i ? <span aria-hidden="true" className="tb-dash" style={{width: 22, height: 2, background: K.border}} /> : null}
+                                <Step
+                                    K={K}
+                                    n={i + 1}
+                                    label={step.label}
+                                    active={view === step.id}
+                                    done={step.done}
+                                    onClick={go(() => setView(step.id))}
+                                />
+                            </React.Fragment>
+                        ))}
+                    </nav>
+                    <UndoButtons />
+                    <Extra
+                        K={K}
+                        label="Cloud"
+                        name={cloudPart ? `Cloud: ${look.title}` : 'Cloud: add it to this project'}
+                        title={cloudPart ? look.title : 'Send readings to your phone and control your board from it'}
+                        used={cloudPart}
+                        dot={look.dot}
+                        blink={look.blink}
+                        active={view === 'cloud'}
+                        onClick={() => (cloudPart ? setView('cloud') : setShowCloudSetup(true))}
+                    />
+                    <Extra
+                        K={K}
+                        label="AI"
+                        name={`Edge AI: ${smart.title}`}
+                        title={smart.title}
+                        used={Boolean(smart.dot)}
+                        dot={smart.dot}
+                        active={view === 'ai'}
+                        onClick={go(() => setView('ai'))}
+                    />
+                    <UploadButton />
+                </React.Fragment>
+            )}
             <AccountMenu />
         </header>
     );

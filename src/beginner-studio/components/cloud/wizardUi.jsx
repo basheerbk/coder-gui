@@ -1,21 +1,25 @@
 import React from 'react';
 
-/** Shared looks for the Cloud wizard steps. */
+import buttonStyle from '../shared/buttonStyle';
+
+/** Shared looks for the Cloud and Edge AI steps and Studio's dialogs. */
 const ui = K => ({
-    title: {fontSize: 15, fontWeight: 800, color: K.text, margin: '0 0 4px'},
-    lead: {fontSize: 13, color: K.sub, lineHeight: 1.5, margin: '0 0 12px'},
-    label: {fontSize: 12, fontWeight: 700, color: K.sub, display: 'block', marginBottom: 4},
+    title: {fontFamily: K.fontDisplay, fontSize: 18, fontWeight: 700, color: K.text, margin: '0 0 4px'},
+    lead: {fontSize: 15, color: K.sub, lineHeight: 1.5, margin: '0 0 12px'},
+    label: {fontSize: 14, fontWeight: 700, color: K.sub, display: 'block', marginBottom: 4},
     input: {
         width: '100%',
         boxSizing: 'border-box',
         background: K.canvas,
-        border: `1px solid ${K.border}`,
-        borderRadius: 8,
+        border: `1.5px solid ${K.border}`,
+        borderRadius: 12,
         color: K.text,
-        padding: '9px 10px',
-        fontSize: 14
+        padding: '10px 12px',
+        minHeight: 44,
+        fontSize: 15,
+        fontFamily: 'inherit'
     },
-    small: {fontSize: 12, color: K.dim, lineHeight: 1.5},
+    small: {fontSize: 13, color: K.dim, lineHeight: 1.5},
     link: {
         background: 'none',
         border: 'none',
@@ -26,19 +30,6 @@ const ui = K => ({
         cursor: 'pointer',
         textDecoration: 'underline'
     }
-});
-
-const buttonStyle = (K, kind, disabled) => ({
-    border: kind === 'primary' ? 'none' : `1px solid ${K.border}`,
-    background: kind === 'primary' ? K.accent : K.surface,
-    color: kind === 'primary' ? '#fff' : K.text,
-    borderRadius: 9,
-    padding: '9px 16px',
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: disabled ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.55 : 1,
-    whiteSpace: 'nowrap'
 });
 
 const Button = ({K, kind = 'secondary', disabled, onClick, children, autoFocus, type = 'button'}) => (
@@ -56,15 +47,16 @@ const Button = ({K, kind = 'secondary', disabled, onClick, children, autoFocus, 
 /** Coloured box for a problem or a tip, with an optional row of actions. */
 const Note = ({K, tone = 'orange', title, children, actions}) => {
     const color = {red: K.red, orange: K.orange, green: K.green, blue: K.accent}[tone] || K.orange;
+    const soft = {red: K.redSoft, orange: K.orangeSoft, green: K.greenSoft, blue: K.surface}[tone] || K.orangeSoft;
     return (
         <div
             role={tone === 'red' ? 'alert' : undefined}
             style={{
                 fontSize: 13,
                 color: K.text,
-                background: `${color}1a`,
-                border: `1px solid ${color}`,
-                borderRadius: 10,
+                background: soft,
+                border: `1.5px solid ${color}`,
+                borderRadius: 14,
                 padding: '10px 12px',
                 marginTop: 10,
                 lineHeight: 1.5
@@ -80,7 +72,7 @@ const Note = ({K, tone = 'orange', title, children, actions}) => {
 /** Click-to-open extra help or settings, closed by default so the step stays short. */
 const Disclosure = ({K, label, children}) => (
     <details style={{marginTop: 10}}>
-        <summary style={{cursor: 'pointer', fontSize: 12, fontWeight: 600, color: K.accent}}>{label}</summary>
+        <summary style={{cursor: 'pointer', fontSize: 14, fontWeight: 700, color: K.accent, minHeight: 28}}>{label}</summary>
         <div style={{marginTop: 8}}>{children}</div>
     </details>
 );

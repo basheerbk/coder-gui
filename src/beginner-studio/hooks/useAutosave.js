@@ -1,46 +1,60 @@
 import {useCallback, useEffect, useMemo, useRef} from 'react';
 
-import {forgetProject, saveProject} from '../domain/autosave';
+import {apart, forgetProject, saveProject} from '../domain/autosave';
 
 const DELAY_MS = 500;
+
+// What a project consists of. A change of anything else (theme, open panels) saves nothing.
+const FIELDS = ['projectId', 'connections', 'program', 'projectName', 'cloud', 'activeTemplateId', 'ai'];
+const same = (a, b) => FIELDS.every(key => a[key] === b[key]);
 
 /**
  * Saves the project shortly after each change and when the tab closes.
  * @param {object} state studio state
+ * @param {Function} setState studio setState
  * @param {string} email signed-in account (null for local dev)
- * @returns {{saveNow: Function, forgetLocalProject: Function}} controls for sign-out
+ * @returns {{saveNow: Function, forgetLocalProject: Function}} saveNow answers false when the browser refused
  */
-const useAutosave = (state, email) => {
+const useAutosave = (state, setState, email) => {
     const enabled = useRef(true);
     const latest = useRef(state);
-    const first = useRef(true);
+    // The state as it is in the browser's storage. A tab without changes writes nothing, so closing an old
+    // one never takes back what was done in another.
+    const stored = useRef(state);
     latest.current = state;
 
-    useEffect(() => {
-        if (first.current) {
-            first.current = false;
-            return;
-        }
+    const saveNow = useCallback(() => {
         if (!enabled.current) {
-            return;
+            return false;
         }
-        const timer = setTimeout(() => saveProject(email, latest.current), DELAY_MS);
-        return () => clearTimeout(timer);
-    }, [state.connections, state.program, state.projectName, state.cloud, state.activeTemplateId, state.ai, email]);
+        const now = latest.current;
+        if (same(now, stored.current)) {
+            return true;
+        }
+        const own = apart(email, now);
+        const mine = own ? Object.assign({}, now, own) : now;
+        if (!saveProject(email, mine)) {
+            return false;
+        }
+        stored.current = mine;
+        if (own) {
+            latest.current = mine;
+            setState(prev => Object.assign({}, prev, own));
+        }
+        return true;
+    }, [email, setState]);
 
     useEffect(() => {
-        const flush = () => {
-            if (enabled.current) {
-                saveProject(email, latest.current);
-            }
-        };
-        window.addEventListener('pagehide', flush);
-        return () => window.removeEventListener('pagehide', flush);
-    }, [email]);
+        const timer = setTimeout(saveNow, DELAY_MS);
+        return () => clearTimeout(timer);
+    }, FIELDS.map(key => state[key]).concat([saveNow]));
 
-    const saveNow = useCallback(() => (enabled.current ? saveProject(email, latest.current) : false), [email]);
+    useEffect(() => {
+        window.addEventListener('pagehide', saveNow);
+        return () => window.removeEventListener('pagehide', saveNow);
+    }, [saveNow]);
 
-    /** Remove this account's saved project and stop saving (shared computer sign-out). */
+    /** Remove this account's saved projects and stop saving (shared computer sign-out). */
     const forgetLocalProject = useCallback(() => {
         enabled.current = false;
         forgetProject(email);

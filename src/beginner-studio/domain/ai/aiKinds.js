@@ -97,7 +97,7 @@ const hasMotionSensor = connections => (connections || []).some(c => {
 /** Why this kind of AI cannot be taught with the parts on the board, or null. */
 const kindProblem = (kind, connections) => {
     if (kind === 'motion' && !hasMotionSensor(connections)) {
-        return `Plug the MPU6050 motion sensor into ${usualJack(moduleById('mpu6050'))} first.`;
+        return `Plug the motion sensor into ${usualJack(moduleById('mpu6050'))} first.`;
     }
     if (kind === 'sensors' && !sensorInputs(connections).length) {
         return 'Plug in a sensor first, like the distance, light or temperature sensor.';

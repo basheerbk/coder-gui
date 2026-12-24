@@ -104,6 +104,8 @@ describe('moving a project of the older board', () => {
 
 const KEY = 'tb_beginner_project:local';
 const COPY = 'tb_beginner_project_old:local';
+// Its own place, now that there can be several.
+const PLACE = 'tb_beginner_saved:local:first1';
 
 /** A project as Studio saved it for the older board: at first without a board, later with its name. */
 const doorAlarm = more => JSON.stringify(Object.assign({
@@ -147,6 +149,10 @@ beforeEach(() => {
             },
             removeItem: k => {
                 delete data[k];
+            },
+            key: i => Object.keys(data)[i],
+            get length () {
+                return Object.keys(data).length;
             }
         },
         configurable: true,
@@ -169,7 +175,8 @@ describe('opening a saved project of the older board', () => {
 
             // Saved now, it is a project for this board like any other.
             saveProject(null, project);
-            expect(JSON.parse(data[KEY]).board).toBe(board.id);
+            expect(JSON.parse(data[PLACE]).board).toBe(board.id);
+            expect(data[KEY]).toBe(saved);
             expect(loadProject(null)).toMatchObject({moved: null, connections: project.connections});
             expect(data[COPY]).toBe(saved);
         }));
@@ -206,7 +213,8 @@ describe('opening a saved project of the older board', () => {
             loadProject(email);
         });
         forgetProject('A@b.c');
-        expect(Object.keys(data).sort()).toEqual(['tb_beginner_project:d@e.f', 'tb_beginner_project_old:d@e.f']);
+        expect(Object.keys(data).sort()).toEqual(['tb_beginner_last:d@e.f', 'tb_beginner_project:d@e.f',
+            'tb_beginner_project_old:d@e.f', 'tb_beginner_saved:d@e.f:first1']);
     });
 });
 
@@ -262,7 +270,7 @@ describe('what the student sees', () => {
         act(() => {
             jest.runTimersToTime(600);
         });
-        expect(JSON.parse(data[KEY])).toMatchObject({board: board.id, projectName: 'Alarm 2'});
+        expect(JSON.parse(data[PLACE])).toMatchObject({board: board.id, projectName: 'Alarm 2'});
         close();
         open();
         expect(studio.projectName).toBe('Alarm 2');

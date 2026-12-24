@@ -146,7 +146,7 @@ describe('what goes where', () => {
         });
         ['soil', 'mq2'].forEach(id => expect([id, fits(id)]).toEqual([id, ['A1', 'A2']]));
         expect(fits('l293d')).toEqual(['MD']);
-        expect(compatibilityHint(portById('A1'), moduleById('servo'))).toBe('The Servo Motor goes into D1, D2 or D3');
+        expect(compatibilityHint(portById('A1'), moduleById('servo'))).toBe('The Servo goes into D1, D2 or D3');
     });
 
     test('I2C parts use both jacks, then share the first', () => {
@@ -174,7 +174,7 @@ describe('what goes where', () => {
         expect(pickPortForModule(led, jacks)).toBe('USR');
         expect(pickPortForModule(led, Object.assign({USR: true}, jacks))).toBeNull();
         expect(compatibilityHint(portById('A1'), btn))
-            .toBe('The Push Button goes into D1, D2 or D3, or use BOOT on the board');
+            .toBe('The Button goes into D1, D2 or D3, or use BOOT on the board');
         expect(compatibilityHint(portById('BTN'), null)).toBe('BOOT: the button on the board');
         // Nothing else goes on the light, and Bluetooth goes into no jack.
         expect(board.parts.filter(id => isPortCompatible(portById('USR'), moduleById(id)))).toEqual(['led']);
@@ -259,7 +259,7 @@ describe('in Studio', () => {
     test('a wrong jack is explained, the right one is used, and a ready-made project is wired', () => {
         act(() => api.selectModule('servo'));
         act(() => api.connectToPort('A1'));
-        expect(api.wireHint).toBe('The Servo Motor goes into D1, D2 or D3');
+        expect(api.wireHint).toBe('The Servo goes into D1, D2 or D3');
         act(() => api.connectToPort('D2'));
         expect(api.connections).toMatchObject([{moduleId: 'servo', portId: 'D2', pin: '14'}]);
         expect(api.generatedCode).toContain('tinkerbit.Servo("D2")');
@@ -290,7 +290,7 @@ describe('in Studio', () => {
             .toEqual([['btn', 'D1', '17'], ['led', 'D2', '14'], ['led', 'D3', '39']]);
         expect(api.generatedCode).toContain('btn = tinkerbit.Button("D1")');
         plug('btn', 'USR');
-        expect(api.wireHint).toBe('The Push Button goes into D1, D2 or D3, or use BOOT on the board');
+        expect(api.wireHint).toBe('The Button goes into D1, D2 or D3, or use BOOT on the board');
         expect(api.connections.length).toBe(3);
     });
 

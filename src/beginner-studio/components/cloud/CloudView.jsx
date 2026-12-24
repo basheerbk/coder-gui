@@ -23,8 +23,8 @@ const Card = ({K, children, style}) => (
     <div
         style={Object.assign({
             background: K.panel,
-            border: `1px solid ${K.border}`,
-            borderRadius: 14,
+            border: `1.5px solid ${K.border}`,
+            borderRadius: 18,
             padding: 18
         }, style)}
     >
@@ -41,9 +41,10 @@ const Item = ({K, n, state, title, summary, onChange, changeLabel, children}) =>
             aria-current={open ? 'step' : undefined}
             style={{
                 background: K.panel,
-                border: `1px solid ${open ? K.accent : K.border}`,
-                borderRadius: 14,
-                padding: '14px 16px',
+                border: open ? `2px solid ${K.ink}` : `1.5px solid ${K.border}`,
+                boxShadow: open ? K.shadow : 'none',
+                borderRadius: 18,
+                padding: open ? '16px 18px' : '14px 18px',
                 display: 'flex',
                 gap: 12,
                 alignItems: 'flex-start'
@@ -53,13 +54,14 @@ const Item = ({K, n, state, title, summary, onChange, changeLabel, children}) =>
                 aria-hidden="true"
                 style={{
                     flex: 'none',
-                    width: 26,
-                    height: 26,
-                    borderRadius: 13,
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
                     marginTop: 1,
                     background: done ? K.green : (open ? K.accent : K.surface),
-                    color: done || open ? '#fff' : K.dim,
-                    fontSize: 13,
+                    color: done || open ? K.onAccent : K.dim,
+                    fontFamily: K.fontDisplay,
+                    fontSize: 15,
                     fontWeight: 800,
                     display: 'flex',
                     alignItems: 'center',
@@ -70,7 +72,7 @@ const Item = ({K, n, state, title, summary, onChange, changeLabel, children}) =>
             </span>
             <div style={{flex: 1, minWidth: 0}}>
                 <div style={{display: 'flex', alignItems: 'baseline', gap: 10, justifyContent: 'space-between', flexWrap: 'wrap'}}>
-                    <span style={{fontWeight: 700, fontSize: 15, color: state === 'waiting' ? K.dim : K.text}}>
+                    <span style={{fontFamily: K.fontDisplay, fontWeight: 700, fontSize: 17, color: state === 'waiting' ? K.dim : K.text}}>
                         {done && summary ? summary : title}
                         <span style={{position: 'absolute', width: 1, height: 1, overflow: 'hidden'}}>{done ? ' (done)' : ''}</span>
                     </span>
@@ -78,7 +80,7 @@ const Item = ({K, n, state, title, summary, onChange, changeLabel, children}) =>
                         <button
                             type="button"
                             onClick={onChange}
-                            style={{border: 'none', background: 'transparent', color: K.accent, fontWeight: 700, fontSize: 13, cursor: 'pointer', padding: 4}}
+                            style={{border: 'none', background: 'transparent', color: K.accent, fontWeight: 700, fontSize: 15, cursor: 'pointer', padding: '6px 4px', minHeight: 32}}
                         >
                             {changeLabel || 'Change'}
                         </button>
@@ -107,7 +109,7 @@ const NameRow = ({K, s, controlKey, saved, onSave}) => {
     };
     return (
         <div style={{display: 'grid', gridTemplateColumns: 'minmax(0, 150px) minmax(0, 1fr) 52px', gap: 10, alignItems: 'center'}}>
-            <label htmlFor={id} style={{fontSize: 13, color: K.sub}}>{blockName(controlKey).replace(/\s*\(.*\)$/, '')}</label>
+            <label htmlFor={id} style={{fontSize: 14, color: K.sub}}>{blockName(controlKey).replace(/\s*\(.*\)$/, '')}</label>
             <input
                 id={id}
                 value={text}
@@ -125,7 +127,7 @@ const NameRow = ({K, s, controlKey, saved, onSave}) => {
                 }}
                 style={Object.assign({}, s.input, {marginTop: 0})}
             />
-            <span aria-live="polite" style={{fontSize: 12, color: K.green}}>{note}</span>
+            <span aria-live="polite" style={{fontSize: 13, color: K.green}}>{note}</span>
         </div>
     );
 };
@@ -134,9 +136,9 @@ const NameRow = ({K, s, controlKey, saved, onSave}) => {
 const NamesCard = ({K, w, controls}) => {
     const s = ui(K);
     return (
-        <section aria-label="Names on your phone" style={{background: K.panel, border: `1px solid ${K.border}`, borderRadius: 14, padding: '14px 16px'}}>
-            <div style={{fontWeight: 700, fontSize: 15, color: K.text}}>Names on your phone</div>
-            <div style={{fontSize: 13, color: K.sub, margin: '4px 0 12px', lineHeight: 1.5}}>
+        <section aria-label="Names on your phone" style={{background: K.panel, border: `1.5px solid ${K.border}`, borderRadius: 18, padding: '16px 18px'}}>
+            <div style={{fontFamily: K.fontDisplay, fontWeight: 700, fontSize: 17, color: K.text}}>Names on your phone</div>
+            <div style={{fontSize: 14, color: K.sub, margin: '4px 0 12px', lineHeight: 1.5}}>
                 Give each dashboard control a name, like “Pump” or “Fan speed”. Your phone shows it at once.
             </div>
             <div style={{display: 'grid', gap: 8}}>
@@ -165,16 +167,16 @@ const LiveCard = ({K, w, titleFor}) => {
         <div style={{display: 'grid', gap: 14}}>
             <Card K={K}>
                 <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12}}>
-                    <span style={{fontSize: 12, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: K.dim}}>Live now</span>
+                    <span style={{fontSize: 13, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: K.accent}}>Live now</span>
                     {device ? (
                         <span
                             style={{
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: 700,
                                 padding: '3px 10px',
                                 borderRadius: 999,
-                                background: online ? `${K.green}26` : K.surface,
-                                color: online ? K.green : K.sub
+                                background: online ? (K.greenSoft) : (K.offSoft),
+                                color: online ? (K.greenText) : K.sub
                             }}
                         >
                             {statusText(device)}
@@ -184,28 +186,28 @@ const LiveCard = ({K, w, titleFor}) => {
                 {readings.length || controls.length ? (
                     <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8}}>
                         {readings.map(r => (
-                            <div key={r.key} style={{background: K.surface, borderRadius: 10, padding: '10px 12px', minWidth: 0}}>
-                                <div style={{fontSize: 12, color: K.sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{nameOf(r.key)}</div>
-                                <div style={{fontSize: 20, fontWeight: 700, color: K.text}}>{formatValue(r.value, KNOWN_UNITS[r.key])}</div>
+                            <div key={r.key} style={{background: K.surface, borderRadius: 14, padding: '10px 12px', minWidth: 0}}>
+                                <div style={{fontSize: 13, color: K.sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{nameOf(r.key)}</div>
+                                <div style={{fontFamily: K.fontDisplay, fontSize: 22, fontWeight: 700, color: K.text}}>{formatValue(r.value, KNOWN_UNITS[r.key])}</div>
                             </div>
                         ))}
                         {controls.map(c => (
-                            <div key={c.key} style={{background: K.surface, borderRadius: 10, padding: '10px 12px', minWidth: 0}}>
-                                <div style={{fontSize: 12, color: K.sub}}>{nameOf(c.key)}</div>
-                                <div style={{fontSize: 16, fontWeight: 700, color: K.text}}>
+                            <div key={c.key} style={{background: K.surface, borderRadius: 14, padding: '10px 12px', minWidth: 0}}>
+                                <div style={{fontSize: 13, color: K.sub}}>{nameOf(c.key)}</div>
+                                <div style={{fontSize: 18, fontWeight: 700, color: K.text}}>
                                     {c.kind === 'switch' ? (c.value ? 'On' : 'Off') : c.value}
                                 </div>
                             </div>
                         ))}
                     </div>
                 ) : (
-                    <div style={{fontSize: 13, color: K.sub, lineHeight: 1.5}}>
+                    <div style={{fontSize: 14, color: K.sub, lineHeight: 1.5}}>
                         {device && device.lastSeen ? 'No readings yet.' : 'Readings show up here once the board is online.'}
                     </div>
                 )}
             </Card>
             <Card K={K}>
-                <div style={{fontWeight: 700, fontSize: 15, color: K.text, marginBottom: 10}}>Open it on your phone</div>
+                <div style={{fontFamily: K.fontDisplay, fontWeight: 700, fontSize: 17, color: K.text, marginBottom: 10}}>Open it on your phone</div>
                 <PhoneLink K={K} id={deviceId} name={name} />
             </Card>
         </div>
@@ -252,8 +254,8 @@ const CloudPanel = ({K, w, step, error, cloudLive}) => {
         <div style={{display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start', maxWidth: 1040, margin: '0 auto'}}>
             <div style={{flex: '1 1 460px', maxWidth: 640, minWidth: 0, display: 'grid', gap: 14}}>
                 <div>
-                    <h2 style={{margin: 0, fontSize: 22, color: K.text}}>Cloud</h2>
-                    <div style={{fontSize: 14, color: K.sub, marginTop: 4}}>
+                    <h2 style={{margin: 0, fontFamily: K.fontDisplay, fontSize: 30, fontWeight: 700, letterSpacing: '-0.01em', color: K.text}}>Cloud</h2>
+                    <div style={{fontSize: 16, color: K.sub, marginTop: 4}}>
                         Your phone can see this board’s readings and control it, over WiFi.
                     </div>
                 </div>
@@ -294,8 +296,8 @@ const CloudPanel = ({K, w, step, error, cloudLive}) => {
                 </ol>
                 {home && controls.length ? <NamesCard K={K} w={w} controls={controls} /> : null}
                 {setUp ? (
-                    <details style={{fontSize: 13, color: K.sub}}>
-                        <summary style={{cursor: 'pointer', minHeight: 28}}>Board key and other settings</summary>
+                    <details style={{fontSize: 15, color: K.sub}}>
+                        <summary style={{cursor: 'pointer', minHeight: 28, fontWeight: 600}}>Board key and other settings</summary>
                         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10}}>
                             <Button K={K} disabled={Boolean(w.busy)} onClick={w.newKeyAndUpload}>Make a new key</Button>
                             <Button K={K} onClick={w.unlink}>Unlink this project</Button>
@@ -353,7 +355,7 @@ const CloudView = () => {
 
     let content;
     if (phase === 'loading' || !step) {
-        content = <div style={{fontSize: 13, color: K.sub, textAlign: 'center'}}>Opening Cloud…</div>;
+        content = <div style={{fontSize: 14, color: K.sub, textAlign: 'center'}}>Opening Cloud…</div>;
     } else if (phase === 'signed_out') {
         content = message(
             'Sign in to use Cloud',
@@ -396,7 +398,7 @@ const CloudView = () => {
     return (
         <main
             aria-label="Cloud"
-            style={{flex: 1, minHeight: 0, overflow: 'auto', background: K.canvas}}
+            style={{flex: 1, minHeight: 0, overflow: 'auto', background: K.bg, color: K.text, fontFamily: K.fontBody}}
         >
             {content ? (
                 <div style={{maxWidth: 820, margin: '0 auto', padding: '20px 16px 40px'}}>

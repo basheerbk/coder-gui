@@ -52,8 +52,8 @@ const Section = ({K, n, title, done, dim, aside, children}) => (
                     borderRadius: 12,
                     flexShrink: 0,
                     background: done ? K.green : (dim ? K.dim : K.accent),
-                    color: '#fff',
-                    fontSize: 12,
+                    color: K.onAccent,
+                    fontSize: 13,
                     fontWeight: 800,
                     display: 'flex',
                     alignItems: 'center',
@@ -62,7 +62,7 @@ const Section = ({K, n, title, done, dim, aside, children}) => (
             >
                 {done ? '✓' : n}
             </span>
-            <h3 style={{fontSize: 15, fontWeight: 800, margin: 0, flex: 1, color: K.text}}>{title}</h3>
+            <h3 style={{fontSize: 16, fontWeight: 800, margin: 0, flex: 1, color: K.text}}>{title}</h3>
             {aside}
         </div>
         {children}
@@ -82,7 +82,7 @@ const LinkButton = ({K, onClick, children, danger}) => (
 /** How hard the sensor is moving, with the line a move has to cross. */
 const MoveMeter = ({K, level}) => (
     <div style={{marginTop: 10}}>
-        <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 11, color: K.dim, marginBottom: 4}}>
+        <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 13, color: K.dim, marginBottom: 4}}>
             <span>Still</span>
             <span>A move starts at the line</span>
         </div>
@@ -103,7 +103,7 @@ const MoveMeter = ({K, level}) => (
 const LiveValues = ({K, inputs, f}) => (
     <div style={{display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10}}>
         {inputs.map((input, i) => (
-            <span key={input.name} style={{fontSize: 12, background: K.surface, borderRadius: 999, padding: '4px 10px', color: K.sub}}>
+            <span key={input.name} style={{fontSize: 13, background: K.surface, borderRadius: 999, padding: '4px 10px', color: K.sub}}>
                 {`${input.label}: `}
                 <b style={{color: K.text}}>{f ? Math.round(f[i] * 10) / 10 : '…'}</b>
             </span>
@@ -140,7 +140,7 @@ const RenameForm = ({K, thing, things, onSave, onCancel}) => {
             />
             <Button K={K} kind="primary" type="submit">Save</Button>
             <Button K={K} onClick={onCancel}>Cancel</Button>
-            {error ? <div role="alert" style={{fontSize: 12, color: K.red, width: '100%'}}>{error}</div> : null}
+            {error ? <div role="alert" style={{fontSize: 13, color: K.red, width: '100%'}}>{error}</div> : null}
         </form>
     );
 };
@@ -284,17 +284,17 @@ const AiPage = () => {
                                 padding: 14,
                                 borderRadius: 12,
                                 border: `2px solid ${chosen ? K.accent : K.border}`,
-                                background: chosen ? `${K.accent}14` : K.surface,
+                                background: chosen ? `${K.accent}14` : K.panel,
                                 color: K.text,
                                 cursor: 'pointer',
                                 fontFamily: 'inherit'
                             }}
                         >
-                            <span style={{display: 'block', fontSize: 14, fontWeight: 800, marginBottom: 4}}>{k.label}</span>
-                            <span style={{display: 'block', fontSize: 12, color: K.sub, lineHeight: 1.45}}>{k.blurb}</span>
-                            <span style={{display: 'block', fontSize: 11, marginTop: 8, color: missing ? K.orange : K.green, fontWeight: 700}}>
+                            <span style={{display: 'block', fontSize: 15, fontWeight: 800, marginBottom: 4}}>{k.label}</span>
+                            <span style={{display: 'block', fontSize: 13, color: K.sub, lineHeight: 1.45}}>{k.blurb}</span>
+                            <span style={{display: 'block', fontSize: 13, marginTop: 8, color: missing ? K.orange : K.green, fontWeight: 700}}>
                                 {missing ?
-                                    (k.id === 'motion' ? 'Needs the MPU6050 motion sensor' : 'Needs a sensor on the board') :
+                                    (k.id === 'motion' ? 'Needs the motion sensor' : 'Needs a sensor on the board') :
                                     '✓ Your parts are ready'}
                             </span>
                         </button>
@@ -304,7 +304,7 @@ const AiPage = () => {
         );
     } else {
         kindBody = (
-            <div style={{fontSize: 13, color: K.sub, lineHeight: 1.5}}>
+            <div style={{fontSize: 14, color: K.sub, lineHeight: 1.5}}>
                 {kindInfo.blurb}
                 {kind === 'sensors' && inputs.length ? ` It uses: ${inputs.map(i => i.label).join(', ')}.` : ''}
             </div>
@@ -337,7 +337,7 @@ const AiPage = () => {
     } else if (upload.busy) {
         boardBody = (
             <div>
-                <div style={{fontSize: 13, color: K.text, marginBottom: 6}}>{upload.message || 'Working…'}</div>
+                <div style={{fontSize: 14, color: K.text, marginBottom: 6}}>{upload.message || 'Working…'}</div>
                 {typeof upload.progress === 'number' ? (
                     <div style={{height: 6, borderRadius: 3, background: K.border, overflow: 'hidden'}}>
                         <div style={{height: '100%', width: `${Math.max(0, Math.min(100, upload.progress))}%`, background: K.accent}} />
@@ -355,7 +355,7 @@ const AiPage = () => {
     } else if (boardReady) {
         boardBody = (
             <div>
-                <div style={{fontSize: 13, color: K.green, fontWeight: 700}}>
+                <div style={{fontSize: 14, color: K.green, fontWeight: 700}}>
                     {kind === 'motion' ? '✓ Your board is sending moves from the motion sensor' : '✓ Your board is sending sensor readings'}
                 </div>
                 <div style={Object.assign({}, s.small, {marginTop: 4})}>
@@ -422,7 +422,7 @@ const AiPage = () => {
                 <p style={s.lead}>{how}</p>
                 {recordingThis ? (
                     <div style={{display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap'}}>
-                        <span role="status" style={{fontSize: 15, fontWeight: 800, color: K.red}}>
+                        <span role="status" style={{fontSize: 16, fontWeight: 800, color: K.red}}>
                             {`● Recording ${recording.got} of ${recording.target}`}
                         </span>
                         <Button K={K} onClick={recorder.stop}>Stop</Button>
@@ -498,7 +498,7 @@ const AiPage = () => {
             <div>
                 {check ? (
                     <div style={{marginBottom: 12}}>
-                        <div style={{fontSize: 13, color: K.text, fontWeight: 700}}>
+                        <div style={{fontSize: 14, color: K.text, fontWeight: 700}}>
                             {`Tested on examples it had not seen: ${check.right} of ${check.total} right`}
                         </div>
                         <ul style={{listStyle: 'none', padding: 0, margin: '6px 0 0', display: 'grid', gap: 4}}>
@@ -509,7 +509,7 @@ const AiPage = () => {
                                     return other ? `${other.name} ${row.mixedWith[id]}×` : null;
                                 }).filter(Boolean);
                                 return (
-                                    <li key={t.id} style={{fontSize: 12, color: K.sub}}>
+                                    <li key={t.id} style={{fontSize: 13, color: K.sub}}>
                                         <b style={{color: K.text}}>{t.name}</b>
                                         {`: ${row.right} of ${row.total}`}
                                         {mixed.length ? ` (mixed up with ${mixed.join(', ')})` : ''}
@@ -540,7 +540,7 @@ const AiPage = () => {
                         textAlign: 'center'
                     }}
                 >
-                    <div style={{fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: 'uppercase', color: K.dim}}>
+                    <div style={{fontSize: 13, fontWeight: 800, letterSpacing: 0.6, textTransform: 'uppercase', color: K.dim}}>
                         The AI thinks it is
                     </div>
                     <div style={{fontSize: 28, fontWeight: 800, color: boardReady && !recording ? K.text : K.dim, marginTop: 4}}>
@@ -583,7 +583,7 @@ const AiPage = () => {
             <div ref={wrapRef} style={{maxWidth: 1400, margin: '0 auto', padding: '16px 16px 40px'}}>
                 <div style={{margin: '0 2px 12px'}}>
                     <h2 style={{fontSize: 18, fontWeight: 800, color: K.text, margin: 0}}>Edge AI</h2>
-                    <div style={{fontSize: 13, color: K.sub, marginTop: 2}}>
+                    <div style={{fontSize: 14, color: K.sub, marginTop: 2}}>
                         Teach your board to recognise things by showing it examples. It runs on the board itself, no internet needed.
                     </div>
                 </div>

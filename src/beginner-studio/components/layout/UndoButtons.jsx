@@ -4,8 +4,8 @@ import {useStudio} from '../../context/StudioContext.jsx';
 
 const ArrowIcon = ({flip}) => (
     <svg
-        width="15"
-        height="15"
+        width="19"
+        height="19"
         viewBox="0 0 24 24"
         aria-hidden="true"
         style={flip ? {transform: 'scaleX(-1)'} : null}
@@ -24,8 +24,8 @@ const ArrowIcon = ({flip}) => (
 const UndoButtons = () => {
     const {undo, redo, canUndo, canRedo, K} = useStudio();
     const style = enabled => ({
-        width: 30,
-        height: 30,
+        width: 38,
+        height: 40,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

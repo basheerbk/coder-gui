@@ -7,7 +7,7 @@ import Modal from '../shared/Modal.jsx';
 
 const Note = ({removed}) => {
     const {K, connections, closeMovedNote} = useStudio();
-    const text = {margin: '0 0 10px', fontSize: 13, lineHeight: 1.5, color: K.text};
+    const text = {margin: '0 0 10px', fontSize: 14, lineHeight: 1.5, color: K.text};
 
     useEffect(() => {
         const onKey = event => {

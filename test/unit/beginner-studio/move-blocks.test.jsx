@@ -100,7 +100,6 @@ describe('in the Code tab', () => {
         act(() => {
             ReactDOM.render(<StudioProvider user={null}><Watch /><CodeView /></StudioProvider>, host);
         });
-        act(() => studio.setBlockPaletteCategory('control'));
         ['wait', 'repeat', 'serial_print'].forEach(type => act(() => studio.addBlock(type, {params: {seconds: 1, count: 2, text: 'hi'}})));
         // Every block is 40 high, one under the other, as the page has no layout here.
         const real = window.HTMLElement.prototype.getBoundingClientRect;

@@ -31,7 +31,7 @@ const PartStep = ({onClose}) => {
                     Cloud and Bluetooth cannot run together.
                     Removing a part also removes its blocks (Undo brings them back).
                     <div style={{display: 'flex', alignItems: 'center', gap: 8, marginTop: 8}}>
-                        <b style={{flex: 1, color: K.text}}>{'Bluetooth (BLE)'}</b>
+                        <b style={{flex: 1, color: K.text}}>{'Bluetooth'}</b>
                         <Button K={K} onClick={() => disconnect(ble.id)}>Remove</Button>
                     </div>
                 </Note>

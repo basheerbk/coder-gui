@@ -12,8 +12,8 @@ const dashboardUrl = id => `${window.location.origin}/iot/d/${encodeURIComponent
 
 const Mark = ({K, state}) => {
     const look = {
-        done: {bg: K.green, fg: '#fff', text: '✓'},
-        failed: {bg: K.red, fg: '#fff', text: '!'},
+        done: {bg: K.green, fg: K.onAccent, text: '✓'},
+        failed: {bg: K.red, fg: K.onAccent, text: '!'},
         active: {bg: `${K.accent}33`, fg: K.accent, text: '•'},
         waiting: {bg: K.surface, fg: K.dim, text: ''}
     }[state] || {bg: K.surface, fg: K.dim, text: ''};
@@ -27,7 +27,7 @@ const Mark = ({K, state}) => {
                 flexShrink: 0,
                 background: look.bg,
                 color: look.fg,
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: 800,
                 display: 'flex',
                 alignItems: 'center',
@@ -104,7 +104,7 @@ const LiveStep = ({w}) => {
                         style={{display: 'flex', alignItems: 'center', gap: 10}}
                     >
                         <Mark K={K} state={step.state} />
-                        <span style={{fontSize: 14, color: step.state === 'waiting' ? K.dim : K.text}}>{step.label}</span>
+                        <span style={{fontSize: 15, color: step.state === 'waiting' ? K.dim : K.text}}>{step.label}</span>
                     </li>
                 ))}
             </ol>
@@ -127,7 +127,7 @@ const PhoneLink = ({K, id, name}) => {
     return (
         <div style={{display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap'}}>
             <QrCode text={url} label={`QR code that opens the dashboard for ${name}`} />
-            <div style={{flex: '1 1 180px', fontSize: 13, color: K.sub, lineHeight: 1.5}}>
+            <div style={{flex: '1 1 180px', fontSize: 14, color: K.sub, lineHeight: 1.5}}>
                 <div>Sign in on your phone with the same account.</div>
                 {isLocalHost() ? (
                     <div style={{color: K.orange, marginTop: 6}}>

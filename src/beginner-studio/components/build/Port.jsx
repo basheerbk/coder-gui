@@ -10,10 +10,11 @@ const OPEN_ROTATE = {W: 0, E: 180, N: 90, S: -90};
 const labelWidth = port => Math.max(32, (String(port.label).length * 8) + 14);
 
 /** Coloured name chip centred on (cx, cy). */
-const PortLabel = ({port, cx, cy, color, K, opacity = 1}) => {
+const PortLabel = ({port, cx, cy, color, K, opacity = 1, quiet = false}) => {
     const chipW = labelWidth(port);
     return (
         <g
+            className={quiet ? 'tb-quiet' : null}
             opacity={opacity}
             style={{pointerEvents: 'none'}}
         >
@@ -158,6 +159,8 @@ const Port = ({
     const color = portColor(port, K);
     const opacity = occupied || compatible ? 1 : (dimmed ? 0.2 : 0.92);
     const moduleDef = selectedModule ? moduleById(selectedModule) : null;
+    // Its name shows while it is in use, fits the part in hand, or is pointed at.
+    const quiet = !occupied && !compatible;
     const title = portTitle(port, {occupied, compatible, dimmed, moduleDef});
     const fp = pos.footprint;
     const onboard = port.kind === 'onboard';
@@ -180,10 +183,11 @@ const Port = ({
     if (onboard) {
         const lit = compatible || occupied;
         return (
-            <g opacity={opacity}>
+            <g opacity={opacity} className="tb-port">
                 <g {...handlers}>
                     <title>{title}</title>
                     <rect
+                        className={quiet ? 'tb-quiet' : null}
                         x={fp.x - 4}
                         y={fp.y - 4}
                         width={fp.w + 8}
@@ -202,13 +206,13 @@ const Port = ({
                     </rect>
                     {flash}
                 </g>
-                <PortLabel port={port} cx={label.cx} cy={label.cy} color={color} K={K} />
+                <PortLabel port={port} cx={label.cx} cy={label.cy} color={color} K={K} quiet={quiet} />
             </g>
         );
     }
 
     return (
-        <g opacity={opacity}>
+        <g opacity={opacity} className="tb-port">
             <g {...handlers}>
                 <title>{title}</title>
                 <rect x={fp.x - 8} y={fp.y - 8} width={fp.w + 16} height={fp.d + 16} fill="transparent" />
@@ -233,7 +237,7 @@ const Port = ({
                     <JackArt gid={`sock-${port.id}`} D={pos.D} Wd={pos.Wd} color={color} occupied={occupied} />
                 </g>
             </g>
-            <PortLabel port={port} cx={label.cx} cy={label.cy} color={color} K={K} />
+            <PortLabel port={port} cx={label.cx} cy={label.cy} color={color} K={K} quiet={quiet} />
         </g>
     );
 };

@@ -33,6 +33,7 @@ const useUndoHistory = (state, setState) => {
         past: [],
         future: [],
         last: snapshot(state),
+        projectId: state.projectId,
         lastAt: 0,
         restoring: false
     });
@@ -44,6 +45,12 @@ const useUndoHistory = (state, setState) => {
     useEffect(() => {
         const h = history.current;
         const snap = snapshot(state);
+        if (h.projectId !== state.projectId) {
+            // Another project: its steps start here. The one before is in My projects.
+            Object.assign(h, {past: [], future: [], last: snap, lastAt: 0, restoring: false, projectId: state.projectId});
+            sync();
+            return;
+        }
         if (sameSnap(snap, h.last)) {
             return;
         }
@@ -63,7 +70,7 @@ const useUndoHistory = (state, setState) => {
         h.last = snap;
         h.lastAt = now;
         sync();
-    }, [state.connections, state.program, state.ai]);
+    }, [state.projectId, state.connections, state.program, state.ai]);
 
     const restore = useCallback((from, to) => {
         const h = history.current;

@@ -205,7 +205,7 @@ const BlockDragProvider = ({children}) => {
                         borderRadius: 12,
                         background: drag.meta.color,
                         color: '#fff',
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: 800,
                         whiteSpace: 'nowrap',
                         boxShadow: '0 10px 24px rgba(0,0,0,0.35)'

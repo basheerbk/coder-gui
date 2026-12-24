@@ -107,7 +107,7 @@ const UpdateBoardDialog = ({onClose}) => {
     const button = {
         borderRadius: 9,
         padding: '8px 16px',
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: 600,
         cursor: 'pointer'
     };
@@ -152,14 +152,14 @@ const UpdateBoardDialog = ({onClose}) => {
                 >
                     {'Update board'}
                 </h2>
-                <p style={{margin: '0 0 14px', fontSize: 13, color: K.sub, lineHeight: 1.5}}>
+                <p style={{margin: '0 0 14px', fontSize: 14, color: K.sub, lineHeight: 1.5}}>
                     {'Puts the TinkerBit firmware (MicroPython 1.24.1 with the TinkerBit library and Cloud) ' +
                         'on your board. Takes about a minute. The program on the board and its Cloud ' +
                         'settings are erased.'}
                 </p>
                 <div
                     role="status"
-                    style={{padding: 10, borderRadius: 10, background: K.surface, fontSize: 13, lineHeight: 1.45}}
+                    style={{padding: 10, borderRadius: 10, background: K.surface, fontSize: 14, lineHeight: 1.45}}
                 >
                     <div style={{color: tone === K.sub ? K.text : tone, fontWeight: 600}}>{status}</div>
                     {tip ? <div style={{marginTop: 6, color: K.sub}}>{tip}</div> : null}
@@ -196,7 +196,7 @@ const UpdateBoardDialog = ({onClose}) => {
                         <button
                             type="button"
                             onClick={connectHere}
-                            style={Object.assign({}, button, {border: 'none', background: K.accent, color: '#fff'})}
+                            style={Object.assign({}, button, {border: 'none', background: K.accent, color: K.onAccent})}
                         >
                             {'Connect board'}
                         </button>
@@ -209,7 +209,7 @@ const UpdateBoardDialog = ({onClose}) => {
                             style={Object.assign({}, button, {
                                 border: 'none',
                                 background: K.accent,
-                                color: '#fff',
+                                color: K.onAccent,
                                 fontWeight: 700,
                                 cursor: installing || checking ? 'wait' : 'pointer',
                                 opacity: installing || checking ? 0.7 : 1

@@ -1,19 +1,11 @@
 import React from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
+import buttonStyle from '../shared/buttonStyle';
 
 const PanelToggles = () => {
     const {showCodePanel, setShowCodePanel, showSerial, setShowSerial, K} = useStudio();
-    const chip = active => ({
-        border: `1px solid ${active ? K.accent : K.border}`,
-        background: active ? `${K.accent}22` : K.surface,
-        color: active ? K.accent : K.sub,
-        borderRadius: 8,
-        padding: '5px 10px',
-        fontSize: 11,
-        fontWeight: 600,
-        cursor: 'pointer'
-    });
+    const chip = active => Object.assign(buttonStyle(K, 'quiet', false, true), active ? {borderColor: K.accent, color: K.accent, background: K.lilac} : null);
     return (
         <>
             <button

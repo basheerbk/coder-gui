@@ -14,8 +14,8 @@ const itemStyle = (K, color) => ({
     background: 'transparent',
     color: color || K.text,
     borderRadius: 6,
-    padding: '9px 10px',
-    fontSize: 13,
+    padding: '11px 12px',
+    fontSize: 14,
     cursor: 'pointer',
     textDecoration: 'none',
     boxSizing: 'border-box',
@@ -48,7 +48,7 @@ const Avatar = ({user, size, K}) => {
                 height: size,
                 borderRadius: '50%',
                 background: K.accent,
-                color: '#fff',
+                color: K.onAccent,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -127,8 +127,8 @@ const AccountMenu = () => {
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
                 style={{
-                    width: user ? 34 : 32,
-                    height: user ? 34 : 32,
+                    width: 40,
+                    height: 40,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -141,9 +141,9 @@ const AccountMenu = () => {
                 }}
             >
                 {user ? (
-                    <Avatar user={user} size={28} K={K} />
+                    <Avatar user={user} size={32} K={K} />
                 ) : (
-                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="5" cy="12" r="1.8" fill="currentColor" />
                         <circle cx="12" cy="12" r="1.8" fill="currentColor" />
                         <circle cx="19" cy="12" r="1.8" fill="currentColor" />
@@ -173,11 +173,11 @@ const AccountMenu = () => {
                             <div style={{display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px 8px'}}>
                                 <Avatar user={user} size={36} K={K} />
                                 <div style={{minWidth: 0, flex: 1}}>
-                                    <div title={name} style={Object.assign({fontSize: 13, fontWeight: 700, color: K.text}, ellipsis)}>
+                                    <div title={name} style={Object.assign({fontSize: 14, fontWeight: 700, color: K.text}, ellipsis)}>
                                         {name}
                                     </div>
                                     {user.email && user.email !== name ? (
-                                        <div title={user.email} style={Object.assign({fontSize: 12, color: K.dim}, ellipsis)}>
+                                        <div title={user.email} style={Object.assign({fontSize: 13, color: K.dim}, ellipsis)}>
                                             {user.email}
                                         </div>
                                     ) : null}

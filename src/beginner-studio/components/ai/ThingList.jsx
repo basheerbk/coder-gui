@@ -4,7 +4,7 @@ import {AI_LIMITS, thingNameProblem} from '../../domain/ai/aiKinds';
 import {Note, ui} from '../cloud/wizardUi.jsx';
 
 const SectionLabel = ({K, children}) => (
-    <div style={{fontSize: 10, fontWeight: 800, letterSpacing: 0.6, textTransform: 'uppercase', color: K.dim, margin: '12px 2px 6px'}}>
+    <div style={{fontSize: 13, fontWeight: 800, letterSpacing: 0.6, textTransform: 'uppercase', color: K.dim, margin: '12px 2px 6px'}}>
         {children}
     </div>
 );
@@ -38,12 +38,12 @@ const ThingRow = ({K, thing, count, selected, recording, onClick}) => {
             }}
         >
             <span style={{display: 'flex', alignItems: 'baseline', gap: 8}}>
-                <span style={{flex: 1, minWidth: 0, fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
+                <span style={{flex: 1, minWidth: 0, fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
                     {thing.name}
                 </span>
-                {enough ? <span aria-hidden="true" style={{color: K.green, fontWeight: 800, fontSize: 12}}>✓</span> : null}
+                {enough ? <span aria-hidden="true" style={{color: K.green, fontWeight: 800, fontSize: 13}}>✓</span> : null}
             </span>
-            <span style={{display: 'block', fontSize: 11, color: recording ? K.red : K.dim, margin: '2px 0 5px'}}>{sub}</span>
+            <span style={{display: 'block', fontSize: 13, color: recording ? K.red : K.dim, margin: '2px 0 5px'}}>{sub}</span>
             <span aria-hidden="true" style={{display: 'block', height: 4, borderRadius: 2, background: K.border, overflow: 'hidden'}}>
                 <span style={{display: 'block', height: '100%', width: `${fill * 100}%`, background: enough ? K.green : K.accent}} />
             </span>
@@ -67,7 +67,7 @@ const AddThing = ({K, things, placeholder, onAdd, startOpen}) => {
         return (
             <button
                 type="button"
-                style={Object.assign({}, s.link, {margin: '10px 2px 0', fontSize: 13, textDecoration: 'none', fontWeight: 700})}
+                style={Object.assign({}, s.link, {margin: '10px 2px 0', fontSize: 14, textDecoration: 'none', fontWeight: 700})}
                 onClick={() => setOpen(true)}
             >
                 {'+ Add a thing'}
@@ -104,7 +104,7 @@ const AddThing = ({K, things, placeholder, onAdd, startOpen}) => {
             <div style={{display: 'flex', gap: 8}}>
                 <button
                     type="submit"
-                    style={{flex: 1, border: 'none', background: K.accent, color: '#fff', borderRadius: 9, padding: '8px 12px', fontWeight: 700, fontSize: 13, cursor: 'pointer'}}
+                    style={{flex: 1, border: 'none', background: K.accent, color: K.onAccent, borderRadius: 9, padding: '8px 12px', fontWeight: 700, fontSize: 14, cursor: 'pointer'}}
                 >
                     {'Add'}
                 </button>
@@ -115,13 +115,13 @@ const AddThing = ({K, things, placeholder, onAdd, startOpen}) => {
                             setOpen(false);
                             setError('');
                         }}
-                        style={{border: `1px solid ${K.border}`, background: K.surface, color: K.text, borderRadius: 9, padding: '8px 12px', fontSize: 13, cursor: 'pointer'}}
+                        style={{border: `1px solid ${K.border}`, background: K.surface, color: K.text, borderRadius: 9, padding: '8px 12px', fontSize: 14, cursor: 'pointer'}}
                     >
                         {'Cancel'}
                     </button>
                 ) : null}
             </div>
-            {error ? <div role="alert" style={{fontSize: 12, color: K.red}}>{error}</div> : null}
+            {error ? <div role="alert" style={{fontSize: 13, color: K.red}}>{error}</div> : null}
         </form>
     );
 };
@@ -136,8 +136,8 @@ const ThingList = ({K, kind, things, counts, selected, recordingId, placeholder,
         style={{background: K.panel, border: `1px solid ${K.border}`, borderRadius: 14, padding: '6px 10px 14px'}}
     >
         <div style={{display: 'flex', alignItems: 'baseline', gap: 6, margin: '8px 2px 0'}}>
-            <h2 style={{fontSize: 14, fontWeight: 800, color: K.text, margin: 0, flex: 1}}>What the AI knows</h2>
-            <span style={{fontSize: 11, color: K.dim}}>{`${things.length} of ${AI_LIMITS.maxThings}`}</span>
+            <h2 style={{fontSize: 15, fontWeight: 800, color: K.text, margin: 0, flex: 1}}>What the AI knows</h2>
+            <span style={{fontSize: 13, color: K.dim}}>{`${things.length} of ${AI_LIMITS.maxThings}`}</span>
         </div>
 
         {things.length ? <SectionLabel K={K}>Things you teach it</SectionLabel> : (
@@ -163,12 +163,12 @@ const ThingList = ({K, kind, things, counts, selected, recordingId, placeholder,
 
         <SectionLabel K={K}>Built in</SectionLabel>
         {kind !== 'sensors' ? (
-            <div style={{fontSize: 12, color: K.sub, padding: '2px 2px 6px'}}>
+            <div style={{fontSize: 13, color: K.sub, padding: '2px 2px 6px'}}>
                 <b style={{color: K.text}}>Nothing</b>
                 {': when the sensor is not moving'}
             </div>
         ) : null}
-        <div style={{fontSize: 12, color: K.sub, padding: '2px 2px'}}>
+        <div style={{fontSize: 13, color: K.sub, padding: '2px 2px'}}>
             <b style={{color: K.text}}>Not sure</b>
             {': when it does not look like anything it learned'}
         </div>

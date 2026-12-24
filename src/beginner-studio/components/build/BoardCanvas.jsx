@@ -2,15 +2,31 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {moduleById} from '../../domain/modules';
-import {PORTS, portLinks, portPosition, portUiState, usedPortMap} from '../../domain/ports';
-import {SCENE} from '../../domain/boardLayout';
+import {BOARD, PORTS, portLinks, portPosition, portUiState, usedPortMap} from '../../domain/ports';
 
 import BoardArt from './BoardArt.jsx';
 import ConnectionsLayer, {SceneDefs} from './ConnectionsLayer.jsx';
+import {connectionBox} from './ModuleArt.jsx';
 import Port from './Port.jsx';
 
-/** Screen pixels per world unit: the scene fills the canvas, within limits. */
-const fitScale = (w, h) => Math.max(0.7, Math.min(1.8, Math.min(w / SCENE.w, h / SCENE.h)));
+/** Air around the board and its parts, in world units. */
+const MARGIN = 26;
+
+/** What has to be in view: the board and the parts around it. */
+const frameOf = connections => {
+    const boxes = [BOARD].concat(connections.map(c => connectionBox(c, c.offsetX || 0, c.offsetY || 0)).filter(Boolean));
+    const x = Math.min(...boxes.map(b => b.x)) - MARGIN;
+    const y = Math.min(...boxes.map(b => b.y)) - MARGIN;
+    return {
+        x,
+        y,
+        w: (Math.max(...boxes.map(b => b.x + b.w)) + MARGIN) - x,
+        h: (Math.max(...boxes.map(b => b.y + b.h)) + MARGIN) - y
+    };
+};
+
+/** Screen pixels per world unit: the frame fills the canvas, within limits. */
+const fitScale = (w, h, frame) => Math.max(0.6, Math.min(2.2, Math.min(w / frame.w, h / frame.h)));
 
 /** Zoom is relative to the fitted scale: 1 = fit. */
 const ZOOM_MIN = 0.5;
@@ -18,11 +34,11 @@ const ZOOM_MAX = 3;
 const ZOOM_STEP = 1.2;
 const clampZoom = z => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
 
-const centeredPan = (w, h, zoom = 1) => {
-    const s = fitScale(w, h) * zoom;
+const centeredPan = (w, h, frame, zoom = 1) => {
+    const s = fitScale(w, h, frame) * zoom;
     return {
-        x: (((w / s) - SCENE.w) / 2) - SCENE.x,
-        y: (((h / s) - SCENE.h) / 2) - SCENE.y
+        x: (((w / s) - frame.w) / 2) - frame.x,
+        y: (((h / s) - frame.h) / 2) - frame.y
     };
 };
 
@@ -73,7 +89,12 @@ const BoardCanvas = () => {
     const [dragBend, setDragBend] = useState(null);
 
     const selectedDef = selectedModule ? moduleById(selectedModule) : null;
-    const scale = fitScale(size.w, size.h) * zoom;
+    // Only another set of parts moves the view, not dragging one of them around.
+    const parts = connections.map(c => `${c.id}@${c.portId}`).join();
+    const frame = useMemo(() => frameOf(connections), [parts]);
+    const frameRef = useRef(frame);
+    frameRef.current = frame;
+    const scale = fitScale(size.w, size.h, frame) * zoom;
     const usedPorts = useMemo(() => usedPortMap(connections), [connections]);
     const liveLinks = useMemo(() => portLinks(connections, K), [connections, K]);
 
@@ -85,8 +106,8 @@ const BoardCanvas = () => {
     const zoomTo = useCallback((nextZoom, sx, sy) => {
         const {w, h} = sizeRef.current;
         const z = clampZoom(nextZoom);
-        const oldScale = fitScale(w, h) * zoomRef.current;
-        const newScale = fitScale(w, h) * z;
+        const oldScale = fitScale(w, h, frameRef.current) * zoomRef.current;
+        const newScale = fitScale(w, h, frameRef.current) * z;
         const ax = typeof sx === 'number' ? sx : w / 2;
         const ay = typeof sy === 'number' ? sy : h / 2;
         const p = panRef.current;
@@ -105,7 +126,7 @@ const BoardCanvas = () => {
     const zoomOut = useCallback(() => zoomTo(zoomRef.current / ZOOM_STEP), [zoomTo]);
     const zoomFit = useCallback(() => {
         const {w, h} = sizeRef.current;
-        const centered = centeredPan(w, h, 1);
+        const centered = centeredPan(w, h, frameRef.current, 1);
         zoomRef.current = 1;
         panRef.current = centered;
         userMovedRef.current = false;
@@ -149,6 +170,16 @@ const BoardCanvas = () => {
     }, [zoomIn, zoomOut, zoomFit]);
 
     useEffect(() => {
+        const {w, h} = sizeRef.current;
+        const centered = centeredPan(w, h, frame, 1);
+        zoomRef.current = 1;
+        panRef.current = centered;
+        userMovedRef.current = false;
+        setZoom(1);
+        setPan(centered);
+    }, [frame]);
+
+    useEffect(() => {
         const el = wrapRef.current;
         if (!el || typeof ResizeObserver === 'undefined') {
             return undefined;
@@ -161,7 +192,7 @@ const BoardCanvas = () => {
             sizeRef.current = next;
             setSize(next);
             if (!userMovedRef.current) {
-                const centered = centeredPan(next.w, next.h, zoomRef.current);
+                const centered = centeredPan(next.w, next.h, frameRef.current, zoomRef.current);
                 panRef.current = centered;
                 setPan(centered);
             }
@@ -315,7 +346,7 @@ const BoardCanvas = () => {
                     `radial-gradient(ellipse at 50% 40%, ${K.canvasGlow} 0%, transparent 70%)`,
                     `radial-gradient(circle, ${K.gridDot} 1px, transparent 1.4px)`
                 ].join(', '),
-                backgroundSize: 'auto, 18px 18px',
+                backgroundSize: 'auto, 22px 22px',
                 cursor: dragging ? 'grabbing' : 'grab',
                 userSelect: 'none',
                 touchAction: 'none'
@@ -334,10 +365,10 @@ const BoardCanvas = () => {
                         maxWidth: '90%',
                         background: K.panel,
                         color: K.text,
-                        border: `1px solid ${K.orange}`,
-                        borderRadius: 10,
+                        border: `2px solid ${K.orange}`,
+                        borderRadius: 12,
                         padding: '8px 14px',
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: 600,
                         boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
                         pointerEvents: 'none'
@@ -409,11 +440,11 @@ const ZoomButton = ({K, label, title, disabled, onClick, children, wide}) => (
         onClick={onClick}
         style={{
             font: 'inherit',
-            fontSize: wide ? 11 : 18,
+            fontSize: wide ? 14 : 18,
             fontWeight: 700,
             lineHeight: 1,
-            minWidth: wide ? 48 : 32,
-            height: 32,
+            minWidth: wide ? 56 : 36,
+            height: 36,
             padding: wide ? '0 6px' : 0,
             borderRadius: 8,
             border: 0,

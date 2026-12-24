@@ -26,7 +26,7 @@ const UploadStep = ({w}) => {
     } else if (uploading) {
         body = (
             <div role="status" aria-live="polite">
-                <div style={{fontSize: 14, color: K.text, fontWeight: 600, marginBottom: 8}}>{friendly.text}</div>
+                <div style={{fontSize: 15, color: K.text, fontWeight: 600, marginBottom: 8}}>{friendly.text}</div>
                 <div style={{height: 10, borderRadius: 5, background: K.surface, overflow: 'hidden'}}>
                     <div style={{width: `${pct}%`, height: '100%', background: K.accent, transition: 'width 0.3s'}} />
                 </div>
@@ -60,7 +60,7 @@ const UploadStep = ({w}) => {
                         </svg>
                     )}
                 </div>
-                <div style={{fontSize: 13, color: K.sub, lineHeight: 1.5}}>
+                <div style={{fontSize: 14, color: K.sub, lineHeight: 1.5}}>
                     {connected ?
                         'Your board is plugged in. Press Upload to send the program with your WiFi and Cloud key.' :
                         'Plug your board into this computer with the USB cable, then press Connect board and pick it in the list.'}

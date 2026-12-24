@@ -97,7 +97,7 @@ const BoardStep = ({w}) => {
                 <button
                     type="button"
                     onClick={() => setShowList(true)}
-                    style={{border: 'none', background: 'transparent', color: K.accent, fontWeight: 700, fontSize: 13, padding: '8px 0', cursor: 'pointer'}}
+                    style={{border: 'none', background: 'transparent', color: K.accent, fontWeight: 700, fontSize: 14, padding: '8px 0', cursor: 'pointer'}}
                 >
                     Use a board I already have ({devices.length})
                 </button>
@@ -105,20 +105,20 @@ const BoardStep = ({w}) => {
 
             {devices.length && (showList || atLimit) ? (
                 <div role="radiogroup" aria-label="Your Cloud boards" style={{display: 'grid', gap: 6, marginTop: 10}}>
-                    {atLimit ? null : row(NEW, <span style={{fontSize: 14, color: K.text}}>A new board for this project</span>)}
+                    {atLimit ? null : row(NEW, <span style={{fontSize: 15, color: K.text}}>A new board for this project</span>)}
                     {devices.map(d => row(d.id, (
                         <React.Fragment>
                             <span
                                 aria-hidden="true"
                                 style={{width: 8, height: 8, borderRadius: 4, background: statusColor(K, d.status), flexShrink: 0}}
                             />
-                            <span style={{flex: 1, minWidth: 0, fontSize: 14, color: K.text, overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                            <span style={{flex: 1, minWidth: 0, fontSize: 15, color: K.text, overflow: 'hidden', textOverflow: 'ellipsis'}}>
                                 {d.name}
                                 {nameCount[(d.name || '').toLowerCase()] > 1 && madeOn(d.createdAt) ? (
-                                    <span style={{display: 'block', fontSize: 11, color: K.dim}}>{madeOn(d.createdAt)}</span>
+                                    <span style={{display: 'block', fontSize: 13, color: K.dim}}>{madeOn(d.createdAt)}</span>
                                 ) : null}
                             </span>
-                            <span style={{fontSize: 12, color: K.dim}}>{STATUS_WORDS[d.status] || d.status}</span>
+                            <span style={{fontSize: 13, color: K.dim}}>{STATUS_WORDS[d.status] || d.status}</span>
                         </React.Fragment>
                     )))}
                 </div>

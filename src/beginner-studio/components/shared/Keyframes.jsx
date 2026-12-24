@@ -52,6 +52,22 @@ const CSS = `
   .tb-led-beat { animation: none !important; }
   .tb3d-hl.tb3d-fit { animation: none; opacity: 1; }
 }
+.tb-bar { gap: 12px; padding: 0 18px; }
+.tb-step { padding: 0 16px 0 7px; font-size: 16px; }
+.tb-name { width: 190px; border: 1.5px solid transparent; }
+.tb-name:hover, .tb-name:focus { border-color: currentColor; outline: none; }
+.tb-side { width: 300px; }
+.tb-messages { width: min(420px, 34vw); }
+.tb-lift { transition: transform .12s ease; }
+.tb-lift:hover { transform: translateY(-2px); }
+.tb-quiet { opacity: 0; transition: opacity .12s ease; }
+.tb-port:hover .tb-quiet { opacity: 1; }
+.tb-phone { display: none; }
+button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #F2B33D; outline-offset: 2px; }
+@media (max-width: 1280px) { .tb-dash, .tb-wide { display: none !important; } .tb-bar { gap: 8px; padding: 0 12px; } .tb-step { padding: 0 12px 0 6px; } }
+@media (max-width: 1140px) { .tb-side { width: 256px; } .tb-name { width: 110px; } .tb-step { font-size: 15px; padding: 0 9px 0 5px; } }
+@media (max-width: 700px) { .tb-phone { display: block; position: fixed; top: 0; left: 0; right: 0; bottom: 0; overflow: auto; z-index: 200; } }
+@media (prefers-reduced-motion: reduce) { .tb-lift, .tb-lift:hover { transition: none; transform: none; } }
 .tb-block { cursor: grab; user-select: none; }
 .tb-block input { user-select: text; }
 .tb-grip { opacity: .6; touch-action: none; }
@@ -63,9 +79,9 @@ const CSS = `
 @media (hover: none) { .tb-tools { opacity: 1 !important; } }
 html, body, #root { margin: 0; height: 100%; }
 * { box-sizing: border-box; }
-button, input { font-family: inherit; }
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 8px; }
+button, input, select { font-family: inherit; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #A196CC; border-radius: 8px; }
 `;
 
 const Keyframes = () => {
