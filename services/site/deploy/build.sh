@@ -5,6 +5,7 @@ set -euo pipefail
 OUT="${1:?output file required}"
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 WORK="$(mktemp -d)"
 SRC="$WORK/src"
 LINK="$SRC/node_modules"
@@ -19,7 +20,7 @@ trap clean EXIT
 (cd "$ROOT/services/site" && npm test --silent)
 # A clean copy with the line endings as committed, not as Windows writes them.
 mkdir "$SRC"
-git -C "$ROOT" -c core.autocrlf=false -c core.eol=lf archive HEAD | tar -C "$SRC" -xf -
+git -C "$ROOT" -c core.autocrlf=false -c core.eol=lf archive "$COMMIT" | tar -C "$SRC" -xf -
 MODULES="$(cd "$ROOT/node_modules" && pwd -P)"
 if windows; then cmd //c mklink //J "$(cygpath -w "$LINK")" "$(cygpath -w "$MODULES")" >/dev/null; else ln -s "$MODULES" "$LINK"; fi
 (cd "$SRC" && set -a && . services/site/deploy/build.env && set +a && npm run build)
@@ -35,7 +36,7 @@ cp -r "$SRC/services/site/deploy" "$STAGE/deploy"
 mkdir "$STAGE/deploy/app"
 tar -C "$SRC" -cf - lib/waitlist services/site/tools | tar -C "$STAGE/deploy/app" -xf -
 cp "$STAGE/app/package.json" "$STAGE/deploy/app/package.json"
-git -C "$ROOT" rev-parse HEAD > "$STAGE/deploy/commit"
+echo "$COMMIT" > "$STAGE/deploy/commit"
 # Source maps stay here; they are not public on Vercel either.
 tar -C "$SRC/build" --exclude='*.map' -cf - . | tar -C "$STAGE/build" -xf -
 # www.tinkerbit.io/version.txt: which commit is live
