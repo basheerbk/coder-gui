@@ -6,11 +6,11 @@ import {SceneDefs} from '../../../beginner-studio/components/build/ConnectionsLa
 import {
     artPlacement, connectionBox, hasModuleArt, moduleArtSrc, spreadConnections
 } from '../../../beginner-studio/components/build/ModuleArt.jsx';
+import {JackPicture} from '../../../beginner-studio/components/build/JackArt.jsx';
 import Rj11Cable from '../../../beginner-studio/components/build/Rj11Cable.jsx';
 import {MODULE_ART} from '../../../beginner-studio/assets/hub';
 import {cables} from '../../../beginner-studio/domain/guide';
-import {moduleById} from '../../../beginner-studio/domain/modules';
-import {BOARD, portById, portLinks, portPosition} from '../../../beginner-studio/domain/ports';
+import {BOARD, PORTS, portById, portColor, portLinks, portPosition} from '../../../beginner-studio/domain/ports';
 import {templateById} from '../../../beginner-studio/domain/templates';
 import {light as K} from '../../../beginner-studio/domain/tokens';
 import buildFromWords from '../../../beginner-studio/domain/wish/byWords';
@@ -19,6 +19,8 @@ import {closeTo} from '../../../beginner-studio/domain/wish/words';
 // The home page loads this file after the page itself: Studio's own board, parts and word matcher.
 const MARGIN = 26;
 const noop = () => {};
+const JACKS = PORTS.filter(port => port.kind !== 'onboard').map(port => ({port, pos: portPosition(port)}));
+const JACK_BOXES = JACKS.map(({pos: {footprint: fp}}) => ({x: fp.x, y: fp.y, w: fp.w, h: fp.d}));
 
 const shown = (idea, name, says, connections) => ({
     idea,
@@ -47,8 +49,32 @@ const fromTemplate = id => {
 
 const pictureOf = moduleArtSrc;
 
+/** Where a part's whole picture is: wider than its circuit board when a servo or a pump hangs on it. */
+const pictureBox = conn => {
+    const port = portById(conn.portId);
+    const art = MODULE_ART[conn.moduleId];
+    if (!port || !art || !hasModuleArt(conn.moduleId, port)) {
+        return connectionBox(conn, conn.offsetX || 0, conn.offsetY || 0);
+    }
+    const {cx, cy, rotation} = artPlacement(
+        conn.moduleId, port, portPosition(port), conn.offsetX || 0, conn.offsetY || 0
+    );
+    const [x, y, w, h] = art.box;
+    const cos = Math.cos(rotation * Math.PI / 180);
+    const sin = Math.sin(rotation * Math.PI / 180);
+    const xs = [];
+    const ys = [];
+    [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(([px, py]) => {
+        xs.push(cx + (px * cos) - (py * sin));
+        ys.push(cy + (px * sin) + (py * cos));
+    });
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    return {x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top};
+};
+
 const frameOf = connections => {
-    const boxes = [BOARD].concat(connections.map(c => connectionBox(c, c.offsetX || 0, c.offsetY || 0)).filter(Boolean));
+    const boxes = [BOARD].concat(JACK_BOXES, connections.map(pictureBox).filter(Boolean));
     const x = Math.min(...boxes.map(b => b.x)) - MARGIN;
     const y = Math.min(...boxes.map(b => b.y)) - MARGIN;
     return [
@@ -75,6 +101,16 @@ const BoardPicture = ({connections, label}) => (
             </radialGradient>
         </defs>
         <BoardArt connected={portLinks(connections, K)} />
+        {JACKS.map(({port, pos}) => (
+            <JackPicture
+                key={port.id}
+                port={port}
+                pos={pos}
+                color={portColor(port, K)}
+                occupied={connections.some(conn => conn.portId === port.id)}
+                K={K}
+            />
+        ))}
         {connections.map((conn, index) => {
             const port = portById(conn.portId);
             if (!port || !hasModuleArt(conn.moduleId, port)) {
@@ -83,7 +119,6 @@ const BoardPicture = ({connections, label}) => (
             const from = portPosition(port);
             const at = artPlacement(conn.moduleId, port, from, conn.offsetX || 0, conn.offsetY || 0);
             const [x, y, width, height] = (MODULE_ART[conn.moduleId] || MODULE_ART.drv8833).box;
-            const def = moduleById(conn.moduleId);
             return (
                 <g
                     className="tb-try-part"
@@ -114,15 +149,15 @@ const BoardPicture = ({connections, label}) => (
                             preserveAspectRatio="none"
                         />
                     </g>
-                    {def.dir === 'in' ? null : (
+                    {conn.moduleId === 'led' ? (
                         <circle
                             className="tb-try-glow"
-                            cx={at.cx + (conn.moduleId === 'led' && port.side === 'right' ? at.boxW * 0.24 : 0)}
+                            cx={at.cx + (port.side === 'right' ? at.boxW * 0.24 : 0)}
                             cy={at.cy}
                             r={Math.min(at.boxW, at.boxH) * 0.85}
                             fill="url(#tryGlow)"
                         />
-                    )}
+                    ) : null}
                 </g>
             );
         })}

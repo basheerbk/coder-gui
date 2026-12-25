@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import {act} from 'react-dom/test-utils';
 
+import {PORTS} from '../../../src/beginner-studio/domain/ports';
 import {TEMPLATES} from '../../../src/beginner-studio/domain/templates';
 import {keepIdea, takeIdea} from '../../../src/lib/home-idea';
 import Landing from '../../../src/site/landing/app.jsx';
@@ -71,6 +72,10 @@ describe('Trying an idea on the home page', () => {
     test('shows a first idea on the board, then the one you type, and asks no server', async () => {
         await open();
         expect(plugs()).toEqual([expect.stringMatching(/^Light sensor/), expect.stringMatching(/^LED/)]);
+        PORTS.filter(port => port.kind !== 'onboard').forEach(port => (
+            expect(root.querySelector(`#sock-${port.id}-body`)).toBeTruthy() // every jack is on the board
+        ));
+        expect(root.querySelector('#kit').textContent).not.toMatch(/Photo:|Your price/);
         say('open the door when I press the button');
         expect(plugs()).toEqual([expect.stringMatching(/^ButtonD\d$/), expect.stringMatching(/^Servo/)]);
         expect(root.querySelector('.tb-try-says').textContent).toMatch(/button/i);
@@ -93,6 +98,12 @@ describe('Trying an idea on the home page', () => {
         await open();
         click(button('Smart Dustbin'));
         expect(plugs()).toHaveLength(2);
+        // The whole servo is in the picture, not only its circuit board
+        const [x, , width] = root.querySelector('.tb-try-board').getAttribute('viewBox').split(' ')
+            .map(Number);
+        const servo = Array.from(root.querySelectorAll('.tb-try-part image')).find(el => el.getAttribute('width') === '189.5');
+        const [, at] = servo.parentNode.getAttribute('transform').match(/translate\(([-\d.]+)/);
+        expect(x + width).toBeGreaterThan(Number(at) + 146);
         const link = root.querySelector('.tb-try-open');
         link.addEventListener('click', event => event.preventDefault());
         click(link);

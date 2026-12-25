@@ -353,21 +353,6 @@
   object-fit: cover;
 }
 
-/* Something the owner still has to give; never on the live website */
-.tb-space {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 14px 18px;
-  border: 2px dashed var(--tb-ink);
-  border-radius: var(--tb-radius-card);
-  background: var(--tb-gold);
-  color: var(--tb-ink);
-  font-weight: 700;
-  text-align: center;
-}
-
 .tb-kit-columns {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
@@ -386,10 +371,6 @@
   color: var(--tb-body);
   font-size: 17px;
   line-height: 1.55;
-}
-
-.tb-kit-order .tb-space {
-  color: var(--tb-ink);
 }
 
 .tb-kit-order .tb-kit-price {
