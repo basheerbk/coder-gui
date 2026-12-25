@@ -20,7 +20,7 @@ const AdultsOnly = ({centre}) => {
     return (
         <div data-adults-only style={{textAlign: centre ? 'center' : 'left', fontSize: 15, lineHeight: 1.5}}>
             <p style={{margin: '0 0 10px'}}>
-                {'With the AI helper you can ask for almost anything your parts can do. It is Google Gemini, and it is only for people of 18 and older.'}
+                {'With the AI you can ask for almost anything your parts can do. It is Google Gemini, and it is only for people of 18 and older.'}
             </p>
             <p style={{margin: '0 0 12px', fontSize: 14, color: K.sub}}>
                 {'Google gets what you type and your project, and people at Google may read it. Leave out names and other private things.'}

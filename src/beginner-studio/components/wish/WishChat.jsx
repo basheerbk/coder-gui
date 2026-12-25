@@ -53,15 +53,12 @@ const Panel = ({locked, busy, ask}) => {
     return (
         <aside
             className="tb-chat"
-            aria-label="Helper"
+            aria-label="AI chat"
             style={{flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0, background: K.panel, borderLeft: `1.5px solid ${K.border}`, color: K.text}}
         >
-            <div style={{display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 12px 10px 16px', borderBottom: `1.5px solid ${K.border}`}}>
-                <div style={{flex: 1, minWidth: 0}}>
-                    <h2 style={{margin: 0, fontFamily: K.fontDisplay, fontSize: 18, fontWeight: 700}}>{'Helper'}</h2>
-                    <span style={{fontSize: 13, color: K.sub}}>{'An AI (Google Gemini). It can be wrong.'}</span>
-                </div>
-                <button type="button" aria-label="Close the helper" onClick={() => setChatOpen(false)} style={Object.assign(buttonStyle(K, 'quiet', false, true), {padding: '0 11px'})}>
+            <div style={{display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px 10px 16px', borderBottom: `1.5px solid ${K.border}`}}>
+                <h2 style={{flex: 1, minWidth: 0, margin: 0, fontFamily: K.fontDisplay, fontSize: 18, fontWeight: 700}}>{'AI chat'}</h2>
+                <button type="button" aria-label="Close the AI chat" onClick={() => setChatOpen(false)} style={Object.assign(buttonStyle(K, 'quiet', false, true), {padding: '0 11px'})}>
                     {'×'}
                 </button>
             </div>
@@ -97,7 +94,7 @@ const Panel = ({locked, busy, ask}) => {
                 style={{display: 'flex', alignItems: 'flex-end', gap: 8, padding: 12, borderTop: `1.5px solid ${K.border}`}}
             >
                 <textarea
-                    aria-label="Message to the helper"
+                    aria-label="Message to the AI"
                     rows={2}
                     value={text}
                     maxLength={MAX_WISH}
@@ -126,7 +123,7 @@ const WishChat = () => {
     const {view, chatOpen, showCodePanel, showSerial} = useStudio();
     const {helper, busy, ask} = useWishChat();
     const shown = chatOpen && (view === 'build' || view === 'code');
-    // The code and the messages need the same place. HelperButton.jsx opens the chat again.
+    // The code and the messages need the same place. ChatButton.jsx opens the chat again.
     if (!helper || !shown || (view === 'code' && (showCodePanel || showSerial))) {
         return null;
     }

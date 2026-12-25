@@ -76,7 +76,7 @@ const WishBox = () => {
                 </p>
             ) : null}
             {locked && !about ? (
-                <button type="button" onClick={() => setAbout(true)} style={Object.assign({}, linkStyle, {fontSize: 14})}>{'Use the AI helper (18+)'}</button>
+                <button type="button" onClick={() => setAbout(true)} style={Object.assign({}, linkStyle, {fontSize: 14})}>{'Use the AI (18+)'}</button>
             ) : null}
             {locked && about ? <div style={{maxWidth: 560, margin: '12px auto 0'}}><AdultsOnly centre /></div> : null}
         </section>

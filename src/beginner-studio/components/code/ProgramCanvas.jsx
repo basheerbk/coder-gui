@@ -3,7 +3,7 @@ import React from 'react';
 import {useStudio} from '../../context/StudioContext.jsx';
 import EmptyState from '../shared/EmptyState.jsx';
 import buttonStyle from '../shared/buttonStyle';
-import HelperButton from '../wish/HelperButton.jsx';
+import ChatButton from '../wish/ChatButton.jsx';
 
 import {useBlockDrag} from './BlockDrag.jsx';
 import PanelToggles from './PanelToggles.jsx';
@@ -96,7 +96,7 @@ const ProgramCanvas = () => {
             }}
         >
             <div style={{display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, padding: '12px 18px 0'}}>
-                <HelperButton />
+                <ChatButton />
                 <PanelToggles />
                 <button
                     type="button"

@@ -5,7 +5,7 @@ import {useStudio} from '../../context/StudioContext.jsx';
 import buttonStyle from '../shared/buttonStyle';
 
 /** Opens the chat (WishChat.jsx). It is there only while the chat is closed, and only when there is an AI. */
-const HelperButton = ({floating}) => {
+const ChatButton = ({floating}) => {
     const {K, view, helper, chatOpen, setChatOpen, showCodePanel, showSerial} = useStudio();
     const open = useCallback(() => setChatOpen(true), [setChatOpen]);
     // On the Code page the code and the messages take the chat's place.
@@ -27,13 +27,13 @@ const HelperButton = ({floating}) => {
             <svg width="17" height="16" viewBox="0 0 22 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 2h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 14h-8l-5 4v-4H3a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 3 2z" />
             </svg>
-            {'Helper'}
+            {'AI chat'}
         </button>
     );
 };
 
-HelperButton.propTypes = {
+ChatButton.propTypes = {
     floating: PropTypes.bool
 };
 
-export default HelperButton;
+export default ChatButton;

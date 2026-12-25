@@ -96,9 +96,9 @@ const App = () => (
                     7 days. Copies in our server backups disappear as those backups are replaced.
                 </p>
 
-                <h2>The AI helper</h2>
+                <h2>The AI in Studio</h2>
                 <p>
-                    The coding app has an AI helper, only for people of 18 and older. When you use it, what you type,
+                    The coding app has an AI, only for people of 18 and older. When you use it, what you type,
                     your last few messages to it and your block project go to Google Gemini, which writes the answer. We
                     don’t send your name, your email address or your WiFi details, so please don’t type them either.
                     Google may use what it gets to improve its products, and people at Google may read it. See{' '}
@@ -110,7 +110,7 @@ const App = () => (
                 </p>
                 <p>
                     We keep the date you told us you are 18 or older, with your Google account number. We count your
-                    questions for a day, and we don’t keep what you ask. You can build projects without the AI helper.
+                    questions for a day, and we don’t keep what you ask. You can build projects without the AI.
                 </p>
 
                 <h2>Keeping the website running</h2>

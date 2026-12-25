@@ -1,7 +1,7 @@
 import React, {useEffect} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
-import HelperButton from '../wish/HelperButton.jsx';
+import ChatButton from '../wish/ChatButton.jsx';
 
 import BoardCanvas from './BoardCanvas.jsx';
 import ComponentShelf from './ComponentShelf.jsx';
@@ -26,7 +26,7 @@ const BuildView = () => {
             <div style={{flex: 1, minWidth: 0, display: 'flex', position: 'relative'}}>
                 <BoardCanvas />
                 <PickHint />
-                <HelperButton floating />
+                <ChatButton floating />
             </div>
         </div>
     );

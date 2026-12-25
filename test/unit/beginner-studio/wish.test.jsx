@@ -4,7 +4,7 @@ import {act} from 'react-dom/test-utils';
 
 import StartView from '../../../src/beginner-studio/components/projects/StartView.jsx';
 import WishBar from '../../../src/beginner-studio/components/wish/WishBar.jsx';
-import HelperButton from '../../../src/beginner-studio/components/wish/HelperButton.jsx';
+import ChatButton from '../../../src/beginner-studio/components/wish/ChatButton.jsx';
 import WishChat from '../../../src/beginner-studio/components/wish/WishChat.jsx';
 import {StudioProvider, useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import {UploadProvider} from '../../../src/beginner-studio/context/UploadContext.jsx';
@@ -411,7 +411,7 @@ describe('the wish box in Studio', () => {
         act(() => {
             ReactDOM.render(
                 <StudioProvider user={null}>
-                    <UploadProvider><Probe /><StartView /><WishBar /><HelperButton /><WishChat /></UploadProvider>
+                    <UploadProvider><Probe /><StartView /><WishBar /><ChatButton /><WishChat /></UploadProvider>
                 </StudioProvider>, root);
         });
         await settle();
@@ -472,7 +472,7 @@ describe('the wish box in Studio', () => {
         expect(studio.connections.map(c => c.moduleId)).toEqual(['ldr', 'led']);
         expect(root.querySelector('[data-wish]').textContent).toContain('Built from your wish');
         expect(root.querySelector('aside')).toBe(null);
-        expect(root.textContent).not.toContain('Helper');
+        expect(root.textContent).not.toContain('AI chat');
     });
 
     test('a wish nobody understands leaves everything as it is', async () => {
@@ -506,7 +506,7 @@ describe('the wish box in Studio', () => {
         await builtByAi();
         expect(said()).toEqual(['a night light', 'The light comes on when it is dark.']);
         expect(root.querySelector('[data-wish]')).toBe(null);
-        expect(root.textContent).toContain('It can be wrong');
+        expect(root.querySelector('aside').textContent).toMatch(/^AI chat×/);
         const id = studio.projectId;
         const jacks = studio.connections.map(c => c.portId);
 
@@ -607,9 +607,9 @@ describe('the wish box in Studio', () => {
 
     test('the chat can be closed and opened again', async () => {
         await builtByAi();
-        press('Close the helper');
+        press('Close the AI chat');
         expect(root.querySelector('aside')).toBe(null);
-        press('Helper');
+        press('AI chat');
         expect(said()).toHaveLength(2);
     });
 
