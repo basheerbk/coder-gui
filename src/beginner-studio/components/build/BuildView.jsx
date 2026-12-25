@@ -4,6 +4,7 @@ import {useStudio} from '../../context/StudioContext.jsx';
 
 import BoardCanvas from './BoardCanvas.jsx';
 import ComponentShelf from './ComponentShelf.jsx';
+import PickHint from './PickHint.jsx';
 
 const BuildView = () => {
     const {clearSelection, K} = useStudio();
@@ -23,6 +24,7 @@ const BuildView = () => {
             <ComponentShelf />
             <div style={{flex: 1, minWidth: 0, display: 'flex', position: 'relative'}}>
                 <BoardCanvas />
+                <PickHint />
             </div>
         </div>
     );

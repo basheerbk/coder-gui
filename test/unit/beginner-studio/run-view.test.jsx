@@ -2,7 +2,6 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import {act} from 'react-dom/test-utils';
 
-import GuideLine from '../../../src/beginner-studio/components/layout/GuideLine.jsx';
 import TopBar from '../../../src/beginner-studio/components/layout/TopBar.jsx';
 import RunView from '../../../src/beginner-studio/components/run/RunView.jsx';
 import {StudioProvider, useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
@@ -31,7 +30,7 @@ const draw = change => {
     act(() => {
         ReactDOM.render(
             <StudioProvider user={null}>
-                <UploadProvider><Watch /><TopBar /><GuideLine /><RunView /></UploadProvider>
+                <UploadProvider><Watch /><TopBar /><RunView /></UploadProvider>
             </StudioProvider>, host);
     });
 };
@@ -40,7 +39,6 @@ const press = label => act(() => {
     button(label).dispatchEvent(new MouseEvent('click', {bubbles: true}));
 });
 const now = () => host.querySelector('main [aria-current="step"] h2').textContent;
-const guide = () => host.querySelector('[data-guide]').textContent;
 const ticks = () => [...host.querySelectorAll('nav button')].filter(b => b.textContent.indexOf('✓') === 0).map(b => b.textContent.slice(1));
 
 beforeEach(() => {
@@ -76,7 +74,6 @@ describe('the Run page', () => {
 
         draw({connected: true});
         expect(now()).toBe('Send your program');
-        expect(guide()).toContain('Your board is ready.');
         press('Send it');
         expect(board.uploadPython).toHaveBeenCalledTimes(1);
         expect(board.uploadPython.mock.calls[0][0]).toBe(studio.generatedCode);
@@ -87,7 +84,6 @@ describe('the Run page', () => {
 
         draw({phase: 'success', busy: false, progress: 100});
         expect(now()).toBe('Try it out');
-        expect(guide()).toContain('It is on your board!');
         expect(host.textContent).toContain('When the Button is pressed, the LED turns on for 0.3 seconds.');
         expect(host.textContent).toContain('Is the Button plugged into D1, until it clicks?');
         expect(ticks()).toEqual(['Build', 'Code']);
@@ -119,7 +115,6 @@ describe('the Run page', () => {
 
     test('a browser that cannot reach the board says so before anyone tries', () => {
         draw({supported: false});
-        expect(guide()).toContain('Open Studio in Chrome or Edge.');
         expect(host.querySelector('main').textContent).toContain('This browser cannot talk to your board.');
         expect(button('Connect')).toBeUndefined();
     });

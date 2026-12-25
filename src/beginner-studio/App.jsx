@@ -5,8 +5,8 @@ import BuildView from './components/build/BuildView.jsx';
 import CloudAddDialog from './components/cloud/CloudAddDialog.jsx';
 import CloudView from './components/cloud/CloudView.jsx';
 import CodeView from './components/code/CodeView.jsx';
+import LostPartNote from './components/code/LostPartNote.jsx';
 import MovedProjectDialog from './components/layout/MovedProjectDialog.jsx';
-import GuideLine from './components/layout/GuideLine.jsx';
 import NotSavedNote from './components/layout/NotSavedNote.jsx';
 import SmallScreenNote from './components/layout/SmallScreenNote.jsx';
 import TopBar from './components/layout/TopBar.jsx';
@@ -82,7 +82,7 @@ const AppShell = () => {
             <Keyframes />
             <TopBar />
             <NotSavedNote />
-            <GuideLine />
+            <LostPartNote />
             <WishBar />
             {view === 'start' ? <StartView /> : null}
             <div style={{display: building || view === 'code' ? 'flex' : 'none', flex: 1, minHeight: 0, position: 'relative'}}>

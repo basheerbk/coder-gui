@@ -3,11 +3,7 @@ import {moduleById} from './modules';
 import {partName} from './partCopies';
 import {portById} from './ports';
 
-/**
- * The one sentence under Studio's top bar that says what to do now, and the program told as a sentence.
- */
-
-const joined = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
+/** What is plugged in where, and the program told as a sentence. */
 
 const seconds = n => {
     const s = Math.round(Number(n) * 100) / 100;
@@ -30,24 +26,6 @@ const onBoard = connections => (connections || []).map(c => {
         {name: partName(c, connections), spot: port.label} :
         null;
 }).filter(Boolean);
-
-// More parts than this read better as "the picture".
-const SPELL_OUT = 4;
-
-const plugSentence = connections => {
-    const wires = cables(connections);
-    const own = onBoard(connections);
-    if (wires.length > SPELL_OUT) {
-        return `plug in your ${wires.length} parts where the picture shows them.`;
-    }
-    if (wires.length) {
-        return `plug ${joined(wires.map(w => `the ${w.name} into ${w.jack}`))}.`;
-    }
-    if (own.length) {
-        return `nothing to plug in. The ${own[0].name} is ${own[0].spot} on the board itself.`;
-    }
-    return 'nothing to plug in. This is built into the board.';
-};
 
 const ONCE = {motor_stop: 'the motors stop', cloud_send_now: 'the readings go to Cloud', stop_tone: 'the beep stops',
     rfid_read: 'the board looks for a card', hc05_read: 'the board looks for a Bluetooth message'};
@@ -192,4 +170,4 @@ const hasLostPart = (blocks, connections) => (blocks || []).some(b =>
     (Boolean(b.cid) && !(connections || []).some(c => c.id === b.cid)) ||
     hasLostPart(b.children, connections) || hasLostPart(b.elseChildren, connections));
 
-export {hasLostPart, cables, onBoard, plugSentence, programSentence};
+export {hasLostPart, cables, onBoard, programSentence};

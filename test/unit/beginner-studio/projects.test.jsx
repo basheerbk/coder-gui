@@ -2,7 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import {act} from 'react-dom/test-utils';
 
-import GuideLine from '../../../src/beginner-studio/components/layout/GuideLine.jsx';
+import PickHint from '../../../src/beginner-studio/components/build/PickHint.jsx';
+import LostPartNote from '../../../src/beginner-studio/components/code/LostPartNote.jsx';
 import NotSavedNote from '../../../src/beginner-studio/components/layout/NotSavedNote.jsx';
 import MyProjectsDialog, {whenUsed} from '../../../src/beginner-studio/components/projects/MyProjectsDialog.jsx';
 import StartView from '../../../src/beginner-studio/components/projects/StartView.jsx';
@@ -10,7 +11,7 @@ import {StudioProvider, useStudio} from '../../../src/beginner-studio/context/St
 import {UploadProvider} from '../../../src/beginner-studio/context/UploadContext.jsx';
 import {listProjects, projectFile, readBox, readProjectFile} from '../../../src/beginner-studio/domain/autosave';
 import {BOX_PARTS, makeable, partsFor} from '../../../src/beginner-studio/domain/box';
-import {plugSentence, programSentence} from '../../../src/beginner-studio/domain/guide';
+import {programSentence} from '../../../src/beginner-studio/domain/guide';
 import {TEMPLATES, templateById} from '../../../src/beginner-studio/domain/templates';
 
 jest.mock('../../../src/beginner-studio/domain/sound', () => ({
@@ -70,7 +71,8 @@ const open = () => {
                 <UploadProvider>
                     <Probe />
                     <NotSavedNote />
-                    <GuideLine />
+                    <PickHint />
+                    <LostPartNote />
                     {/* the page shows it only on "start" */}
                     <StartView />
                     <MyProjectsDialog />
@@ -325,17 +327,16 @@ describe('the start page', () => {
     });
 });
 
-describe('the guide line', () => {
-    test('says what to plug in, and reads the program as a sentence', () => {
+describe('the help on the page', () => {
+    test('reads the program as a sentence', () => {
         const lamp = templateById('button-lamp');
-        expect(plugSentence(lamp.connections)).toBe('plug the Button into D1 and the LED into D2.');
         expect(programSentence(lamp.program, lamp.connections, null)).toBe('when the Button is pressed, the LED turns on for 0.3 seconds.');
         expect(programSentence([], lamp.connections, null)).toBe('');
     });
 
     test('has a sentence without gaps for every ready-made project', () => {
-        const odd = TEMPLATES.map(t => [t.id, plugSentence(t.connections), programSentence(t.program, t.connections, t.ai)])
-            .filter(([, plug, sentence]) => !plug || !sentence || /undefined|null|NaN|\s\s|\[object/.test(plug + sentence));
+        const odd = TEMPLATES.map(t => [t.id, programSentence(t.program, t.connections, t.ai)])
+            .filter(([, sentence]) => !sentence || /undefined|null|NaN|\s\s|\[object/.test(sentence));
         expect(odd).toEqual([]);
     });
 
@@ -350,28 +351,18 @@ describe('the guide line', () => {
         expect(guide()).toContain('A part is missing:');
     });
 
-    test('goes along from an empty board to the code', () => {
-        const guide = () => root.querySelector('[data-guide]').textContent;
+    test('is quiet, but for the jack to click while a part is picked', () => {
+        const guide = () => root.querySelector('[data-guide]');
         open();
-        expect(root.querySelector('[data-guide]')).toBeNull();
         act(() => studio.newProject());
-        expect(guide()).toContain('Start here: pick a part');
+        expect(guide()).toBeNull();
         act(() => studio.selectModule('led'));
-        expect(guide()).toContain('Click a glowing jack to plug in the LED.');
+        expect(guide().textContent).toContain('Click a glowing jack to plug in the LED.');
         press('Cancel');
         expect(studio.selectedModule).toBeNull();
         plugLed();
-        expect(guide()).toContain('Do this on your real board: plug the LED into D1.');
-        press('Done, show the code');
-        // A new part brings its first block along.
-        expect(guide()).toContain('Read it like a sentence: the LED turns on.');
-        act(() => studio.clearProgram());
-        expect(guide()).toContain('Drag a block');
-        act(() => studio.addBlock('blink', {cid: studio.connections[0].id}));
-        expect(guide()).toMatch(/Read it like a sentence: the LED blinks/);
-        press('Next: run it');
-        expect(studio.view).toBe('run');
-        // This test browser has no USB.
-        expect(guide()).toContain('Open Studio in Chrome or Edge.');
+        expect(guide()).toBeNull();
+        act(() => studio.setView('code'));
+        expect(guide()).toBeNull();
     });
 });
