@@ -1,16 +1,41 @@
-// Fill these in before launch. Placeholder values (still wrapped in {{ }}) are hidden on the page.
+// Fill these in before launch. A value still wrapped in {{ }} is a marked space: on a developer's computer the
+// pages show it in yellow, on the live website it is left out (src/site/info/pages.js).
 const SITE_CONFIG = {
-    // {{SHIP_DATE}}
-    shipDate: 'December 2026',
+    // When the first kits ship, for example 'March 2027'. Until it is filled in, the page says "coming soon".
+    shipDate: '{{SHIP_DATE}}',
     contactEmail: 'hello@tinkerbit.io',
     social: [
         {label: 'LinkedIn', url: 'https://www.linkedin.com/company/tinker-bit/'},
         {label: 'Facebook', url: 'https://www.facebook.com/profile.php?id=61595876941022'},
         {label: 'Instagram', url: '{{INSTAGRAM_URL}}'},
         {label: 'YouTube', url: '{{YOUTUBE_URL}}'}
-    ]
+    ],
+    business: {
+        name: '{{BUSINESS_NAME}}',
+        address: '{{BUSINESS_ADDRESS}}',
+        phone: '{{PHONE_NUMBER}}',
+        whatsapp: '{{WHATSAPP_NUMBER}}',
+        // Whom to write to about a complaint
+        complaints: '{{NAME_FOR_COMPLAINTS}}',
+        // The city whose courts decide a dispute
+        courts: '{{CITY}}'
+    },
+    shop: {
+        price: '{{KIT_PRICE}}',
+        shipsTo: '{{WHERE_YOU_SHIP}}',
+        shippingCost: '{{SHIPPING_COST}}',
+        dispatch: '{{DAYS_UNTIL_DISPATCH}}',
+        delivery: '{{DELIVERY_DAYS}}',
+        returns: '{{RETURN_DAYS}}',
+        returnCost: '{{WHO_PAYS_THE_RETURN}}',
+        refund: '{{REFUND_DAYS}}',
+        warranty: '{{WARRANTY_TIME}}'
+    }
 };
 
 const isRealUrl = value => /^https?:\/\//.test(value || '');
+const isFilled = value => Boolean(value) && !/^\{\{.*\}\}$/.test(value);
 
-export {SITE_CONFIG, isRealUrl};
+const kitsShip = isFilled(SITE_CONFIG.shipDate) ? `First kits ship ${SITE_CONFIG.shipDate}` : 'First kits coming soon';
+
+export {SITE_CONFIG, isFilled, isRealUrl, kitsShip};

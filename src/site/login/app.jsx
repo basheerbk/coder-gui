@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 
 import {clarityEvent, identifyClarityUser} from '../../lib/clarity';
+import TrackingChoice from '../TrackingChoice.jsx';
 
 import './login.css';
 
@@ -130,6 +131,7 @@ const App = () => {
                     href="/"
                 >Back to home</a>
             </section>
+            <TrackingChoice />
         </main>
     );
 };

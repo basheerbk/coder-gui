@@ -24,13 +24,20 @@ const linkProxy = {
 };
 
 const {addWishRoutes} = require('./tools/wish-dev-server');
+const {pageHtml, siteFacts} = require('./tools/site-html');
 
 const SITE_DIR = path.resolve(__dirname, 'src/site');
 // Apex tinkerbit.io 308-redirects here, so every canonical/share URL uses www.
 const SITE_ORIGIN = 'https://www.tinkerbit.io';
 const OG_IMAGE_ALT = 'TinkerBit: block coding with snap-in electronics modules';
+// The text pages (Getting started, FAQ, ...) and the line about the kit date: src/site/info and landing/site-config.js
+const SITE_FACTS = siteFacts();
 const SITE_DESCRIPTION = 'TinkerBit: click-in modules, block coding in the browser, and room to grow into IoT ' +
-    'and edge AI. First kits ship December 2026.';
+    `and edge AI. ${SITE_FACTS.kitsShip}.`;
+// The live pages arrive with their text and styles in them (tools/site-html.js); while developing they start
+// empty, so an edit shows at once.
+const withText = (file, page) => (process.env.NODE_ENV === 'production' ?
+    Object.assign({page}, pageHtml(file, page ? {page} : {})) : {page});
 // Matches --tb-purple in src/site/tokens.css; meta tags can't read CSS variables.
 const SITE_THEME_COLOR = '#5B2BD1';
 // Local iot-api live socket (services/iot-api runs on 20114); never in production CSP.
@@ -69,6 +76,7 @@ const base = {
                 {from: /^\/choose\/?$/, to: '/choose.html'},
                 {from: /^\/beginner\/?$/, to: '/beginner.html'},
                 {from: /^\/privacy\/?$/, to: '/privacy.html'},
+                ...SITE_FACTS.pages.map(({id}) => ({from: new RegExp(`^/${id}/?$`), to: `/${id}.html`})),
                 {from: /^\/iot(\/.*)?$/, to: '/iot.html'}
             ]
         },
@@ -326,6 +334,7 @@ module.exports = [
             entry: {
                 landing: './src/site/landing/index.jsx',
                 privacy: './src/site/privacy/index.jsx',
+                info: './src/site/info/index.jsx',
                 login: './src/site/login/index.jsx',
                 choose: './src/site/choose/index.jsx',
                 beginnerStudio: './src/beginner-studio/index.jsx',
@@ -394,8 +403,9 @@ module.exports = [
             new HtmlWebpackPlugin({
                 chunks: ['site-vendor', 'landing'],
                 template: 'src/site/site.ejs',
+                text: withText('landing/app.jsx'),
                 filename: 'index.html',
-                title: 'TinkerBit: Block Coding Meets Real Circuits | Fun STEM Kits',
+                title: 'TinkerBit: Block Coding Meets Real Circuits | Electronics Kits',
                 description: SITE_DESCRIPTION,
                 canonical: `${SITE_ORIGIN}/`,
                 colorScheme: 'only light',
@@ -434,6 +444,7 @@ module.exports = [
             new HtmlWebpackPlugin({
                 chunks: ['site-vendor', 'privacy'],
                 template: 'src/site/site.ejs',
+                text: withText('privacy/app.jsx'),
                 filename: 'privacy.html',
                 title: 'Privacy | TinkerBit',
                 description: 'What TinkerBit collects on tinkerbit.io, why, and how to ask for deletion.',
@@ -442,6 +453,18 @@ module.exports = [
                 themeColor: SITE_THEME_COLOR,
                 fontsHref: SITE_FONTS_HREF
             }),
+            ...SITE_FACTS.pages.map(({description, id, title}) => new HtmlWebpackPlugin({
+                chunks: ['site-vendor', 'info'],
+                template: 'src/site/site.ejs',
+                text: withText('info/app.jsx', id),
+                filename: `${id}.html`,
+                title,
+                description,
+                canonical: `${SITE_ORIGIN}/${id}`,
+                colorScheme: 'only light',
+                themeColor: SITE_THEME_COLOR,
+                fontsHref: SITE_FONTS_HREF
+            })),
             new HtmlWebpackPlugin({
                 chunks: ['site-vendor', 'login'],
                 template: 'src/site/site.ejs',

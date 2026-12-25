@@ -1,6 +1,7 @@
 import Clarity from '@microsoft/clarity';
 
 import log from './log';
+import {whenTrackingAllowed} from './tracking-choice';
 
 const CLARITY_ID = process.env.CLARITY_ID || (typeof window !== 'undefined' && window.CLARITY_ID);
 
@@ -9,16 +10,7 @@ let initialized = false;
 const isEnabled = () => initialized && Boolean(CLARITY_ID) &&
     CLARITY_ID !== 'undefined' && CLARITY_ID !== '';
 
-/**
- * Initialize Microsoft Clarity for session replay / heatmaps.
- * No-ops when CLARITY_ID is missing.
- * @param {string=} pageTag optional page tag (landing|login|ide)
- */
-const initialClarity = (pageTag) => {
-    if (!CLARITY_ID || CLARITY_ID === 'undefined' || CLARITY_ID === '') {
-        log.info('Disabling Clarity because CLARITY_ID is not set.');
-        return;
-    }
+const startClarity = pageTag => {
     try {
         Clarity.init(String(CLARITY_ID));
         initialized = true;
@@ -28,6 +20,19 @@ const initialClarity = (pageTag) => {
     } catch (err) {
         log.warn('Clarity init failed', err);
     }
+};
+
+/**
+ * Initialize Microsoft Clarity for session replay / heatmaps, once the visitor has agreed.
+ * No-ops when CLARITY_ID is missing.
+ * @param {string=} pageTag optional page tag (landing|login|ide)
+ */
+const initialClarity = (pageTag) => {
+    if (!CLARITY_ID || CLARITY_ID === 'undefined' || CLARITY_ID === '') {
+        log.info('Disabling Clarity because CLARITY_ID is not set.');
+        return;
+    }
+    whenTrackingAllowed(() => startClarity(pageTag));
 };
 
 /**

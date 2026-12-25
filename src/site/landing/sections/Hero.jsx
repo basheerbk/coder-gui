@@ -1,6 +1,7 @@
 import React from 'react';
 
 import BoardIso from '../illustrations/BoardIso';
+import {kitsShip} from '../site-config';
 import WaitlistForm from '../WaitlistForm.jsx';
 
 const Hero = () => (
@@ -16,7 +17,7 @@ const Hero = () => (
                         className="tb-pill-dot"
                         aria-hidden="true"
                     />
-                    TB-01 · FIRST KITS SHIP DEC 2026
+                    TB-01 · {kitsShip.toUpperCase()}
                 </p>
                 <h1
                     className="tb-hero-title"

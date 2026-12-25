@@ -27,8 +27,11 @@
     <link rel="icon" href="/static/brand/logo-mark.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="manifest" href="<%= htmlWebpackPlugin.options.manifestHref || '/site.webmanifest' %>">
+    <% const text = htmlWebpackPlugin.options.text || {}; if (text.css) { %>
+    <style><%= text.css %></style>
+    <% } %>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"<% if (text.page) { %> data-page="<%= text.page %>"<% } %>><%= text.html || '' %></div>
   </body>
 </html>

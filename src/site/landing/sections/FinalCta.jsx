@@ -1,5 +1,6 @@
 import React from 'react';
 
+import {kitsShip} from '../site-config';
 import WaitlistForm from '../WaitlistForm.jsx';
 
 const FinalCta = () => (
@@ -15,7 +16,7 @@ const FinalCta = () => (
             <div className="tb-cta-form">
                 <WaitlistForm
                     idPrefix="cta"
-                    label="FIRST KITS SHIP DEC 2026"
+                    label={kitsShip.toUpperCase()}
                     onPurple
                 />
             </div>

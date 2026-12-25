@@ -26,7 +26,8 @@ const API = {
 
 // Address -> file in the build. Only these addresses are pages; anything else is a 404.
 const PAGES = new Map([['/', 'index.html'], ['/index.html', 'index.html'], ['/iot.html', 'iot.html']]);
-['login', 'choose', 'beginner', 'privacy', 'ide'].forEach(name => {
+// terms and shipping are 404s until the build has them: src/site/info/pages.js
+['login', 'choose', 'beginner', 'privacy', 'start', 'faq', 'contact', 'terms', 'shipping', 'ide'].forEach(name => {
     [`/${name}`, `/${name}/`, `/${name}.html`].forEach(address => PAGES.set(address, `${name}.html`));
 });
 ['blocks-only', 'compatibility-testing', 'player'].forEach(name => PAGES.set(`/${name}.html`, `${name}.html`));

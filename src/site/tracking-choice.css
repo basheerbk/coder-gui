@@ -1,0 +1,65 @@
+/* Used on the sign-in page too, which has no brand tokens: hence the plain colours. */
+.tracking-choice {
+  position: fixed;
+  z-index: 60;
+  left: 16px;
+  bottom: 16px;
+  box-sizing: border-box;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 16px 18px;
+  border: 2px solid #1D1140;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 10px 30px rgba(29, 17, 64, 0.22);
+  color: #1D1140;
+  text-align: left;
+}
+
+/* On the left it would cover the form on the home page. */
+@media (min-width: 900px) {
+  .tracking-choice {
+    right: 24px;
+    bottom: 24px;
+    left: auto;
+  }
+}
+
+.tracking-choice p {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.tracking-choice a {
+  color: #4B22B0;
+  font-weight: 700;
+}
+
+.tracking-choice-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+/* Both answers look the same, so neither is pushed. */
+.tracking-choice-buttons button {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 2px solid #1D1140;
+  border-radius: 10px;
+  background: #F4F0FF;
+  color: #1D1140;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tracking-choice-buttons button:hover {
+  background: #E3DAFF;
+}
+
+.tracking-choice-buttons button:focus-visible {
+  outline: 3px solid #F2B33D;
+  outline-offset: 2px;
+}

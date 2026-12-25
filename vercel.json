@@ -148,6 +148,46 @@
       "destination": "/privacy.html"
     },
     {
+      "source": "/start",
+      "destination": "/start.html"
+    },
+    {
+      "source": "/start/",
+      "destination": "/start.html"
+    },
+    {
+      "source": "/faq",
+      "destination": "/faq.html"
+    },
+    {
+      "source": "/faq/",
+      "destination": "/faq.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/contact/",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/terms/",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/shipping",
+      "destination": "/shipping.html"
+    },
+    {
+      "source": "/shipping/",
+      "destination": "/shipping.html"
+    },
+    {
       "source": "/ide",
       "destination": "/ide.html"
     },

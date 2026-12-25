@@ -1,0 +1,142 @@
+.privacy-body ul,
+.privacy-body ol {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.4rem;
+  color: var(--tb-body);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.privacy-body li {
+  margin: 0.4rem 0;
+}
+
+.info-fill {
+  padding: 1px 6px;
+  border: 1.5px dashed var(--tb-ink);
+  border-radius: 5px;
+  background: var(--tb-gold);
+  color: var(--tb-ink);
+  font-weight: 700;
+}
+
+.privacy-body .info-draft {
+  padding: 14px 18px;
+  border: 2px solid var(--tb-ink);
+  border-radius: 12px;
+  background: var(--tb-white);
+}
+
+/* Getting started: numbered steps */
+.privacy-body .info-steps {
+  display: grid;
+  gap: 14px;
+  margin: 1.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.privacy-body .info-step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  margin: 0;
+  padding: 20px;
+  border: 2px solid var(--tb-ink);
+  border-radius: var(--tb-radius-card);
+  background: var(--tb-white);
+}
+
+.info-step-number {
+  font-family: var(--tb-font-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--tb-purple);
+}
+
+.privacy-body .info-step h3 {
+  margin: 4px 0 6px;
+  font-family: var(--tb-font-display);
+  font-size: 1.15rem;
+}
+
+.privacy-body .info-step p {
+  margin: 0;
+}
+
+/* Questions that open on a click */
+.info-question {
+  margin: 0 0 10px;
+  border: 1.5px solid var(--tb-line-soft);
+  border-radius: 12px;
+  background: var(--tb-white);
+}
+
+.info-question[open] {
+  border-color: var(--tb-purple);
+}
+
+.info-question summary {
+  padding: 14px 18px;
+  color: var(--tb-ink);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.info-question summary:focus-visible {
+  outline: 3px solid var(--tb-gold);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.info-question p {
+  margin: 0;
+  padding: 0 18px 16px;
+}
+
+/* Contact and shipping: name on the left, detail on the right */
+.info-facts {
+  margin: 1.25rem 0;
+  border: 2px solid var(--tb-ink);
+  border-radius: var(--tb-radius-card);
+  background: var(--tb-white);
+  overflow: hidden;
+}
+
+.info-facts > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 16px;
+  padding: 14px 20px;
+}
+
+.info-facts > div + div {
+  border-top: 1.5px dashed var(--tb-dash-soft);
+}
+
+.info-facts dt {
+  color: var(--tb-ink);
+  font-weight: 700;
+}
+
+.info-facts dd {
+  margin: 0;
+  color: var(--tb-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .info-facts > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .privacy-body .info-step {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

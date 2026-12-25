@@ -65,7 +65,9 @@ test('open pages are sent without a session', async () => {
     for (const [path, file] of [
         ['/', '/_page/index.html'], ['/index.html', '/_page/index.html'],
         ['/login', '/_app/login.html'], ['/login/', '/_app/login.html'], ['/login.html', '/_app/login.html'],
-        ['/login?next=%2Fbeginner', '/_app/login.html'], ['/privacy', '/_page/privacy.html']
+        ['/login?next=%2Fbeginner', '/_app/login.html'], ['/privacy', '/_page/privacy.html'],
+        ['/start', '/_page/start.html'], ['/faq', '/_page/faq.html'], ['/faq/', '/_page/faq.html'],
+        ['/contact', '/_page/contact.html'], ['/terms', '/_page/terms.html'], ['/shipping', '/_page/shipping.html']
     ]) {
         const res = await ask(path);
         assert.deepEqual([res.status, res.file], [200, file], path);

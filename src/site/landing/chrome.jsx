@@ -1,6 +1,8 @@
 import PropTypes from 'prop-types';
 import React, {useCallback, useEffect, useState} from 'react';
 
+import {visiblePages} from '../info/pages';
+import TrackingChoice, {askAgain} from '../TrackingChoice.jsx';
 import {SITE_CONFIG, isRealUrl} from './site-config';
 
 const SECTION_LINKS = [
@@ -76,6 +78,10 @@ const SiteHeader = ({onHome}) => {
                         >{link.label}</a>
                     ))}
                     <a
+                        className="tb-nav-link"
+                        href="/faq"
+                    >FAQ</a>
+                    <a
                         className="tb-btn tb-nav-cta"
                         href={sectionHref('notify', onHome)}
                         onClick={closeNav}
@@ -119,7 +125,28 @@ const SiteFooter = ({onHome}) => {
                                         <a href={sectionHref(link.hash, onHome)}>{link.label}</a>
                                     </li>
                                 ))}
+                                <li><a href="/login">Sign in (early access)</a></li>
+                            </ul>
+                        </nav>
+                        <nav
+                            className="tb-footer-col"
+                            aria-labelledby="footerHelp"
+                        >
+                            <p
+                                className="tb-footer-heading"
+                                id="footerHelp"
+                            >HELP</p>
+                            <ul>
+                                {visiblePages().map(({id, label}) => (
+                                    <li key={id}><a href={`/${id}`}>{label}</a></li>
+                                ))}
                                 <li><a href="/privacy">Privacy</a></li>
+                                <li>
+                                    <button
+                                        type="button"
+                                        onClick={askAgain}
+                                    >Tracking choice</button>
+                                </li>
                             </ul>
                         </nav>
                         <nav
@@ -141,7 +168,6 @@ const SiteFooter = ({onHome}) => {
                                         >{item.label}</a>
                                     </li>
                                 ))}
-                                <li><a href="/login">Sign in (early access)</a></li>
                             </ul>
                         </nav>
                     </div>
@@ -151,6 +177,7 @@ const SiteFooter = ({onHome}) => {
                     <p>TB-01 · REV A</p>
                 </div>
             </div>
+            <TrackingChoice />
         </footer>
     );
 };

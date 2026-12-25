@@ -1,6 +1,7 @@
 import React from 'react';
-import ReactDOM from 'react-dom';
+
 import {initialClarity} from '../../lib/clarity';
+import mount from '../mount';
 import App from './app.jsx';
 
 try {
@@ -9,4 +10,4 @@ try {
     // Clarity must never block the page.
 }
 
-ReactDOM.render(<App />, document.getElementById('root'));
+mount(<App />);

@@ -45,6 +45,17 @@
   font-weight: 700;
 }
 
+.privacy-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tb-link);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .privacy-body .privacy-updated {
   font-family: var(--tb-font-mono);
   font-size: 13px;

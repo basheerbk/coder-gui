@@ -17,13 +17,13 @@ const LEVELS = [
         art: LevelIot,
         title: 'Connect it to the internet',
         text: 'Send sensor readings to a phone, switch things on from anywhere, build a weather station or a ' +
-            'plant that texts you.'
+            'plant that tells you when it is thirsty.'
     },
     {
         label: 'LEVEL 03 / EDGE AI',
         art: LevelEdgeAi,
         title: 'Teach it to recognise things',
-        text: 'Train a tiny AI model to spot claps, voice words or gestures, and run it right on the board. ' +
+        text: 'Train a tiny AI model to spot movements or sensor patterns, and run it right on the board. ' +
             'No cloud needed.',
         dark: true
     }

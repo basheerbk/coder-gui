@@ -2,6 +2,7 @@ import React from 'react';
 
 import {SiteFooter, SiteHeader} from '../landing/chrome.jsx';
 import {SITE_CONFIG} from '../landing/site-config';
+import {askAgain} from '../TrackingChoice.jsx';
 
 import '../tokens.css';
 import '../site.css';
@@ -26,8 +27,8 @@ const App = () => (
                 <p className="tb-eyebrow">PRIVACY</p>
                 <h1>Your privacy, in plain words</h1>
                 <p className="privacy-lead">
-                    In short: if you ask to hear when kits ship, we keep your email address. We also look at how
-                    people use this website so we can make it better. Ask us any time and we’ll delete your details.
+                    In short: if you ask to hear when kits ship, we keep your email address. If you agree, we also look at how
+                    you use this website so we can make it better. Ask us any time and we’ll delete your details.
                 </p>
                 <p className="privacy-updated">Last updated: 25 December 2026</p>
 
@@ -44,15 +45,14 @@ const App = () => (
                     up. We only use it to tell you about TinkerBit, like when kits are ready.
                 </p>
                 <p>
-                    It’s stored safely with the company that runs our website’s storage. We keep it until kits
+                    It’s stored on our own server in Mumbai, India. We keep it until kits
                     ship and we’ve sent you that note, then we delete it. You can also ask us to remove it sooner.
                 </p>
 
-                <h2>How we learn what’s working</h2>
+                <h2 id="tracking">How we learn what’s working</h2>
                 <p>
-                    We use a free tool from Microsoft, called Clarity, to see how visitors use this website: which
-                    parts they read, what they click, and where they get stuck. It shows us patterns, not who you
-                    are. It uses cookies (small files your browser saves) to tell one visit from another. We only use
+                    Only if you say yes, we use a free tool from Microsoft, called Clarity, to see how you use this
+                    website: which parts you read, what you click, and where you get stuck. It uses cookies (small files your browser saves) to tell one visit from another. We only use
                     this to improve the website. You can read how Microsoft handles this in the{' '}
                     <a
                         href="https://privacy.microsoft.com/privacystatement"
@@ -60,13 +60,21 @@ const App = () => (
                         target="_blank"
                     >Microsoft Privacy Statement</a>.
                 </p>
+                <p>
+                    You can change your mind at any time:{' '}
+                    <button
+                        className="privacy-link"
+                        type="button"
+                        onClick={askAgain}
+                    >make your choice again</button>. If you say no, nothing else on the website changes.
+                </p>
 
                 <h2>Signing in to the TinkerBit coding app</h2>
                 <p>
                     The coding app is in early access. If you sign in with your Google account,
                     Google shares your name, email address and profile picture with us so you stay signed in. These
-                    are kept in your browser, and signing out clears them. While you’re signed in, Clarity can link
-                    your visits to your Google account so we can help if something goes wrong.
+                    are kept in your browser, and signing out clears them. If you agreed to Clarity, it can link your
+                    visits to your Google account while you’re signed in, so we can help if something goes wrong.
                 </p>
 
                 <h2>TinkerBit Cloud (connecting boards to WiFi)</h2>
@@ -80,7 +88,7 @@ const App = () => (
                     Readings are kept in full detail for 2 days, as minute averages for 30 days and as hourly averages
                     for a year. Each board keeps its last 100 alerts. The WiFi password you type goes into your board
                     only; it never reaches our servers. Your browser can remember it on that computer if you tick
-                    “remember”. Cloud runs on our own server in the United States.
+                    “remember”. Cloud runs on our own server in Mumbai, India.
                 </p>
                 <p>
                     On the Cloud “Data” page you can download everything we hold or delete it all at once, which
@@ -107,7 +115,7 @@ const App = () => (
 
                 <h2>Keeping the website running</h2>
                 <p>
-                    Like every website, the company that hosts ours sees basic details about your connection, such as
+                    Our server runs at Amazon Web Services in Mumbai. Like every website, it sees basic details about your connection, such as
                     your internet address, so it can show you pages and keep the website safe. To stop spam sign-ups,
                     we also count sign-up attempts from each connection and clear that count within an hour.
                 </p>

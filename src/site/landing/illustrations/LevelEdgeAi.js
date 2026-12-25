@@ -2,7 +2,7 @@
 import {GOLD, INK, svgArt} from './svg';
 
 const LevelEdgeAi = svgArt(
-    ['svg', {'viewBox': '0 0 300 210', 'role': 'img', 'aria-label': 'A clap is picked up by the microphone module, a small neural network on the chip recognises it, and the result reads CLAP, all offline', 'className': 'tb-illo'},
+    ['svg', {'viewBox': '0 0 300 210', 'role': 'img', 'aria-label': 'A shake is picked up by the motion module, a small neural network on the chip recognises it, and the result reads SHAKE, all offline', 'className': 'tb-illo'},
         ['g', {fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round'},
             ['polyline', {points: '6,44 14,44 18,32 23,58 28,22 33,64 38,34 43,52 48,40 53,48 58,44 74,44', stroke: GOLD, strokeWidth: '2.2'}],
             ['rect', {x: '8', y: '72', width: '66', height: '70', rx: '8', stroke: '#ffffff', strokeWidth: '2.2'}],
@@ -14,7 +14,7 @@ const LevelEdgeAi = svgArt(
                 ['circle', {cx: '45', cy: '104', r: '1.6'}],
                 ['circle', {cx: '41', cy: '100', r: '1.6'}]
             ],
-            ['text', {x: '16', y: '134', style: {fontFamily: '\'JetBrains Mono\', monospace', fontSize: '7px', fontWeight: '600'}, fill: '#B9A6F5', stroke: 'none'}, 'MIC'],
+            ['text', {x: '16', y: '134', style: {fontFamily: '\'JetBrains Mono\', monospace', fontSize: '7px', fontWeight: '600'}, fill: '#B9A6F5', stroke: 'none'}, 'MOTION'],
             ['path', {d: 'M78 106 H94', stroke: '#ffffff', strokeWidth: '2'}],
             ['path', {d: 'M89 101 L95 106 L89 111', stroke: '#ffffff', strokeWidth: '2'}],
             ['rect', {x: '100', y: '44', width: '100', height: '122', rx: '8', stroke: '#ffffff', strokeWidth: '2.4'}],
@@ -38,8 +38,8 @@ const LevelEdgeAi = svgArt(
             ['path', {d: 'M206 106 H222', stroke: '#ffffff', strokeWidth: '2'}],
             ['path', {d: 'M217 101 L223 106 L217 111', stroke: '#ffffff', strokeWidth: '2'}],
             ['rect', {x: '226', y: '62', width: '68', height: '88', rx: '8', stroke: '#ffffff', strokeWidth: '2.2'}],
-            ['text', {x: '234', y: '80', style: {fontFamily: '\'JetBrains Mono\', monospace', fontSize: '7px', fontWeight: '600', letterSpacing: '0.8px'}, fill: '#B9A6F5', stroke: 'none'}, 'HEARD'],
-            ['text', {x: '234', y: '104', style: {fontFamily: '\'Space Grotesk\', sans-serif', fontSize: '17px', fontWeight: '700'}, fill: GOLD, stroke: 'none'}, 'CLAP'],
+            ['text', {x: '234', y: '80', style: {fontFamily: '\'JetBrains Mono\', monospace', fontSize: '7px', fontWeight: '600', letterSpacing: '0.8px'}, fill: '#B9A6F5', stroke: 'none'}, 'MOVE'],
+            ['text', {x: '234', y: '104', style: {fontFamily: '\'Space Grotesk\', sans-serif', fontSize: '17px', fontWeight: '700'}, fill: GOLD, stroke: 'none'}, 'SHAKE'],
             ['rect', {x: '234', y: '114', width: '52', height: '8', rx: '4', stroke: '#ffffff', strokeWidth: '1.4'}],
             ['rect', {x: '234', y: '114', width: '46', height: '8', rx: '4', fill: GOLD, stroke: 'none'}],
             ['text', {x: '234', y: '140', style: {fontFamily: '\'JetBrains Mono\', monospace', fontSize: '8px', fontWeight: '600'}, fill: '#ffffff', stroke: 'none'}, '92% sure'],

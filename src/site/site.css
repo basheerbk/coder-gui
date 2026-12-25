@@ -384,7 +384,8 @@ input:focus-visible {
   list-style: none;
 }
 
-.tb-footer-col a {
+.tb-footer-col a,
+.tb-footer-col button {
   display: inline-flex;
   align-items: center;
   min-height: 34px;
@@ -393,7 +394,17 @@ input:focus-visible {
   text-decoration: none;
 }
 
-.tb-footer-col a:hover {
+.tb-footer-col button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.tb-footer-col a:hover,
+.tb-footer-col button:hover {
   color: var(--tb-white);
   text-decoration: underline;
 }
@@ -415,7 +426,8 @@ input:focus-visible {
 }
 
 @media (max-width: 768px) {
-  .tb-footer-col a {
+  .tb-footer-col a,
+  .tb-footer-col button {
     min-height: 44px;
   }
 }
