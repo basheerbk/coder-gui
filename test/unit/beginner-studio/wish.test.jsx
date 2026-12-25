@@ -4,6 +4,7 @@ import {act} from 'react-dom/test-utils';
 
 import StartView from '../../../src/beginner-studio/components/projects/StartView.jsx';
 import WishBar from '../../../src/beginner-studio/components/wish/WishBar.jsx';
+import HelperButton from '../../../src/beginner-studio/components/wish/HelperButton.jsx';
 import WishChat from '../../../src/beginner-studio/components/wish/WishChat.jsx';
 import {StudioProvider, useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import {UploadProvider} from '../../../src/beginner-studio/context/UploadContext.jsx';
@@ -410,7 +411,7 @@ describe('the wish box in Studio', () => {
         act(() => {
             ReactDOM.render(
                 <StudioProvider user={null}>
-                    <UploadProvider><Probe /><StartView /><WishBar /><WishChat /></UploadProvider>
+                    <UploadProvider><Probe /><StartView /><WishBar /><HelperButton /><WishChat /></UploadProvider>
                 </StudioProvider>, root);
         });
         await settle();

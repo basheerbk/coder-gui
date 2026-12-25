@@ -123,30 +123,14 @@ const Panel = ({locked, busy, ask}) => {
  * is on its way is not lost when the student looks at another step.
  */
 const WishChat = () => {
-    const {K, view, chatOpen, setChatOpen, showCodePanel, showSerial} = useStudio();
+    const {view, chatOpen, showCodePanel, showSerial} = useStudio();
     const {helper, busy, ask} = useWishChat();
-    if (!helper || (view !== 'build' && view !== 'code')) {
+    const shown = chatOpen && (view === 'build' || view === 'code');
+    // The code and the messages need the same place. HelperButton.jsx opens the chat again.
+    if (!helper || !shown || (view === 'code' && (showCodePanel || showSerial))) {
         return null;
     }
-    // The code and the messages need the same place.
-    if (chatOpen && !(view === 'code' && (showCodePanel || showSerial))) {
-        return <Panel locked={!helper.adult} busy={busy} ask={ask} />;
-    }
-    return (
-        <div style={{flexShrink: 0, padding: '14px 8px', background: K.panel, borderLeft: `1.5px solid ${K.border}`}}>
-            <button
-                type="button"
-                onClick={() => setChatOpen(true)}
-                title="Change this project by asking"
-                style={Object.assign(buttonStyle(K, 'quiet', false, true), {flexDirection: 'column', gap: 4, padding: '9px 7px', fontSize: 13})}
-            >
-                <svg width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M3 2h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 14h-8l-5 4v-4H3a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 3 2z" />
-                </svg>
-                {'Helper'}
-            </button>
-        </div>
-    );
+    return <Panel locked={!helper.adult} busy={busy} ask={ask} />;
 };
 
 export default WishChat;
