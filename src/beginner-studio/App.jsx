@@ -21,6 +21,7 @@ import {StudioProvider, useStudio} from './context/StudioContext.jsx';
 import {UploadProvider} from './context/UploadContext.jsx';
 import {hasCloud} from './domain/cloud';
 import {baseApp} from './domain/tokens';
+import useHomeIdea from './hooks/useHomeIdea';
 
 class ErrorBoundary extends React.Component {
     constructor (props) {
@@ -73,6 +74,7 @@ class ErrorBoundary extends React.Component {
 
 const AppShell = () => {
     const {view, connections, K} = useStudio();
+    useHomeIdea();
     const cloudPart = hasCloud(connections);
     const building = view === 'build' || (view === 'cloud' && !cloudPart);
     return (

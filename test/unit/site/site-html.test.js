@@ -15,7 +15,7 @@ test('the live pages come with their text and styles in them', () => {
         console.log(JSON.stringify({facts: siteFacts(), home: pageHtml('landing/app.jsx'),
             faq: pageHtml('info/app.jsx', {page: 'faq'})}));`);
     expect(facts.pages.map(page => page.id)).toEqual(expect.arrayContaining(['start', 'faq', 'contact']));
-    expect(home.html).toContain('Block coding meets');
+    expect(home.html).toContain('What do you want to make?');
     expect(home.css).toContain('--tb-purple');
     expect(home.css).toContain('.tb-hero');
     expect(faq.html).toContain('Why do I sign in with Google?');

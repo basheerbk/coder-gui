@@ -12,7 +12,7 @@ const FinalCta = () => (
             <h2
                 className="tb-h2 tb-cta-title"
                 id="ctaTitle"
-            >Click it in. Code it. Watch it come alive.</h2>
+            >Say it. Plug it in. See it work.</h2>
             <div className="tb-cta-form">
                 <WaitlistForm
                     idPrefix="cta"

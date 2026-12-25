@@ -1,8 +1,9 @@
 import {portById} from '../ports';
 
 import {describeProject, projectFrom, readAnswer} from './answer';
+import buildFromWords from './byWords';
 import {kitText} from './kit';
-import {answerFromWords, closeTo} from './words';
+import {closeTo} from './words';
 
 /**
  * From a wish to a project. When there is an AI, it answers: /api/wish asks Google Gemini (api/wish.mjs on the
@@ -96,12 +97,6 @@ const askAi = async (wish, now, earlier) => {
     return {trouble: 'The AI’s answer did not fit your kit.'};
 };
 
-const byWords = wish => {
-    const answer = answerFromWords(wish);
-    const made = answer ? projectFrom(answer) : null;
-    return made && !made.problems ? made : null;
-};
-
 /**
  * @param {string} wish what the student typed
  * @param {object} [open] {connections, program} of the open project, to change it
@@ -126,7 +121,7 @@ const buildWish = async (wish, open, ai, earlier = []) => {
     if (open) {
         return {no: `${told.trouble || 'Changing a project by wish needs the AI.'} Your project is as it was.`, close: []};
     }
-    const project = byWords(text);
+    const project = buildFromWords(text);
     if (project) {
         return {project, by: 'words', note: told.trouble || ''};
     }

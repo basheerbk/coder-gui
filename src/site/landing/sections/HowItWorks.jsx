@@ -8,26 +8,26 @@ import StepCard from './StepCard.jsx';
 const STEPS = [
     {
         number: '01',
-        tag: 'CLICK',
-        art: StepClick,
-        title: 'Plug a module into the board',
-        text: 'Modules click into the board. Firm, quick and obvious.',
-        footnote: 'NO TOOLS · NO WIRING CHART'
-    },
-    {
-        number: '02',
-        tag: 'CODE',
+        tag: 'SAY',
         art: StepCode,
-        title: 'Drag blocks to program it',
-        text: 'Snap colorful blocks together on screen to say what should blink, beep, or sense.',
+        title: 'Say what you want',
+        text: 'Type an idea and get a program made of blocks. Change any block, or start with an empty board.',
         footnote: 'RUNS IN THE BROWSER · NO INSTALLS'
     },
     {
+        number: '02',
+        tag: 'PLUG',
+        art: StepClick,
+        title: 'Plug in the parts',
+        text: 'Studio shows which module goes into which jack. It clicks in, and that’s the wiring done.',
+        footnote: 'NO SOLDERING · NO LOOSE WIRES'
+    },
+    {
         number: '03',
-        tag: 'WATCH',
+        tag: 'SEE',
         art: StepWatch,
-        title: 'Watch it come alive',
-        text: 'Upload from the browser and the board answers with light, sound and motion, right on the table.',
+        title: 'See it work',
+        text: 'Send it over USB in a few seconds, and the board answers with light, sound and motion, right on the table.',
         footnote: 'LIGHT · SOUND · MOTION',
         highlight: true
     }

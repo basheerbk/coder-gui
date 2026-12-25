@@ -7,8 +7,9 @@ import {SITE_CONFIG, isRealUrl} from './site-config';
 
 const SECTION_LINKS = [
     {hash: 'how', label: 'How it works'},
-    {hash: 'makerspaces', label: 'Makerspaces'},
-    {hash: 'about', label: 'About'}
+    {hash: 'projects', label: 'Projects'},
+    {hash: 'kit', label: 'The kit'},
+    {hash: 'makerspaces', label: 'Makerspaces'}
 ];
 
 /**
@@ -108,7 +109,7 @@ const SiteFooter = ({onHome}) => {
                             <BrandMark />
                             <span className="tb-brand-name">TinkerBit</span>
                         </div>
-                        <p className="tb-footer-tagline">Click it in. Code it. Watch it come alive.</p>
+                        <p className="tb-footer-tagline">Say it. Plug it in. See it work.</p>
                     </div>
                     <div className="tb-footer-cols">
                         <nav

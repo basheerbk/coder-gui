@@ -32,10 +32,8 @@
 }
 
 .tb-hero,
-.tb-facts,
 .tb-how,
 .tb-grow,
-.tb-spec,
 .tb-makers,
 .tb-about,
 .tb-cta {
@@ -165,28 +163,6 @@
   display: block;
   width: 100%;
   height: auto;
-}
-
-/* Fact strip */
-
-.tb-facts {
-  background: var(--tb-purple);
-  color: var(--tb-white);
-}
-
-.tb-facts-list {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px 32px;
-  margin: 0 auto;
-  padding-top: 18px;
-  padding-bottom: 18px;
-  list-style: none;
-  font-family: var(--tb-font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
 }
 
 /* How it works */
@@ -394,26 +370,6 @@
 
 /* Spec sheet */
 
-.tb-spec {
-  background: var(--tb-white);
-}
-
-.tb-spec-inner {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 48px;
-  padding-top: 96px;
-  padding-bottom: 96px;
-}
-
-.tb-spec-intro {
-  flex: 1 1 340px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
 .tb-spec-sheet {
   flex: 2 1 520px;
   min-width: 0;
@@ -612,8 +568,6 @@
   .tb-hero-copy,
   .tb-hero-figure,
   .tb-step,
-  .tb-spec-intro,
-  .tb-spec-sheet,
   .tb-makers-copy,
   .tb-makers-photo,
   .tb-about-head,
@@ -629,7 +583,6 @@
 
   .tb-how-inner,
   .tb-grow-inner,
-  .tb-spec-inner,
   .tb-makers-inner,
   .tb-about-inner {
     padding-top: 72px;
@@ -639,10 +592,6 @@
   .tb-cta-inner {
     padding-top: 64px;
     padding-bottom: 64px;
-  }
-
-  .tb-facts-list {
-    justify-content: flex-start;
   }
 
   .tb-btn--on-dark {

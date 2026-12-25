@@ -20,6 +20,9 @@ const SITE_CONFIG = {
         // The city whose courts decide a dispute
         courts: '{{CITY}}'
     },
+    // Photos of the real kit: put the files into src/landing/media and list them in scripts/build-site-assets.js,
+    // then name them here as {src: '/static/landing/kit.webp', alt: 'what it shows'}
+    kitPhotos: [],
     shop: {
         price: '{{KIT_PRICE}}',
         shipsTo: '{{WHERE_YOU_SHIP}}',

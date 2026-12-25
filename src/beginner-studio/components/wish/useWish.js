@@ -138,4 +138,4 @@ const useWishChat = () => {
     return {helper, busy: busyWith === projectId, ask};
 };
 
-export {useWish, useWishChat};
+export {aboutParts, useWish, useWishChat};
