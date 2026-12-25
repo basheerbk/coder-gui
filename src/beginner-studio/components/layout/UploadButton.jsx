@@ -1,10 +1,12 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {friendlyUpload} from '../../domain/friendlyUpload';
 import {canLeave} from '../../../iot/router';
 import buttonStyle from '../shared/buttonStyle';
+
+import DoneNote from './DoneNote.jsx';
 
 const DONE_MS = 4000;
 
@@ -15,14 +17,14 @@ const Popover = ({K, tone, children, onClose}) => (
             position: 'absolute',
             top: 'calc(100% + 8px)',
             right: 0,
-            width: 320,
+            width: 340,
             zIndex: 50,
             background: K.panel,
-            border: `2px solid ${tone === 'error' ? K.red : K.orange}`,
+            border: `2px solid ${{error: K.red, warn: K.orange}[tone] || K.green}`,
             borderRadius: 14,
             padding: '14px 16px',
             boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
-            fontSize: 13,
+            fontSize: 15,
             lineHeight: 1.45,
             color: K.text
         }}
@@ -49,9 +51,9 @@ const Popover = ({K, tone, children, onClose}) => (
 );
 
 const UploadButton = () => {
-    const {K, setShowCloudSetup, view, setView} = useStudio();
+    const {K, setShowCloudSetup, view, setView, connections} = useStudio();
     const upload = useUpload();
-    const {phase, progress, connected, busy, cloudNote, setCloudNote, aiNote, setAiNote} = upload;
+    const {phase, progress, connected, busy, onBoard, cloudNote, setCloudNote, aiNote, setAiNote} = upload;
     const noteAction = Object.assign(buttonStyle(K, 'primary', false, true), {marginTop: 10});
     const friendly = friendlyUpload(upload);
     const [showDone, setShowDone] = useState(false);
@@ -66,6 +68,35 @@ const UploadButton = () => {
         setShowDone(false);
         setErrorOpen(phase === 'error');
     }, [phase, upload.message]);
+
+    // What to expect now is told once for each way of plugging in, not after every upload.
+    const wiring = connections.map(c => `${c.moduleId}-${c.portId}`).sort()
+        .join();
+    const told = useRef(null);
+    const [tell, setTell] = useState(false);
+    const box = useRef(null);
+    const stopTelling = useCallback(() => setTell(false), []);
+    useEffect(() => {
+        if (!onBoard) {
+            setTell(false);
+        } else if (phase === 'success' && told.current !== wiring) {
+            told.current = wiring;
+            setTell(true);
+        }
+    }, [onBoard, phase, wiring]);
+    const telling = tell && onBoard && (view === 'build' || view === 'code');
+    useEffect(() => {
+        if (!telling) {
+            return;
+        }
+        const away = event => {
+            if (box.current && !box.current.contains(event.target)) {
+                setTell(false);
+            }
+        };
+        document.addEventListener('pointerdown', away);
+        return () => document.removeEventListener('pointerdown', away);
+    }, [telling]);
 
     const uploading = phase === 'uploading';
     const failed = phase === 'error';
@@ -96,8 +127,8 @@ const UploadButton = () => {
     const pct = uploading ? Math.max(4, progress || 0) : 100;
 
     return (
-        <div style={{position: 'relative', display: 'flex', alignItems: 'center', gap: 6}}>
-            {busy && view !== 'run' ? (
+        <div ref={box} style={{position: 'relative', display: 'flex', alignItems: 'center', gap: 6}}>
+            {busy ? (
                 <span
                     className="tb-wide"
                     role="status"
@@ -190,6 +221,16 @@ const UploadButton = () => {
                     {friendly.tip ? (
                         <div style={{marginTop: 6, color: K.sub}}>{friendly.tip}</div>
                     ) : null}
+                </Popover>
+            ) : null}
+
+            {!cloudNote && !aiNote && telling ? (
+                <Popover
+                    K={K}
+                    tone="ok"
+                    onClose={stopTelling}
+                >
+                    <DoneNote onClose={stopTelling} />
                 </Popover>
             ) : null}
         </div>

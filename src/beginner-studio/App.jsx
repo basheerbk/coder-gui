@@ -13,7 +13,6 @@ import TopBar from './components/layout/TopBar.jsx';
 import MyProjectsDialog from './components/projects/MyProjectsDialog.jsx';
 import ProjectLibraryModal from './components/projects/ProjectLibraryModal.jsx';
 import StartView from './components/projects/StartView.jsx';
-import RunView from './components/run/RunView.jsx';
 import Keyframes from './components/shared/Keyframes.jsx';
 import WishBar from './components/wish/WishBar.jsx';
 import WishChat from './components/wish/WishChat.jsx';
@@ -92,7 +91,6 @@ const AppShell = () => {
                 </div>
                 <WishChat />
             </div>
-            {view === 'run' ? <RunView /> : null}
             {cloudPart ? <CloudView /> : null}
             <AiView />
             <ProjectLibraryModal />

@@ -17,8 +17,8 @@ const STEPS = [
     {
         title: 'Connect the board',
         text: <React.Fragment>
-            Plug the board into your computer with the USB cable. In Studio, go to <b>Run</b>, click <b>Connect
-            board</b> and pick your board in the list.
+            Plug the board into your computer with the USB cable. In Studio, click <b>Connect board</b> at the top
+            right and pick your board in the list.
         </React.Fragment>
     },
     {
@@ -31,7 +31,7 @@ const STEPS = [
     {
         title: 'Send your program',
         text: <React.Fragment>
-            Click <b>Send it</b>. After a few seconds the LED blinks. The program stays on the board, so it also runs
+            Click the same button again. It now says <b>Upload</b>. After a few seconds the LED blinks. The program stays on the board, so it also runs
             without the computer.
         </React.Fragment>
     }

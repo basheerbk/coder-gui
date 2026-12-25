@@ -42,7 +42,7 @@ const aiLook = (K, ai, connections) => {
     return problem ? {dot: K.orange, title: problem} : {dot: K.green, title: 'The AI is ready to use in your program'};
 };
 
-/** One of the three steps every project goes through. */
+/** One of the two steps of every project. The gold button sends it to the board. */
 const Step = ({K, n, label, active, done, onClick}) => (
     <button
         type="button"
@@ -139,7 +139,7 @@ const TopBar = () => {
     const studio = useStudio();
     const {view, setView, projectName, setProjectName, connections, program, setShowMyProjects, K, cloud, ai, setShowCloudSetup} = studio;
     const cloudPart = hasCloud(connections);
-    const {cloudLive, onBoard, busy} = useUpload();
+    const {cloudLive, busy} = useUpload();
     const look = cloudLook(K, cloud, cloudLive);
     const smart = aiLook(K, ai, connections);
     const starting = view === 'start';
@@ -153,8 +153,7 @@ const TopBar = () => {
     };
     const steps = [
         {id: 'build', label: 'Build', done: connections.length > 0},
-        {id: 'code', label: 'Code', done: program.length > 0},
-        {id: 'run', label: 'Run', done: onBoard}
+        {id: 'code', label: 'Code', done: program.length > 0}
     ];
 
     return (

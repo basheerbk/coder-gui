@@ -25,7 +25,8 @@ const ERRORS = [
     {re: /stopped answering/i, text: 'The board stopped answering. Check the USB cable, then press Upload again.'},
     {re: /https|secure context/i, text: 'Open TinkerBit from https://tinkerbit.io to upload.'},
     {re: /no port selected|did not select|no web serial port/i,
-        text: 'Pick your board in the list that pops up.'},
+        text: 'Pick your board in the list that pops up.',
+        tip: 'Is it not in the list? Plug it in with the USB cable, then try again. Some charging cables do not work.'},
     {re: /already in progress/i, text: 'An upload is already running. Wait for it to finish.'},
     // "Cannot reach the compile server" is web-serial/errors.js's text for any failed download.
     {re: /cannot reach|failed to fetch|network|load failed/i,
@@ -84,7 +85,11 @@ const busyText = message => {
  */
 const friendlyUpload = ({phase, message, connected, supported}) => {
     if (!supported) {
-        return {tone: 'error', text: ERRORS[0].text, tip: ''};
+        return {
+            tone: 'error',
+            text: ERRORS[0].text,
+            tip: 'To take your project along, open My projects and save it to a file.'
+        };
     }
     if (phase === 'connecting') {
         return {tone: 'busy', text: 'Pick your board in the list that pops up.', tip: ''};

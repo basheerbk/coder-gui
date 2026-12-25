@@ -58,7 +58,6 @@ const CSS = `
 .tb-name:hover, .tb-name:focus { border-color: currentColor; outline: none; }
 .tb-side { width: 300px; }
 .tb-chat { width: 330px; }
-.tb-messages { width: min(420px, 34vw); }
 .tb-lift { transition: transform .12s ease; }
 .tb-lift:hover { transform: translateY(-2px); }
 .tb-quiet { opacity: 0; transition: opacity .12s ease; }
