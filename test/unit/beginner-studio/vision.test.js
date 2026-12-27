@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+
 import {colourOf, findColour} from '../../../src/lib/vision/colour';
 import {findLetters} from '../../../src/lib/vision/letters';
 import {BODY_FEATURES, HAND_FEATURES, bodyFeatures, handFeatures, otherHand} from '../../../src/lib/vision/points';
@@ -149,6 +152,14 @@ describe('the camera compares hands and bodies', () => {
         expect(f).toHaveLength(BODY_FEATURES);
         expect(f.slice(14).every(v => v === 0)).toBe(true);
         expect(f.slice(0, 14).some(v => v !== 0)).toBe(true);
+    });
+});
+
+test('the live server refuses .gz files, so none of the camera\u2019s files is called that', () => {
+    ['1', 'text-1'].forEach(folder => {
+        const files = fs.readdirSync(path.join(__dirname, '../../../static/vision', folder));
+        expect(files).toContain('start.js');
+        expect(files.filter(f => /\.gz$/.test(f))).toEqual([]);
     });
 });
 

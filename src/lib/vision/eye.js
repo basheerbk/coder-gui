@@ -123,7 +123,8 @@ const buildText = async onProgress => {
         corePath: `${window.location.origin}${TEXT}/core.js`,
         langPath: `${window.location.origin}${TEXT}`,
         workerBlobURL: false,
-        gzip: true,
+        // It is packed, but under a plain name: the live server refuses .gz files.
+        gzip: false,
         logger: ({status, progress}) => {
             if (/^loading/.test(status)) {
                 onProgress(Math.round((/language/.test(status) ? 60 : 0) + (40 * (progress || 0))));
