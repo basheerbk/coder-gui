@@ -31,6 +31,11 @@ const SceneDefs = () => (
                 <feMergeNode in="SourceGraphic" />
             </feMerge>
         </filter>
+        <radialGradient id="ledGlow">
+            <stop offset="0%" stopColor="#ffd628" stopOpacity="0.75" />
+            <stop offset="35%" stopColor="#ffd628" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#ffd628" stopOpacity="0" />
+        </radialGradient>
     </defs>
 );
 
@@ -40,6 +45,7 @@ const SceneDefs = () => (
  */
 const ConnectionsLayer = ({
     connections,
+    powered = false,
     disconnect,
     K,
     dragModule = null,
@@ -90,6 +96,7 @@ const ConnectionsLayer = ({
                         name={partName(conn, connections)}
                         copy={copyTag(conn, connections) ? copyNo(conn) : null}
                         placement={placement}
+                        lit={powered && conn.moduleId === 'led'}
                         dragging={Boolean(live)}
                         onDisconnect={() => disconnect(conn.id)}
                         onMoveStart={moveStart}

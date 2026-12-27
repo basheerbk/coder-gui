@@ -2,11 +2,14 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
-import {friendlyUpload} from '../../domain/friendlyUpload';
+import {GET_READY, SEND, friendlyUpload} from '../../domain/friendlyUpload';
+import {cables} from '../../domain/guide';
+import {keepPlugged, readPlugged, wiringOf} from '../../domain/plugged';
 import {canLeave} from '../../../iot/router';
 import buttonStyle from '../shared/buttonStyle';
 
 import DoneNote from './DoneNote.jsx';
+import PlugNote from './PlugNote.jsx';
 
 const DONE_MS = 4000;
 
@@ -20,7 +23,7 @@ const Popover = ({K, tone, children, onClose}) => (
             width: 340,
             zIndex: 50,
             background: K.panel,
-            border: `2px solid ${{error: K.red, warn: K.orange}[tone] || K.green}`,
+            border: `2px solid ${{error: K.red, warn: K.orange, plug: K.ink}[tone] || K.green}`,
             borderRadius: 14,
             padding: '14px 16px',
             boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
@@ -50,10 +53,16 @@ const Popover = ({K, tone, children, onClose}) => (
     </div>
 );
 
+/**
+ * The one gold button: it leads the program to the board. On the way it says what to plug in, lets the student
+ * choose the board and gets a new board ready, but only what is still missing. After that it just sends.
+ */
 const UploadButton = () => {
     const {K, setShowCloudSetup, view, setView, connections} = useStudio();
     const upload = useUpload();
     const {phase, progress, connected, busy, onBoard, cloudNote, setCloudNote, aiNote, setAiNote} = upload;
+    const {canSend, handleUpload, getReady, readyFailed, prepare} = upload;
+    const installing = upload.update.phase === 'installing';
     const noteAction = Object.assign(buttonStyle(K, 'primary', false, true), {marginTop: 10});
     const friendly = friendlyUpload(upload);
     const [showDone, setShowDone] = useState(false);
@@ -69,44 +78,56 @@ const UploadButton = () => {
         setErrorOpen(phase === 'error');
     }, [phase, upload.message]);
 
-    // What to expect now is told once for each way of plugging in, not after every upload.
-    const wiring = connections.map(c => `${c.moduleId}-${c.portId}`).sort()
-        .join();
+    // 'plug' before sending: what goes where. 'done' after it: what to expect. Each only when the cables changed.
+    const [note, setNote] = useState('');
+    const closeNote = useCallback(() => setNote(''), []);
+    const wires = cables(connections);
+    const wiring = wiringOf(wires);
+    const [plugged, setPlugged] = useState(readPlugged);
     const told = useRef(null);
-    const [tell, setTell] = useState(false);
     const box = useRef(null);
-    const stopTelling = useCallback(() => setTell(false), []);
     useEffect(() => {
         if (!onBoard) {
-            setTell(false);
+            setNote(now => (now === 'done' ? '' : now));
         } else if (phase === 'success' && told.current !== wiring) {
             told.current = wiring;
-            setTell(true);
+            setNote('done');
         }
     }, [onBoard, phase, wiring]);
-    const telling = tell && onBoard && (view === 'build' || view === 'code');
+    const telling = note === 'done' && onBoard && (view === 'build' || view === 'code');
+    const plugging = note === 'plug' && !busy;
+    const noteOpen = telling || plugging;
     useEffect(() => {
-        if (!telling) {
+        if (!noteOpen) {
             return;
         }
         const away = event => {
-            if (box.current && !box.current.contains(event.target)) {
-                setTell(false);
+            if (event.key === 'Escape' || (event.type === 'pointerdown' && box.current && !box.current.contains(event.target))) {
+                closeNote();
             }
         };
         document.addEventListener('pointerdown', away);
-        return () => document.removeEventListener('pointerdown', away);
-    }, [telling]);
+        document.addEventListener('keydown', away);
+        return () => {
+            document.removeEventListener('pointerdown', away);
+            document.removeEventListener('keydown', away);
+        };
+    }, [noteOpen, closeNote]);
 
     const uploading = phase === 'uploading';
     const failed = phase === 'error';
 
-    let label = connected ? 'Upload' : 'Connect board';
+    let label = SEND;
     let kind = 'gold';
-    if (phase === 'connecting') {
-        label = 'Connecting…';
+    let done = 0;
+    if (installing) {
+        done = upload.update.progress || 0;
+        label = `Getting ready… ${done}%`;
+    } else if (phase === 'connecting') {
+        label = 'Choose your board…';
     } else if (uploading) {
-        label = `Uploading… ${progress || 0}%`;
+        done = progress || 0;
+        label = `Sending… ${done}%`;
     } else if (showDone) {
         label = 'Done!';
         kind = 'primary';
@@ -115,16 +136,35 @@ const UploadButton = () => {
         kind = 'danger';
     }
 
-    const handleClick = () => {
+    const send = () => {
+        closeNote();
         setErrorOpen(false);
-        if (connected || failed) {
-            upload.handleUpload();
-        } else {
-            upload.connectBoard();
+        handleUpload();
+    };
+    const plugIsDone = () => {
+        keepPlugged(wiring);
+        setPlugged(wiring);
+        send();
+    };
+    const makeReady = () => {
+        setErrorOpen(false);
+        getReady();
+    };
+    const handleClick = () => {
+        if (readyFailed) {
+            makeReady();
+        } else if (canSend()) {
+            if (upload.supported && wiring !== plugged && (wires.length || !connected)) {
+                setErrorOpen(false);
+                prepare();
+                setNote('plug');
+            } else {
+                send();
+            }
         }
     };
 
-    const pct = uploading ? Math.max(4, progress || 0) : 100;
+    const pct = Math.max(4, done);
 
     return (
         <div ref={box} style={{position: 'relative', display: 'flex', alignItems: 'center', gap: 6}}>
@@ -132,7 +172,7 @@ const UploadButton = () => {
                 <span
                     className="tb-wide"
                     role="status"
-                    title={friendly.text}
+                    title={installing ? null : friendly.text}
                     style={{
                         maxWidth: 180,
                         fontSize: 13,
@@ -142,19 +182,19 @@ const UploadButton = () => {
                         whiteSpace: 'nowrap'
                     }}
                 >
-                    {friendly.text}
+                    {installing ? 'Keep the USB cable in' : friendly.text}
                 </span>
             ) : null}
             <button
                 type="button"
                 onClick={handleClick}
                 disabled={busy}
-                title={connected ? 'Send your program to the board' : 'Plug in your board with USB, then click here'}
+                title="Send your program to the board"
                 style={Object.assign(buttonStyle(K, kind), {
-                    minWidth: 146,
+                    minWidth: 172,
                     cursor: busy ? 'default' : 'pointer',
                     opacity: phase === 'connecting' ? 0.75 : 1
-                }, uploading ? {background: `linear-gradient(90deg, ${K.gold} ${pct}%, #FBE7BC ${pct}%)`, color: K.onGold} : null)}
+                }, uploading || installing ? {background: `linear-gradient(90deg, ${K.gold} ${pct}%, #FBE7BC ${pct}%)`, color: K.onGold} : null)}
             >
                 {label}
             </button>
@@ -183,7 +223,7 @@ const UploadButton = () => {
                         }}
                         style={noteAction}
                     >
-                        Open Cloud setup
+                        Connect my phone
                     </button>
                 </Popover>
             ) : null}
@@ -206,12 +246,22 @@ const UploadButton = () => {
                         }}
                         style={noteAction}
                     >
-                        Open Edge AI
+                        Open Teach moves
                     </button>
                 </Popover>
             ) : null}
 
-            {!cloudNote && !aiNote && failed && errorOpen ? (
+            {!cloudNote && !aiNote && plugging ? (
+                <Popover
+                    K={K}
+                    tone="plug"
+                    onClose={closeNote}
+                >
+                    <PlugNote onReady={plugIsDone} />
+                </Popover>
+            ) : null}
+
+            {!cloudNote && !aiNote && !plugging && failed && !installing && errorOpen ? (
                 <Popover
                     K={K}
                     tone="error"
@@ -221,6 +271,11 @@ const UploadButton = () => {
                     {friendly.tip ? (
                         <div style={{marginTop: 6, color: K.sub}}>{friendly.tip}</div>
                     ) : null}
+                    {friendly.ready || readyFailed ? (
+                        <button type="button" onClick={makeReady} style={noteAction}>
+                            {readyFailed ? 'Try again' : GET_READY}
+                        </button>
+                    ) : null}
                 </Popover>
             ) : null}
 
@@ -228,9 +283,9 @@ const UploadButton = () => {
                 <Popover
                     K={K}
                     tone="ok"
-                    onClose={stopTelling}
+                    onClose={closeNote}
                 >
-                    <DoneNote onClose={stopTelling} />
+                    <DoneNote onClose={closeNote} />
                 </Popover>
             ) : null}
         </div>

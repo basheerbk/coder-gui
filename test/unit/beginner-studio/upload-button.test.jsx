@@ -37,8 +37,16 @@ const button = label => [...host.querySelectorAll('header button')].find(b => b.
 const press = label => act(() => {
     button(label).dispatchEvent(new MouseEvent('click', {bubbles: true}));
 });
+const SEND = 'Put it on my board';
 const note = () => host.querySelector('[data-done]');
-const ticks = () => [...host.querySelectorAll('nav button')].filter(b => b.textContent.indexOf('✓') === 0).map(b => b.textContent.slice(1));
+const plug = () => host.querySelector('[data-plug]');
+const rows = () => [...plug().querySelectorAll('li')].map(li => li.textContent);
+const sendIt = () => {
+    press(SEND);
+    if (plug()) {
+        press('All plugged in');
+    }
+};
 
 beforeEach(() => {
     host = document.createElement('div');
@@ -51,7 +59,10 @@ beforeEach(() => {
         progress: 0,
         message: '',
         log: '',
+        update: {phase: 'idle', message: '', progress: null},
+        prepare: jest.fn(),
         connectBoard: jest.fn(),
+        updateBoard: jest.fn(() => Promise.resolve(null)),
         uploadPython: jest.fn(),
         cancelUpload: jest.fn(),
         startOutput: jest.fn()
@@ -71,11 +82,14 @@ const upload = () => {
 };
 
 describe('the gold button', () => {
-    test('connects the board, sends the program and says what happens now', () => {
-        press('Connect board');
-        expect(board.connectBoard).toHaveBeenCalledTimes(1);
-        draw({connected: true});
-        press('Upload');
+    test('says what to plug in, sends the program and says what happens now', () => {
+        press(SEND);
+        expect(rows()).toEqual(['ButtonD1', 'LEDD2', 'USB cableComputer']);
+        expect(plug().textContent).toContain('choose the one that starts with USB JTAG');
+        expect(board.prepare).toHaveBeenCalledTimes(1);
+        expect(board.uploadPython).not.toHaveBeenCalled();
+        press('All plugged in');
+        expect(plug()).toBe(null);
         expect(board.uploadPython).toHaveBeenCalledTimes(1);
         expect(board.uploadPython.mock.calls[0][0]).toBe(studio.generatedCode);
         expect(note()).toBe(null);
@@ -87,9 +101,82 @@ describe('the gold button', () => {
         expect(note()).toBe(null);
     });
 
+    test('asks to plug in only when the cables changed', () => {
+        draw({connected: true});
+        press(SEND);
+        expect(rows()).toEqual(['ButtonD1', 'LEDD2']);
+        expect(plug().textContent).not.toContain('USB JTAG');
+        // A click elsewhere is not a yes.
+        act(() => {
+            document.body.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+        });
+        expect(plug()).toBe(null);
+        expect(board.uploadPython).not.toHaveBeenCalled();
+        sendIt();
+        upload();
+        act(() => studio.addBlock('wait', {params: {seconds: 1}}));
+        press(SEND);
+        expect(plug()).toBe(null);
+        expect(board.uploadPython).toHaveBeenCalledTimes(2);
+        upload();
+        // The same cables, but the board was taken away: it is chosen again without more questions.
+        draw({connected: false});
+        press(SEND);
+        expect(plug()).toBe(null);
+        expect(board.uploadPython).toHaveBeenCalledTimes(3);
+    });
+
+    test('nothing to plug in, nothing to ask', () => {
+        window.confirm = () => true;
+        act(() => studio.newProject());
+        draw({connected: true});
+        press(SEND);
+        expect(plug()).toBe(null);
+        expect(board.uploadPython).toHaveBeenCalledTimes(1);
+    });
+
+    test('gets a new board ready and then sends the program by itself', async () => {
+        draw({connected: true, phase: 'error', message: 'This board does not have MicroPython. Choose Update board in the menu at the top right.'});
+        const alert = () => host.querySelector('[role="alert"]');
+        expect(alert().textContent).toMatch(/new to Studio.*erases what is on the board now/);
+        let finish;
+        board.updateBoard = jest.fn(() => new Promise(resolve => {
+            finish = resolve;
+        }));
+        draw();
+        press('Get my board ready (1 minute)');
+        draw({busy: true, update: {phase: 'installing', message: 'MicroPython: writing', progress: 45}});
+        expect(alert()).toBe(null);
+        expect(button('Getting ready… 45%').disabled).toBe(true);
+        // What the student changes in this minute goes along.
+        act(() => studio.addBlock('wait', {params: {seconds: 7}}));
+        draw({busy: false, update: {phase: 'done', message: '', progress: 100}});
+        await act(async () => finish({lang: 'micropython'}));
+        expect(board.uploadPython).toHaveBeenCalledTimes(1);
+        expect(board.uploadPython.mock.calls[0][0]).toBe(studio.generatedCode);
+        expect(studio.generatedCode).toContain('7000');
+    });
+
+    test('a board that did not get ready says why and can be tried again', async () => {
+        draw({connected: true, phase: 'error', message: 'This board has an older TinkerBit firmware.'});
+        expect(host.querySelector('[role="alert"]').textContent).toMatch(/needs an update first/);
+        await act(async () => press('Get my board ready (1 minute)'));
+        draw({update: {phase: 'error', message: 'Timed out waiting for download mode', progress: null}});
+        expect(host.querySelector('[role="alert"]').textContent).toMatch(/Hold BOOT on the board.*Then try again/);
+        await act(async () => press('Try again'));
+        expect(board.updateBoard).toHaveBeenCalledTimes(2);
+        expect(board.uploadPython).not.toHaveBeenCalled();
+    });
+
+    test('an error of Update board in the menu does not show here', () => {
+        draw({connected: true, update: {phase: 'error', message: 'Timed out', progress: null}});
+        expect(host.querySelector('[role="alert"]')).toBe(null);
+        expect(button(SEND)).toBeTruthy();
+    });
+
     test('says it once for each way of plugging in, and a click elsewhere closes it', () => {
         draw({connected: true});
-        press('Upload');
+        sendIt();
         upload();
         expect(note()).toBeTruthy();
         act(() => {
@@ -98,13 +185,13 @@ describe('the gold button', () => {
         expect(note()).toBe(null);
         // The same parts with a changed program: no need to say it again.
         act(() => studio.addBlock('wait', {params: {seconds: 1}}));
-        press('Upload');
+        sendIt();
         upload();
         expect(note()).toBe(null);
         // Nothing can be saved in this test browser, so Studio asks before it opens another project.
         window.confirm = () => true;
         act(() => studio.loadTemplate('night-light'));
-        press('Upload');
+        sendIt();
         upload();
         expect(note().textContent).toContain('Light sensor');
         // It is about the program on the screen.
@@ -113,30 +200,33 @@ describe('the gold button', () => {
     });
 
     test('there are two steps, and the start page has none', () => {
-        expect(ticks()).toEqual(['Code']);
+        const steps = () => [...host.querySelectorAll('nav button')].map(b => b.textContent);
+        expect(steps()).toEqual(['1Build', '2Code']);
         act(() => studio.setView('code'));
-        expect(ticks()).toEqual(['Build']);
-        expect(host.querySelectorAll('nav button')).toHaveLength(2);
+        expect(steps()).toEqual(['1Build', '2Code']);
+        act(() => studio.setView('start'));
+        expect(steps()).toEqual([]);
     });
 
     test('an upload stays in sight on the start page', () => {
         const bar = () => host.querySelector('header').textContent;
         draw({connected: true});
         act(() => studio.setView('start'));
-        expect(bar()).not.toMatch(/Upload/);
+        expect(bar()).not.toContain(SEND);
         draw({phase: 'uploading', busy: true, progress: 30});
-        expect(bar()).toContain('Uploading… 30%');
+        expect(bar()).toContain('Sending… 30%');
         expect(bar()).toContain('Cancel');
     });
 
     test('says what went wrong and offers to try again', () => {
         const alert = () => host.querySelector('[role="alert"]').textContent;
         draw({phase: 'error', message: 'No port selected by the user.'});
-        expect(alert()).toContain('Pick your board in the list that pops up.');
+        expect(alert()).toContain('It starts with USB JTAG.');
         expect(alert()).toContain('Plug it in with the USB cable');
         draw({connected: true, message: 'The device has been lost.'});
         expect(alert().length).toBeGreaterThan(10);
         press('Try again');
+        press('All plugged in');
         expect(board.uploadPython).toHaveBeenCalledTimes(1);
     });
 

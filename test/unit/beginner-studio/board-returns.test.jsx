@@ -39,6 +39,7 @@ const {
     isConnected,
     closePort,
     onPortChange,
+    openKnownPort,
     requestAndOpenPort,
     waitForPort,
     waitForRestart
@@ -237,6 +238,34 @@ describe('a board that leaves USB', () => {
 
         const maker = await connect(CH340);
         expect(await waitForRestart(maker)).toBe(maker);
+    });
+});
+
+describe('a board this browser was allowed to use before', () => {
+    const known = async (...ports) => {
+        serial.getPorts = jest.fn(() => Promise.resolve(ports));
+        const opened = openKnownPort(S3.usbVendorId, 115200);
+        await tick(2000);
+        return opened;
+    };
+
+    test('is opened without asking again, and followed like one that was chosen', async () => {
+        const port = new FakePort(S3);
+        expect(await known(new FakePort(CH340), port)).toBe(port);
+        expect([getPort(), port.opens]).toEqual([port, [115200]]);
+        expect(serial.requestPort).not.toHaveBeenCalled();
+        leave(port);
+        expect(isConnected()).toBe(false);
+        expect(comeBack(S3)).toBe(getPort());
+    });
+
+    test('is chosen by the student when there are two, or when it does not open', async () => {
+        expect(await known(new FakePort(S3), new FakePort(S3))).toBe(null);
+        expect(await known(new FakePort(CH340))).toBe(null);
+        const busy = new FakePort(S3);
+        busy.gone = true;
+        expect(await known(busy)).toBe(null);
+        expect(isConnected()).toBe(false);
     });
 });
 

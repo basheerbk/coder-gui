@@ -145,6 +145,30 @@ const requestAndOpenPort = async (baudRate = 115200) => {
     return {port, label: activeLabel};
 };
 
+/**
+ * The board this browser was allowed to use before, so that nobody has to choose it again after a reload.
+ * @param {number} usbVendorId the board's maker
+ * @param {number} [baudRate] speed
+ * @returns {Promise<?SerialPort>} null when there is none, more than one, or it cannot be opened
+ */
+const openKnownPort = async (usbVendorId, baudRate = 115200) => {
+    if (activePort || !navigator.serial || typeof navigator.serial.getPorts !== 'function') {
+        return activePort;
+    }
+    try {
+        const known = (await navigator.serial.getPorts()).filter(port => port.getInfo().usbVendorId === usbVendorId);
+        if (known.length !== 1) {
+            return null;
+        }
+        await openWithRetry(known[0], baudRate);
+        adopt(known[0]);
+        listenForBoards();
+        return known[0];
+    } catch (err) {
+        return null;
+    }
+};
+
 const openExistingPort = async (baudRate = 115200) => {
     if (!activePort) {
         throw new Error('No Web Serial port selected.');
@@ -235,6 +259,7 @@ export {
     waitForPort,
     waitForRestart,
     requestAndOpenPort,
+    openKnownPort,
     openExistingPort,
     reopenPort,
     closePort,

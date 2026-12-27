@@ -171,7 +171,7 @@ const countsFor = ai => {
  */
 const aiProblem = (ai, connections) => {
     if (!ai || !ai.kind) {
-        return 'Open Edge AI and pick what the AI should learn.';
+        return 'Open Teach moves and pick what the AI should learn.';
     }
     const parts = kindProblem(ai.kind, connections);
     if (parts) {
@@ -179,16 +179,16 @@ const aiProblem = (ai, connections) => {
     }
     const things = ai.things || [];
     if (things.length < AI_LIMITS.minThings) {
-        return `Teach the AI at least ${AI_LIMITS.minThings} things in Edge AI.`;
+        return `Teach the AI at least ${AI_LIMITS.minThings} things under Teach moves.`;
     }
     if ((ai.samples || []).length && ai.sig !== aiSignature(ai.kind, connections)) {
-        return 'Your parts changed since you recorded. Record the examples again in Edge AI.';
+        return 'Your parts changed since you recorded. Record the examples again under Teach moves.';
     }
     const counts = countsFor(ai);
     const short = things.find(t => counts[t.id] < AI_LIMITS.minExamples);
     if (short) {
         const more = AI_LIMITS.minExamples - counts[short.id];
-        return `Record ${more} more example${more === 1 ? '' : 's'} of “${short.name}” in Edge AI.`;
+        return `Record ${more} more example${more === 1 ? '' : 's'} of “${short.name}” under Teach moves.`;
     }
     return null;
 };

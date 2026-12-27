@@ -9,7 +9,7 @@ export default {
     spec: {w: 104, h: 48, jackY: 24, label: 'LED', labelAt: [80, 8]},
     build (kit, g, {options}) {
         resistor(kit, g, 50, 13);
-        if (options.on !== false) {
+        if (options.on !== false && options.glow !== false) {
             g.add(glowDecal(kit, {cx: 80, cy: 26, size: 44, z: TOP + 0.2, color: '#ffd628', opacity: 0.55}));
         }
         g.add(kit.lathe({

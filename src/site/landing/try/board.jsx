@@ -43,8 +43,8 @@ const fromWish = text => {
 };
 
 const fromTemplate = id => {
-    const template = templateById(id);
-    return {made: shown({template: id}, template.name, `${template.description}.`, template.connections)};
+    const template = templateById(id) || templateById('night-light');
+    return {made: shown({template: template.id}, template.name, `${template.description}.`, template.connections)};
 };
 
 const pictureOf = moduleArtSrc;

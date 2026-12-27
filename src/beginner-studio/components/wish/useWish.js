@@ -9,7 +9,7 @@ import {aiReady, buildWish} from '../../domain/wish/ask';
 
 // Inside the board, not in the box.
 const INSIDE = ['ble', 'cloud'];
-const CLOUD = 'Next, click Cloud at the top. There you connect the board to your WiFi and your phone.';
+const CLOUD = 'Next, click Phone at the top. There you connect the board to your WiFi and your phone.';
 const RELAY = 'Use the relay only for things with batteries, never for a wall socket.';
 
 const joined = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);

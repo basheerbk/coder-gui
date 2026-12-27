@@ -125,8 +125,10 @@ const spreadConnections = connections => connections.reduce((placed, conn) => {
     return placed.concat([fixed]);
 }, []);
 
+/** Shows while the mouse is on the part (.tb-part); on a touch screen always. The list of parts has one too. */
 const UnplugButton = ({x, y, dragging, onDisconnect, K}) => (
     <g
+        className="tb-unplug"
         style={{cursor: 'pointer'}}
         onPointerDown={e => e.stopPropagation()}
         onClick={e => {
@@ -138,7 +140,7 @@ const UnplugButton = ({x, y, dragging, onDisconnect, K}) => (
             cx={x}
             cy={y}
             r={9}
-            fill={K.red}
+            fill={K.sub}
             opacity={dragging ? 0.35 : 1}
             filter="url(#plugPop)"
         />
@@ -146,7 +148,7 @@ const UnplugButton = ({x, y, dragging, onDisconnect, K}) => (
             x={x}
             y={y + 4}
             textAnchor="middle"
-            fill={K.onAccent}
+            fill={K.panel}
             fontSize={11}
             fontWeight={800}
         >
@@ -155,8 +157,11 @@ const UnplugButton = ({x, y, dragging, onDisconnect, K}) => (
     </g>
 );
 
+/** The LED module's dome, from the middle of its circuit board. */
+const LED_DOME = {x: 28, y: 2};
+
 /** `copy` is the part's number when the board has more than one of it, so LED 1 and LED 2 can be told apart. */
-const ModuleArtNode = ({moduleId, name, copy, placement, dragging, onMoveStart, onDisconnect, K}) => {
+const ModuleArtNode = ({moduleId, name, copy, placement, lit, dragging, onMoveStart, onDisconnect, K}) => {
     const art = artOf(moduleId);
     if (!art) {
         return null;
@@ -167,6 +172,7 @@ const ModuleArtNode = ({moduleId, name, copy, placement, dragging, onMoveStart, 
     const closeY = cy - (boxH / 2);
     return (
         <g
+            className="tb-part"
             style={{
                 animation: dragging ? 'none' : 'tbSlideIn 0.25s ease',
                 cursor: dragging ? 'grabbing' : 'grab'
@@ -193,6 +199,7 @@ const ModuleArtNode = ({moduleId, name, copy, placement, dragging, onMoveStart, 
                     height={bh}
                     preserveAspectRatio="none"
                 />
+                {lit ? <circle cx={LED_DOME.x} cy={LED_DOME.y} r={26} fill="url(#ledGlow)" className="tb-led-beat" /> : null}
             </g>
             {copy ? (
                 <g style={{pointerEvents: 'none'}}>

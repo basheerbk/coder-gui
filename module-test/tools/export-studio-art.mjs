@@ -50,13 +50,16 @@ board.leds.forEach(led => {
 // Projected relative to the root, so the root must sit above the board's scale to get world units
 const holder = new Group();
 holder.add(board.group);
-const boardSvg = objectToTopSVG(holder, {padding: 0, idPrefix: 's3-', title: 'TinkerBit ESP32-S3'});
+// The board is printed with INPUTS and OUTPUTS, but D1–D3 take buttons and sensors too: the picture leaves them out
+const boardSvg = objectToTopSVG(holder, {padding: 0, idPrefix: 's3-', title: 'TinkerBit ESP32-S3'})
+    .replace(/<text[^>]*>(?:INPUTS|OUTPUTS)<\/text>/g, '');
 fs.writeFileSync(new URL('board.svg', OUT), boardSvg);
 
 // Loose parts (kind 'part', e.g. a motor) have no socket, so the studio cannot plug them in
 const ids = Object.keys(MODELS).filter(id => MODELS[id].kind !== 'part').sort();
 const modules = ids.map(id => {
-    const group = buildModule(kit, MODELS[id], {});
+    // The studio lights the LED itself, when a board is connected
+    const group = buildModule(kit, MODELS[id], {glow: false});
     const info = MODULES.find(m => m.id === id);
     const svg = objectToTopSVG(group, {padding: 1, idPrefix: `${id}-`, title: info ? info.name : id});
     fs.writeFileSync(new URL(`${id}.svg`, OUT), svg);

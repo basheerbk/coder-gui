@@ -470,7 +470,8 @@ module.exports = [
                 template: 'src/site/site.ejs',
                 filename: 'login.html',
                 title: 'Sign in — TinkerBit',
-                description: 'Sign in with Google to open the TinkerBit IDE.',
+                description: 'Sign in with Google to open TinkerBit Studio.',
+                fontsHref: SITE_FONTS_HREF,
                 robots: 'noindex',
                 canonical: `${SITE_ORIGIN}/login`,
                 extraHead: [

@@ -362,7 +362,7 @@ const MODULES = [
         dir: 'in',
         category: 'sensor',
         color: K.purple,
-        description: 'Feels tilting and shaking, and lets Edge AI learn your moves',
+        description: 'Feels tilting and shaking, and lets the board learn your moves',
         i2c: true,
         extraValues: [{name: 'tiltAngle', type: 'int', label: 'Tilt'}, {name: 'shakeLevel', type: 'int', label: 'Shake'}],
         actions: [
@@ -422,7 +422,7 @@ const MODULES = [
         dir: 'out',
         category: 'output',
         color: K.cyan,
-        description: 'Talk to a phone app over Bluetooth (unplug it if Upload fails)',
+        description: 'Talk to a phone app over Bluetooth (unplug it if sending fails)',
         valueName: 'hc05Line',
         valueType: 'String',
         actions: [

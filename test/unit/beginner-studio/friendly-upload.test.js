@@ -24,7 +24,7 @@ describe('friendlyUpload', () => {
         expect(busy.tip).toBe('');
 
         const noPort = at('error', 'No port selected by the user.');
-        expect(noPort.text).toBe('Pick your board in the list that pops up.');
+        expect(noPort.text).toBe('Choose your board in Chrome’s list. It starts with USB JTAG.');
         expect(noPort.tip).toContain('USB cable');
 
         const boot = at('error', normalizeWebSerialError(new Error('Failed to connect with the device')));

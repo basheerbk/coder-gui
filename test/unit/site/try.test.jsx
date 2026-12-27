@@ -26,6 +26,7 @@ const open = async () => {
     });
     await waitForBoard();
 };
+const link = hash => Object.defineProperty(window.location, 'hash', {value: hash, configurable: true});
 const click = el => act(() => {
     el.dispatchEvent(new window.MouseEvent('click', {bubbles: true, cancelable: true}));
 });
@@ -104,11 +105,23 @@ describe('Trying an idea on the home page', () => {
         const servo = Array.from(root.querySelectorAll('.tb-try-part image')).find(el => el.getAttribute('width') === '189.5');
         const [, at] = servo.parentNode.getAttribute('transform').match(/translate\(([-\d.]+)/);
         expect(x + width).toBeGreaterThan(Number(at) + 146);
-        const link = root.querySelector('.tb-try-open');
-        link.addEventListener('click', event => event.preventDefault());
-        click(link);
-        expect(takeIdea()).toMatchObject({template: 'smart-dustbin'});
+        const toStudio = root.querySelector('.tb-try-open');
+        toStudio.addEventListener('click', event => event.preventDefault());
+        click(toStudio);
+        expect(takeIdea()).toMatchObject({template: 'smart-dustbin', name: 'Smart Dustbin'});
         expect(takeIdea()).toBe(null);
+    });
+
+    test('a link from a phone opens its idea here', async () => {
+        link('#idea=open%20the%20door%20when%20I%20press%20the%20button');
+        await open();
+        expect(plugs()).toEqual([expect.stringMatching(/^Button/), expect.stringMatching(/^Servo/)]);
+        expect(root.querySelector('#tryIdea').value).toBe('open the door when I press the button');
+        ReactDOM.unmountComponentAtNode(root);
+        link('#project=no-such-project');
+        await open();
+        expect(plugs()).toHaveLength(2);
+        link('');
     });
 
     test('an idea waits an hour for the sign-in, not longer', () => {

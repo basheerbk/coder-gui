@@ -36,7 +36,7 @@ const Onboarding = ({device}) => {
             <h2 style={{fontFamily: K.fontDisplay, fontSize: 20, margin: '0 0 8px'}}>Waiting for “{device.name}” to connect</h2>
             <ol style={{margin: 0, paddingLeft: 20, color: K.sub, fontSize: 15, lineHeight: 1.7}}>
                 <li>In <a href="/beginner" style={{color: K.accent, fontWeight: 700}}>Beginner Studio</a>, open the project with the TinkerBit Cloud part.</li>
-                <li>Type the WiFi name and password in its Cloud panel, then press Upload.</li>
+                <li>Type the WiFi name and password on its Phone page, then click “Put it on my board”.</li>
                 <li>This page fills in by itself when the board comes online.</li>
             </ol>
             <div style={{fontSize: 14, color: K.dim, marginTop: 10, lineHeight: 1.5}}>

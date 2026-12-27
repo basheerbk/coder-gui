@@ -1,16 +1,16 @@
 :root {
-  --primary: #FF6B35;
-  --secondary: #00A896;
-  --bg: #FFFBF5;
-  --text: #2B2B2B;
-  --text-muted: #5A5A5A;
+  --primary: #5B2BD1;
+  --secondary: #4B22B0;
+  --bg: #FBF9FF;
+  --text: #1D1140;
+  --text-muted: #4A4560;
   --white: #FFFFFF;
   --danger: #B42318;
   --danger-bg: #FEF3F2;
   --radius: 1rem;
   --shadow-soft: 0 8px 28px rgba(43, 43, 43, 0.08);
-  --font-display: "Quicksand", system-ui, sans-serif;
-  --font-body: "Nunito", system-ui, sans-serif;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
 }
 
 *,
@@ -25,8 +25,8 @@ body {
   font-family: var(--font-body);
   color: var(--text);
   background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(255, 107, 53, 0.16), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgba(0, 168, 150, 0.14), transparent 55%),
+    radial-gradient(1200px 600px at 10% -10%, rgba(91, 43, 209, 0.12), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(242, 179, 61, 0.16), transparent 55%),
     var(--bg);
 }
 
@@ -76,19 +76,11 @@ h1 {
   line-height: 1.25;
 }
 
-.early-access {
+.login-lead {
   margin: 0 0 1.25rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: 0.65rem;
-  background: rgba(255, 107, 53, 0.08);
   color: var(--text-muted);
-  font-size: 0.92rem;
+  font-size: 0.98rem;
   line-height: 1.5;
-}
-
-.early-access a {
-  color: var(--primary);
-  font-weight: 700;
 }
 
 .error {

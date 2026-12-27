@@ -21,7 +21,7 @@ const UploadProvider = ({children}) => {
     // The program that was sent last, and the one the board is known to run: {code, ai}.
     const sent = useRef(null);
     const [running, setRunning] = useState(null);
-    const {uploadPython, connectBoard: pickBoard} = upload;
+    const {uploadPython, connectBoard: pickBoard, updateBoard} = upload;
     const cloudOn = hasCloud(connections);
     const aiUsed = usesAi(program) ? ai : null;
     const cloudLive = useCloudLive({
@@ -41,13 +41,26 @@ const UploadProvider = ({children}) => {
         }
     }, [upload.phase]);
 
+    /** Is there anything to do in Studio before this program can go? A note says what. */
+    const canSend = useCallback(() => {
+        const aiProblem = aiPythonUploadProblem(connections, program, ai);
+        const secrets = cloud ? readSecrets(cloud.email, cloud.deviceId) : null;
+        const cloudProblem = !aiProblem && hasCloud(connections) ? cloudUploadProblem(connections, cloud, secrets) : null;
+        setAiNote(aiProblem || '');
+        setCloudNote(cloudProblem || '');
+        return !aiProblem && !cloudProblem;
+    }, [connections, program, cloud, ai]);
+
+    // The recorder that was sent last, or null for the student's own program.
+    const recorder = useRef(null);
+    // Getting the board ready was asked for here, not in the menu, so its error belongs to the gold button.
+    const [asked, setAsked] = useState(false);
+
     const handleUpload = useCallback(() => {
         sent.current = {code: generatedCode, ai: aiUsed};
-        setCloudNote('');
-        setAiNote('');
-        const aiProblem = aiPythonUploadProblem(connections, program, ai);
-        if (aiProblem) {
-            setAiNote(aiProblem);
+        recorder.current = null;
+        setAsked(false);
+        if (!canSend()) {
             return;
         }
         // What the AI learned goes in its own file, not in the program.
@@ -58,15 +71,10 @@ const UploadProvider = ({children}) => {
             return;
         }
         const secrets = cloud ? readSecrets(cloud.email, cloud.deviceId) : null;
-        const problem = cloudUploadProblem(connections, cloud, secrets);
-        if (problem) {
-            setCloudNote(problem);
-            return;
-        }
         uploadSecrets.current = secrets;
         beginLive();
         uploadPython(generatedCode, micropythonCloudConfig(cloud, secrets), aiModel);
-    }, [connections, program, cloud, ai, aiUsed, generatedCode, uploadPython, beginLive]);
+    }, [canSend, connections, cloud, aiUsed, generatedCode, uploadPython, beginLive]);
 
     // The board that is picked now can be another one, with another program.
     const connectBoard = useCallback(() => {
@@ -77,14 +85,27 @@ const UploadProvider = ({children}) => {
     /** Puts the Edge AI recorder on the board in place of the program (the next Upload brings it back). */
     const uploadRecorder = useCallback(kind => {
         sent.current = null;
+        recorder.current = kind;
+        setAsked(false);
         setCloudNote('');
         setAiNote('');
         uploadSecrets.current = null;
         uploadPython(generatePythonRecorder(kind, connections), null, null);
     }, [connections, uploadPython]);
 
+    /** Puts the TinkerBit firmware on a new board, then sends what did not fit on it. */
+    const resend = useRef(null);
+    resend.current = () => (recorder.current ? uploadRecorder(recorder.current) : handleUpload());
+    const getReady = useCallback(async () => {
+        setAsked(true);
+        if (await updateBoard()) {
+            resend.current();
+        }
+    }, [updateBoard]);
+    const readyFailed = asked && Boolean(upload.update) && upload.update.phase === 'error';
+
     // The WiFi password and device key must never reach the screen, even inside raw tool output.
-    const message = maskSecrets(upload.message, uploadSecrets.current);
+    const message = maskSecrets(readyFailed ? upload.update.message : upload.message, uploadSecrets.current);
     const log = maskSecrets(upload.log, uploadSecrets.current);
 
     const value = useMemo(() => Object.assign({}, upload, {
@@ -95,12 +116,16 @@ const UploadProvider = ({children}) => {
         aiNote,
         setAiNote,
         connectBoard,
+        canSend,
         handleUpload,
+        getReady,
+        readyFailed,
         uploadRecorder,
         cloudLive,
         hasCode: Boolean(generatedCode),
         onBoard: Boolean(running) && running.code === generatedCode && running.ai === aiUsed
-    }), [running, aiUsed, upload, message, log, cloudNote, aiNote, connectBoard, handleUpload, uploadRecorder, cloudLive, generatedCode]);
+    }), [running, aiUsed, upload, message, log, cloudNote, aiNote, connectBoard, canSend, handleUpload,
+        getReady, readyFailed, uploadRecorder, cloudLive, generatedCode]);
 
     return (
         <UploadContext.Provider value={value}>

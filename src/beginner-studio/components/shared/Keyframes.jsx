@@ -62,6 +62,9 @@ const CSS = `
 .tb-lift:hover { transform: translateY(-2px); }
 .tb-quiet { opacity: 0; transition: opacity .12s ease; }
 .tb-port:hover .tb-quiet { opacity: 1; }
+.tb-unplug { opacity: 0; transition: opacity .12s ease; }
+.tb-part:hover .tb-unplug { opacity: 1; }
+@media (hover: none) { .tb-unplug { opacity: 1; } }
 .tb-phone { display: none; }
 button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #F2B33D; outline-offset: 2px; }
 @media (max-width: 1280px) { .tb-dash, .tb-wide { display: none !important; } .tb-bar { gap: 8px; padding: 0 12px; } .tb-step { padding: 0 12px 0 6px; } }

@@ -43,7 +43,7 @@ const WAITING = 'The board is waiting for new firmware, so it cannot run a progr
 const CLOUD_NEEDS_FIRMWARE = 'Cloud needs the TinkerBit firmware on the board. ' +
     'Choose Update board in the menu at the top right.';
 const OLDER_FIRMWARE = 'This board has an older TinkerBit firmware. Choose Update board in the menu at the top right.';
-const NEWER_FIRMWARE = 'This board has a newer TinkerBit firmware than this page. Reload the page, then Upload again.';
+const NEWER_FIRMWARE = 'This board has a newer TinkerBit firmware than this page. Reload the page, then try again.';
 
 // The board is not ready for this upload; info is what readBoardInfo found.
 class NoMicroPythonError extends Error {
@@ -74,7 +74,7 @@ const withMicroPython = async ({port, isAborted, onLog, freshFirmware}, task) =>
         const info = await readBoardInfo(link, {freshFirmware, onLog: log});
         log(`Board: ${describeBoard(info)}\r\n`);
         if (info.lang !== MICROPYTHON) {
-            throw new NoMicroPythonError(info.waiting ? `${WAITING} Upload again.` : NO_MICROPYTHON, info);
+            throw new NoMicroPythonError(info.waiting ? `${WAITING} try again.` : NO_MICROPYTHON, info);
         }
         await link.run(REMOVE_TMP);
         return await task(link, info);
@@ -233,9 +233,9 @@ const installLibrary = async ({port, library, onProgress, onLog, isAborted}) => 
         });
     } catch (err) {
         if (err instanceof NoMicroPythonError) {
-            throw new Error(err.info.waiting ? `${WAITING} press Update board again.` :
+            throw new Error(err.info.waiting ? `${WAITING} try again.` :
                 'MicroPython did not start after installing. ' +
-                'Unplug the board, plug it back in, then press Update board again.');
+                'Unplug the board, plug it back in, then try again.');
         }
         throw err;
     }

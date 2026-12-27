@@ -48,7 +48,7 @@ const BoardCard = ({device}) => {
                     </div>
                 ) : (
                     <div style={{fontSize: 14, color: K.dim}}>
-                        {device.lastSeen ? 'No readings yet.' : 'Upload a Cloud project from Beginner Studio to connect it.'}
+                        {device.lastSeen ? 'No readings yet.' : 'Send a phone project from Beginner Studio to connect it.'}
                     </div>
                 )}
                 {offline && readings.length && device.status !== 'disabled' ? (
@@ -150,7 +150,7 @@ const DevicesPage = ({state, actions}) => {
                     <h2 style={{fontFamily: K.fontDisplay, fontSize: 20, margin: '0 0 10px'}}>Connect your first board</h2>
                     <ol style={{margin: 0, paddingLeft: 20, color: K.sub, fontSize: 15, lineHeight: 1.7}}>
                         <li>Open <a href="/beginner" style={{color: K.accent, fontWeight: 700}}>Beginner Studio</a> and add the <b>TinkerBit Cloud</b> part.</li>
-                        <li>Type your WiFi, then press <b>Upload</b>.</li>
+                        <li>Type your WiFi, then click <b>Put it on my board</b>.</li>
                         <li>Your board shows up here, online, with its readings.</li>
                     </ol>
                 </Card>

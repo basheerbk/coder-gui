@@ -27,6 +27,7 @@ const ConnectedModuleCard = ({
 
     return (
         <g
+            className="tb-part"
             transform={`translate(${x}, ${y})`}
             style={{
                 animation: dragging ? 'none' : 'tbSlideIn 0.25s ease',
@@ -117,6 +118,7 @@ const ConnectedModuleCard = ({
                 {name || mod.name}
             </text>
             <g
+                className="tb-unplug"
                 style={{cursor: 'pointer'}}
                 onPointerDown={e => e.stopPropagation()}
                 onClick={e => {
@@ -128,7 +130,7 @@ const ConnectedModuleCard = ({
                     cx={CARD.w - 11}
                     cy={11}
                     r={9}
-                    fill={K.red}
+                    fill={K.sub}
                     opacity={dragging ? 0.35 : 1}
                     filter="url(#plugPop)"
                 />
@@ -136,7 +138,7 @@ const ConnectedModuleCard = ({
                     x={CARD.w - 11}
                     y={15}
                     textAnchor="middle"
-                    fill="#fff"
+                    fill={K.panel}
                     fontSize={11}
                     fontWeight={800}
                 >

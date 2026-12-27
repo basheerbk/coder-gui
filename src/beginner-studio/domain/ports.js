@@ -4,7 +4,7 @@
  */
 
 import board from './board';
-import {moduleById} from './modules';
+import {MODULES, moduleById} from './modules';
 
 const PORTS = board.ports;
 
@@ -87,6 +87,9 @@ const isPortCompatible = (port, moduleDef) => {
     }
     return port.id === ownPort(moduleDef) || port.takes.indexOf(neededKind(moduleDef)) !== -1;
 };
+
+/** Is there a part for this jack yet? */
+const portHasParts = port => MODULES.some(mod => isPortCompatible(port, mod));
 
 const compatibilityHint = (port, moduleDef) => {
     if (!port) {
@@ -302,6 +305,7 @@ export {
     builtInPort,
     neededKind,
     isPortCompatible,
+    portHasParts,
     compatibilityHint,
     pickPortForModule,
     pickPorts,

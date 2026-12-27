@@ -12,10 +12,10 @@ import AccountMenu from './AccountMenu.jsx';
 import UndoButtons from './UndoButtons.jsx';
 import UploadButton from './UploadButton.jsx';
 
-/** Status dot on the Cloud button: set up, connecting after an upload, needs help, online or offline. */
+/** Status dot on the Phone button (TinkerBit Cloud): set up, connecting after an upload, needs help, online or offline. */
 const cloudLook = (K, cloud, live) => {
     if (!cloud) {
-        return {dot: K.orange, title: 'Finish setting up Cloud'};
+        return {dot: K.orange, title: 'Finish connecting your phone'};
     }
     const name = cloud.deviceName;
     if (live.stage === 'waiting') {
@@ -33,7 +33,7 @@ const cloudLook = (K, cloud, live) => {
     return {dot: K.dim, title: status ? `${name} is offline` : name};
 };
 
-/** Status dot on the AI button: none until it is used, orange while it still needs teaching, green when ready. */
+/** Status dot on the Teach moves button (Edge AI): none until it is used, orange while it still needs teaching, green when ready. */
 const aiLook = (K, ai, connections) => {
     if (!ai || !ai.kind) {
         return {dot: null, title: 'Teach your board to recognise moves and moments'};
@@ -43,7 +43,7 @@ const aiLook = (K, ai, connections) => {
 };
 
 /** One of the two steps of every project. The gold button sends it to the board. */
-const Step = ({K, n, label, active, done, onClick}) => (
+const Step = ({K, n, label, active, onClick}) => (
     <button
         type="button"
         className="tb-step"
@@ -75,17 +75,17 @@ const Step = ({K, n, label, active, done, onClick}) => (
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: 15,
-                background: active ? K.onAccent : (done ? K.green : K.line),
-                color: active ? K.accent : (done ? K.onAccent : K.sub)
+                background: active ? K.onAccent : K.line,
+                color: active ? K.accent : K.sub
             }}
         >
-            {done && !active ? '✓' : n}
+            {n}
         </span>
         <span className="tb-step-label">{label}</span>
     </button>
 );
 
-/** Cloud and AI are extras: quiet, with a + until the project uses them. */
+/** The phone and teaching moves are extras: quiet, with a + until the project uses them. */
 const Extra = ({K, label, name, title, used, dot, blink, active, onClick}) => (
     <button
         type="button"
@@ -137,7 +137,7 @@ const Logo = ({K}) => (
 
 const TopBar = () => {
     const studio = useStudio();
-    const {view, setView, projectName, setProjectName, connections, program, setShowMyProjects, K, cloud, ai, setShowCloudSetup} = studio;
+    const {view, setView, projectName, setProjectName, connections, setShowMyProjects, K, cloud, ai, setShowCloudSetup} = studio;
     const cloudPart = hasCloud(connections);
     const {cloudLive, busy} = useUpload();
     const look = cloudLook(K, cloud, cloudLive);
@@ -152,8 +152,8 @@ const TopBar = () => {
         then();
     };
     const steps = [
-        {id: 'build', label: 'Build', done: connections.length > 0},
-        {id: 'code', label: 'Code', done: program.length > 0}
+        {id: 'build', label: 'Build'},
+        {id: 'code', label: 'Code'}
     ];
 
     return (
@@ -227,7 +227,6 @@ const TopBar = () => {
                                     n={i + 1}
                                     label={step.label}
                                     active={view === step.id}
-                                    done={step.done}
                                     onClick={go(() => setView(step.id))}
                                 />
                             </React.Fragment>
@@ -236,8 +235,8 @@ const TopBar = () => {
                     <UndoButtons />
                     <Extra
                         K={K}
-                        label="Cloud"
-                        name={cloudPart ? `Cloud: ${look.title}` : 'Cloud: add it to this project'}
+                        label="Phone"
+                        name={cloudPart ? `Phone: ${look.title}` : 'Phone: add it to this project'}
                         title={cloudPart ? look.title : 'Send readings to your phone and control your board from it'}
                         used={cloudPart}
                         dot={look.dot}
@@ -247,8 +246,8 @@ const TopBar = () => {
                     />
                     <Extra
                         K={K}
-                        label="AI"
-                        name={`Edge AI: ${smart.title}`}
+                        label="Teach moves"
+                        name={`Teach moves: ${smart.title}`}
                         title={smart.title}
                         used={Boolean(smart.dot)}
                         dot={smart.dot}

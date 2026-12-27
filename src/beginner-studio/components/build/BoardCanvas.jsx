@@ -1,8 +1,9 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
+import {useUpload} from '../../context/UploadContext.jsx';
 import {moduleById} from '../../domain/modules';
-import {BOARD, PORTS, portLinks, portPosition, portUiState, usedPortMap} from '../../domain/ports';
+import {BOARD, PORTS, portHasParts, portLinks, portPosition, portUiState, usedPortMap} from '../../domain/ports';
 
 import BoardArt from './BoardArt.jsx';
 import ConnectionsLayer, {SceneDefs} from './ConnectionsLayer.jsx';
@@ -70,6 +71,8 @@ const BoardCanvas = () => {
         wireHint,
         K
     } = useStudio();
+    // The board's lights are off until a real one is connected.
+    const {connected: powered} = useUpload();
 
     const wrapRef = useRef(null);
     const svgRef = useRef(null);
@@ -390,7 +393,7 @@ const BoardCanvas = () => {
                 <SceneDefs />
 
                 <g transform={`translate(${pan.x}, ${pan.y})`}>
-                    <BoardArt connected={liveLinks} />
+                    <BoardArt connected={liveLinks} powered={powered} />
                     {PORTS.map(port => {
                         const state = portUiState(port, usedPorts, selectedDef);
                         return (
@@ -401,6 +404,7 @@ const BoardCanvas = () => {
                                 occupied={state.occupied}
                                 compatible={state.compatible}
                                 dimmed={state.dimmed}
+                                unused={!portHasParts(port)}
                                 flashing={flashPortId === port.id}
                                 onClick={() => {
                                     connectToPort(port.id);
@@ -411,6 +415,7 @@ const BoardCanvas = () => {
 
                     <ConnectionsLayer
                         connections={connections}
+                        powered={powered}
                         disconnect={disconnect}
                         K={K}
                         dragModule={dragModule}

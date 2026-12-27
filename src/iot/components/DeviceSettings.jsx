@@ -81,8 +81,8 @@ const DeviceSettings = ({detail, config, actions, simple, onDeleted, onNewKey, o
             writeToken(email, device.id, res.token);
             await actions.refreshDetail(device.id);
             setDone(onNewKey ?
-                'New key saved on this computer. Upload again so the board uses it.' :
-                'New key saved on this computer. Upload from Beginner Studio to update the board.');
+                'New key saved on this computer. Send the program again so the board uses it.' :
+                'New key saved on this computer. Send the program from Beginner Studio to update the board.');
             if (onNewKey) {
                 onNewKey(device.id);
             }

@@ -241,6 +241,21 @@
   white-space: nowrap;
 }
 
+.tb-try-send {
+  display: none;
+}
+
+/* The board plugs into a computer, so a phone sends the idea there. */
+@media (max-width: 760px) {
+  .tb-try-open {
+    display: none;
+  }
+
+  .tb-try-send {
+    display: block;
+  }
+}
+
 .tb-try-note {
   grid-column: 1 / -1;
   margin: 0;

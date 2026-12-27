@@ -15,24 +15,18 @@ const STEPS = [
         </React.Fragment>
     },
     {
-        title: 'Connect the board',
+        title: 'Put it on the board',
         text: <React.Fragment>
-            Plug the board into your computer with the USB cable. In Studio, click <b>Connect board</b> at the top
-            right and pick your board in the list.
+            Plug the board into your computer with the USB cable. In Studio, click <b>Put it on my board</b> at the
+            top right. If Chrome shows a list, choose the one that starts with <b>USB JTAG</b>.
         </React.Fragment>
     },
     {
-        title: 'Update the board, the first time only',
+        title: 'Get a new board ready, one time',
         text: <React.Fragment>
-            If Studio says that the board needs MicroPython, open the menu at the top right and choose <b>Update
-            board</b>. It takes about a minute.
-        </React.Fragment>
-    },
-    {
-        title: 'Send your program',
-        text: <React.Fragment>
-            Click the same button again. It now says <b>Upload</b>. After a few seconds the LED blinks. The program stays on the board, so it also runs
-            without the computer.
+            If Studio says that your board is new, click <b>Get my board ready</b>. After about a minute Studio sends
+            your program by itself, and the LED blinks. The program stays on the board, so it also runs without the
+            computer.
         </React.Fragment>
     }
 ];
@@ -51,7 +45,7 @@ const Start = () => (
             <li>A Google account to sign in to Studio</li>
         </ul>
 
-        <h2>Five steps</h2>
+        <h2>Four steps</h2>
         <ol className="info-steps">
             {STEPS.map(({text, title}, index) => (
                 <li
@@ -82,7 +76,7 @@ const Start = () => (
                 the jack that Studio shows.
             </li>
             <li>
-                <b>Update board doesn’t finish:</b> hold BOOT on the board, press RESET once, let go of BOOT and try
+                <b>Getting the board ready doesn’t finish:</b> hold BOOT on the board, press RESET once, let go of BOOT and try
                 again.
             </li>
         </ul>

@@ -1,5 +1,7 @@
 import React, {useState} from 'react';
 
+import {ideaLink, openedIdea} from '../../../lib/home-idea';
+import SendLink from '../../../lib/SendLink.jsx';
 import {useStudio} from '../../context/StudioContext.jsx';
 import buttonStyle from '../shared/buttonStyle';
 
@@ -17,10 +19,15 @@ const SmallScreenNote = () => {
                 <p style={{fontSize: 17, lineHeight: 1.5, color: K.sub}}>
                     {'Your board plugs into a computer with a USB cable, and Studio needs a bigger screen. Use Chrome or Edge there.'}
                 </p>
-                <p style={{fontSize: 17, lineHeight: 1.5, color: K.sub}}>
+                <SendLink
+                    style={Object.assign(buttonStyle(K, 'gold'), {width: '100%'})}
+                    title="TinkerBit"
+                    url={ideaLink(openedIdea())}
+                />
+                <p style={{fontSize: 17, lineHeight: 1.5, color: K.sub, marginTop: 28}}>
                     {'On your phone you can control a board that is already online.'}
                 </p>
-                <a href="/iot" style={Object.assign(buttonStyle(K, 'gold'), {width: '100%', textDecoration: 'none', marginBottom: 14})}>
+                <a href="/iot" style={Object.assign(buttonStyle(K, 'secondary'), {width: '100%', textDecoration: 'none', marginBottom: 14})}>
                     {'Open TinkerBit Cloud'}
                 </a>
                 <button type="button" onClick={() => setClosed(true)} style={Object.assign(buttonStyle(K, 'quiet'), {width: '100%'})}>

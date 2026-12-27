@@ -35,8 +35,8 @@ const BoardDefs = () => (
     </defs>
 );
 
-/** Live links (hub units): tint the jack's traces and run a pulse in the direction data flows. */
-const LiveTraces = ({connected}) => TRACES
+/** Live links (hub units): tint the jack's traces and, with power, run a pulse in the direction data flows. */
+const LiveTraces = ({connected, powered}) => TRACES
     .filter(t => connected[t.id])
     .map(t => {
         const link = connected[t.id];
@@ -50,15 +50,17 @@ const LiveTraces = ({connected}) => TRACES
                             strokeWidth={4}
                             opacity={0.5}
                         />
-                        <path
-                            d={link.dir === 'in' ? line.d : line.reverse}
-                            pathLength={100}
-                            stroke={link.color}
-                            strokeWidth={7}
-                            strokeDasharray="12 100"
-                            className="tb-trace-pulse"
-                            style={{animation: 'tbTrace 1.6s linear infinite'}}
-                        />
+                        {powered ? (
+                            <path
+                                d={link.dir === 'in' ? line.d : line.reverse}
+                                pathLength={100}
+                                stroke={link.color}
+                                strokeWidth={7}
+                                strokeDasharray="12 100"
+                                className="tb-trace-pulse"
+                                style={{animation: 'tbTrace 1.6s linear infinite'}}
+                            />
+                        ) : null}
                     </React.Fragment>
                 ))}
             </g>
@@ -88,7 +90,7 @@ const LedGlows = ({links}) => LEDS.map(led => {
 });
 
 /** The board's top face: artwork, live traces and LED glows. Also the CSS 3D board's top face. */
-const BoardTop = ({connected}) => {
+const BoardTop = ({connected, powered = true}) => {
     const links = connected || {};
     const [x, y, w, h] = BOARD_ART.box;
     return (
@@ -103,15 +105,15 @@ const BoardTop = ({connected}) => {
                 preserveAspectRatio="none"
             />
             <g transform={`scale(${HUB_SCALE})`}>
-                <LiveTraces connected={links} />
-                <LedGlows links={links} />
+                <LiveTraces connected={links} powered={powered} />
+                {powered ? <LedGlows links={links} /> : null}
             </g>
         </g>
     );
 };
 
-/** Flat board for the edit view: PCB edge with its shadow, then the top. */
-const BoardArt = ({connected}) => (
+/** Flat board for the edit view: PCB edge with its shadow, then the top. Its lights are on while it has power. */
+const BoardArt = ({connected, powered}) => (
     <g transform={`translate(${BOARD.x}, ${BOARD.y})`}>
         <rect
             x={2}
@@ -122,7 +124,7 @@ const BoardArt = ({connected}) => (
             fill={board.drawing.colors.edge}
             filter="url(#boardShadow)"
         />
-        <BoardTop connected={connected} />
+        <BoardTop connected={connected} powered={powered} />
     </g>
 );
 

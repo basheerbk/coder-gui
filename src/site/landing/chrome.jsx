@@ -126,7 +126,7 @@ const SiteFooter = ({onHome}) => {
                                         <a href={sectionHref(link.hash, onHome)}>{link.label}</a>
                                     </li>
                                 ))}
-                                <li><a href="/login">Sign in (early access)</a></li>
+                                <li><a href="/login">Sign in</a></li>
                             </ul>
                         </nav>
                         <nav

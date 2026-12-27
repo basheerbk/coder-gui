@@ -17,7 +17,7 @@ import {
 import {usesAi} from '../../domain/ai/aiPython';
 import {checkModel, classify, trainModel} from '../../domain/ai/knn';
 import {hasCloud} from '../../domain/cloud';
-import {friendlyUpload} from '../../domain/friendlyUpload';
+import {SEND, friendlyUpload} from '../../domain/friendlyUpload';
 import {moduleById} from '../../domain/modules';
 import {pickPortForModule, usualJack} from '../../domain/ports';
 import useAiRecorder from '../../hooks/useAiRecorder';
@@ -359,7 +359,7 @@ const AiPage = () => {
                     {kind === 'motion' ? '✓ Your board is sending moves from the motion sensor' : '✓ Your board is sending sensor readings'}
                 </div>
                 <div style={Object.assign({}, s.small, {marginTop: 4})}>
-                    Your program is off the board while you teach. When you are done, press Upload to put it back with the AI inside.
+                    Your program is off the board while you teach. When you are done, click “{SEND}” to send it back with the AI inside.
                 </div>
             </div>
         );
@@ -370,7 +370,7 @@ const AiPage = () => {
             </Note>
         );
     } else {
-        let lead = 'The board needs a small recorder program while you teach it. It replaces your program until you press Upload again.';
+        let lead = 'The board needs a small recorder program while you teach it. It replaces your program until you send that again.';
         if (recorder.board === 'other') {
             lead = 'The board has a recorder for different parts. Put the new one on it.';
         } else if (recorder.board === 'waiting') {
@@ -568,7 +568,7 @@ const AiPage = () => {
                                 Use it in my program
                             </Button>
                         )}
-                        <span style={s.small}>Then press Upload to put your program back on the board with the AI inside.</span>
+                        <span style={s.small}>Then click “{SEND}”: your program goes back with the AI inside.</span>
                     </div>
                 ) : null}
             </div>
@@ -579,10 +579,10 @@ const AiPage = () => {
     const teachDone = things.length >= AI_LIMITS.minThings && things.every(t => (counts[t.id] || 0) >= AI_LIMITS.minExamples) && !stale;
 
     return (
-        <main aria-label="Edge AI" style={{flex: 1, minHeight: 0, overflow: 'auto', background: K.canvas}}>
+        <main aria-label="Teach moves" style={{flex: 1, minHeight: 0, overflow: 'auto', background: K.canvas}}>
             <div ref={wrapRef} style={{maxWidth: 1400, margin: '0 auto', padding: '16px 16px 40px'}}>
                 <div style={{margin: '0 2px 12px'}}>
-                    <h2 style={{fontSize: 18, fontWeight: 800, color: K.text, margin: 0}}>Edge AI</h2>
+                    <h2 style={{fontSize: 18, fontWeight: 800, color: K.text, margin: 0}}>Teach moves</h2>
                     <div style={{fontSize: 14, color: K.sub, marginTop: 2}}>
                         Teach your board to recognise things by showing it examples. It runs on the board itself, no internet needed.
                     </div>

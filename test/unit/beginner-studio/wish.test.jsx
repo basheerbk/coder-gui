@@ -531,7 +531,7 @@ describe('the wish box in Studio', () => {
         })}];
         type('aside textarea', 'tell my phone');
         await submit('aside form');
-        expect(said().pop()).toBe('Your phone gets a message.Next, click Cloud at the top. There you connect the board to your WiFi and your phone.');
+        expect(said().pop()).toBe('Your phone gets a message.Next, click Phone at the top. There you connect the board to your WiFi and your phone.');
     });
 
     test('the AI answers only after "I am 18 or older"', async () => {

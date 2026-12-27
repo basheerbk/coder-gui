@@ -2,7 +2,7 @@ import React from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
-import {friendlyUpload} from '../../domain/friendlyUpload';
+import {GET_READY, SEND, friendlyUpload} from '../../domain/friendlyUpload';
 
 import {Button, Footer, Note, Spacer, ui} from './wizardUi.jsx';
 
@@ -16,22 +16,25 @@ const UploadStep = ({w}) => {
     const upload = useUpload();
     const s = ui(K);
     const friendly = friendlyUpload(upload);
-    const {phase, connected, busy, progress} = upload;
+    const {phase, connected, busy, update} = upload;
+    const installing = update.phase === 'installing';
     const uploading = phase === 'uploading';
-    const pct = uploading ? Math.max(4, progress || 0) : 0;
+    const working = uploading || installing;
+    const pct = Math.max(4, (installing ? update.progress : upload.progress) || 0);
+    const failed = phase === 'error' && !working;
 
     let body;
     if (!upload.supported) {
         body = <Note K={K} tone="red" title="Uploading needs Chrome or Edge on a computer" />;
-    } else if (uploading) {
+    } else if (working) {
         body = (
             <div role="status" aria-live="polite">
-                <div style={{fontSize: 15, color: K.text, fontWeight: 600, marginBottom: 8}}>{friendly.text}</div>
+                <div style={{fontSize: 15, color: K.text, fontWeight: 600, marginBottom: 8}}>{installing ? 'Getting your board ready…' : friendly.text}</div>
                 <div style={{height: 10, borderRadius: 5, background: K.surface, overflow: 'hidden'}}>
                     <div style={{width: `${pct}%`, height: '100%', background: K.accent, transition: 'width 0.3s'}} />
                 </div>
                 <div style={Object.assign({}, s.small, {marginTop: 6})}>
-                    Keep the USB cable in. Getting the program ready can take up to a minute.
+                    Keep the USB cable in. This can take up to a minute.
                 </div>
             </div>
         );
@@ -62,19 +65,32 @@ const UploadStep = ({w}) => {
                 </div>
                 <div style={{fontSize: 14, color: K.sub, lineHeight: 1.5}}>
                     {connected ?
-                        'Your board is plugged in. Press Upload to send the program with your WiFi and Cloud key.' :
-                        'Plug your board into this computer with the USB cable, then press Connect board and pick it in the list.'}
+                        'Your board is connected.' :
+                        'Plug your board into this computer with the USB cable. If Chrome shows a list, choose the one that starts with USB JTAG.'}
                 </div>
             </div>
         );
     }
 
+    let action = (
+        <Button K={K} kind="primary" disabled={busy} onClick={upload.handleUpload}>
+            {phase === 'connecting' ? 'Choose your board…' : (failed ? 'Try again' : SEND)}
+        </Button>
+    );
+    if (failed && (friendly.ready || upload.readyFailed)) {
+        action = (
+            <Button K={K} kind="primary" disabled={busy} onClick={upload.getReady}>
+                {upload.readyFailed ? 'Try again' : GET_READY}
+            </Button>
+        );
+    }
+
     return (
         <div>
-            <h3 style={s.title}>Upload to your board</h3>
+            <h3 style={s.title}>Put it on your board</h3>
             <p style={s.lead}>The program, your WiFi and the board's Cloud key go onto “{w.boardName}”.</p>
             {body}
-            {phase === 'error' && !uploading ? (
+            {failed ? (
                 <Note K={K} tone="red" title={friendly.text}>{friendly.tip || null}</Note>
             ) : null}
             {upload.cloudNote ? <Note K={K} tone="red" title={upload.cloudNote} /> : null}
@@ -84,21 +100,11 @@ const UploadStep = ({w}) => {
                 {uploading ? (
                     <Button K={K} onClick={upload.cancelUpload}>Cancel</Button>
                 ) : null}
-                {!uploading && upload.supported ? (
-                    connected ? (
-                        <Button K={K} kind="primary" disabled={busy} onClick={upload.handleUpload}>
-                            {phase === 'error' ? 'Try again' : 'Upload'}
-                        </Button>
-                    ) : (
-                        <Button K={K} kind="primary" disabled={busy} onClick={upload.connectBoard}>
-                            {phase === 'connecting' ? 'Pick your board…' : 'Connect board'}
-                        </Button>
-                    )
-                ) : null}
+                {!working && upload.supported ? action : null}
             </Footer>
-            {!uploading ? (
+            {!working ? (
                 <div style={{marginTop: 10, textAlign: 'right'}}>
-                    <button type="button" style={s.link} onClick={w.close}>I will upload later</button>
+                    <button type="button" style={s.link} onClick={w.close}>I will do this later</button>
                 </div>
             ) : null}
         </div>

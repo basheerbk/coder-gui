@@ -64,17 +64,17 @@ const loadBundledFirmware = async () => {
         response = await fetch(board.firmware.url);
     } catch (e) {
         throw new Error('Could not download the TinkerBit firmware. ' +
-            'Check your internet, then press Update board again.');
+            'Check your internet, then try again.');
     }
     if (!response.ok) {
         throw new Error(`Could not download the TinkerBit firmware (HTTP ${response.status}). ` +
-            'Reload the page, then press Update board again.');
+            'Reload the page, then try again.');
     }
     const buffer = await response.arrayBuffer();
     const hash = toHex(await crypto.subtle.digest('SHA-256', buffer));
     if (hash !== board.firmware.sha256) {
         throw new Error('The downloaded TinkerBit firmware is damaged. ' +
-            'Reload the page, then press Update board again.');
+            'Reload the page, then try again.');
     }
     bundled = firmwareImages(new Uint8Array(buffer));
     return bundled;

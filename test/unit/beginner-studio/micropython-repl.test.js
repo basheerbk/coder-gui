@@ -399,7 +399,7 @@ describe('MicroPython upload over the raw REPL', () => {
         expect(err).toBeInstanceOf(NoMicroPythonError);
         expect(err.info).toEqual({lang: 'unknown', waiting: true});
         const friendly = friendlyUpload({phase: 'error', message: err.message, connected: true, supported: true});
-        expect(friendly.text).toMatch(/Press RESET on the board once, without holding BOOT, then Upload again/);
+        expect(friendly.text).toMatch(/Press RESET on the board once, without holding BOOT, then try again/);
         expect(friendly.tip).toBe('');
         expect(board.files['/main.py']).toBe('print(1)\n');
     }, 15000);
@@ -499,7 +499,7 @@ describe('TinkerBit firmware and Cloud settings', () => {
         expect(board.files[CONFIG_PATH]).toBeUndefined();
         expect(board.files['/main.py']).toBe('print(1)\n');
         const friendly = friendlyUpload({phase: 'error', message: err.message, connected: true, supported: true});
-        expect(friendly.text).toMatch(/Update board/);
+        expect([friendly.text, friendly.ready]).toEqual(['Your board needs an update first.', true]);
     });
 
     test('a project without Cloud removes an earlier project\'s Cloud settings', async () => {
@@ -602,8 +602,8 @@ describe('Update board installs MicroPython; Upload never does', () => {
         expect(flashEspImagesOnPort).not.toHaveBeenCalled();
         expect(global.fetch).not.toHaveBeenCalled();
         const friendly = friendlyUpload({phase: 'error', message: err.message, connected: true, supported: true});
-        expect(friendly.text).toBe('This board needs MicroPython first.');
-        expect(friendly.tip).toMatch(/Update board/);
+        expect(friendly.text).toBe('Your board is new to Studio. Get it ready first.');
+        expect(friendly.ready).toBe(true);
     }, 15000);
 
     test('checking a MicroPython board reports it and starts its program again', async () => {
@@ -682,7 +682,8 @@ describe('Update board installs MicroPython; Upload never does', () => {
         expect(friendlyUpload({phase: 'error', message: WRONG_BOARD, connected: true, supported: true})).toEqual({
             tone: 'error',
             text: 'This is another board. Studio works only with the TinkerBit ESP32-S3.',
-            tip: 'Plug in your TinkerBit board, then try again.'
+            tip: 'Plug in your TinkerBit board, then try again.',
+            ready: false
         });
     });
 

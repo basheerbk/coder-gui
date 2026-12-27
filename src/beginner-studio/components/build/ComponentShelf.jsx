@@ -11,8 +11,7 @@ import PartPicture from '../shared/PartPicture.jsx';
 const FILTERS = [
     {id: 'all', label: 'All', categories: null},
     {id: 'sense', label: 'Sense', title: 'Parts that feel, hear or measure things', categories: ['sensor', 'input']},
-    {id: 'do', label: 'Do', title: 'Parts that light up, move or show things', categories: ['output']},
-    {id: 'cloud', label: 'Cloud', title: 'Talk to your phone over WiFi', categories: ['cloud']}
+    {id: 'do', label: 'Do', title: 'Parts that light up, move or show things', categories: ['output']}
 ];
 
 const describe = mod => [mod.description, board.notes[mod.id]].filter(Boolean).join('. ');
@@ -141,7 +140,7 @@ const PartRow = ({mod, count, unavailable, selected, onSelect, K}) => {
             })}
         >
             <PartPicture id={mod.id} muted={Boolean(unavailable)} />
-            <Words K={K} name={mod.name} tech={unavailable || mod.tech} />
+            <Words K={K} name={mod.name} tech={unavailable || (count > 0 ? 'Add another' : mod.tech)} />
         </button>
     );
 };

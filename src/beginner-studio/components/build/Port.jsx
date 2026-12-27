@@ -21,21 +21,22 @@ const Port = ({
     occupied,
     compatible,
     dimmed,
+    unused,
     flashing,
     onClick
 }) => {
     const {K, selectedModule} = useStudio();
     const color = portColor(port, K);
-    const opacity = occupied || compatible ? 1 : (dimmed ? 0.2 : 0.92);
+    const opacity = occupied || compatible ? 1 : (dimmed ? 0.2 : (unused ? 0.35 : 0.92));
     const moduleDef = selectedModule ? moduleById(selectedModule) : null;
     // Its name shows while it is in use, fits the part in hand, or is pointed at.
     const quiet = !occupied && !compatible;
-    const title = portTitle(port, {occupied, compatible, dimmed, moduleDef});
+    const title = unused ? `No part for ${port.label} yet` : portTitle(port, {occupied, compatible, dimmed, moduleDef});
     const fp = pos.footprint;
     const onboard = port.kind === 'onboard';
     const label = labelCenter(port, pos, occupied);
     const handlers = {
-        style: {cursor: compatible ? 'pointer' : (dimmed ? 'not-allowed' : 'grab')},
+        style: {cursor: compatible ? 'pointer' : (dimmed || unused ? 'not-allowed' : 'grab')},
         onPointerDown: e => e.stopPropagation(),
         onClick: e => {
             e.stopPropagation();

@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 
 import {clarityEvent, identifyClarityUser} from '../../lib/clarity';
+import {peekIdea} from '../../lib/home-idea';
 import TrackingChoice from '../TrackingChoice.jsx';
 
 import './login.css';
@@ -33,13 +34,25 @@ const sanitizeNext = next => {
     return next;
 };
 
+/** Says what the sign-in is for. */
+const titleFor = (next, idea) => {
+    if (next.indexOf('/iot') === 0) {
+        return 'Sign in to open TinkerBit Cloud';
+    }
+    if (!idea) {
+        return 'Sign in to open Studio';
+    }
+    // A typed idea has no name that reads well here.
+    return `One step left: sign in to open your ${(idea.template && idea.name) || 'project'}`;
+};
+
 const App = () => {
-    const {next, error} = useMemo(() => {
+    const {next, error, title} = useMemo(() => {
         const params = new URLSearchParams(window.location.search);
-        return {
-            next: sanitizeNext(params.get('next') || '/choose'),
-            error: params.get('error')
-        };
+        const idea = peekIdea();
+        // After a sign-in that failed, the address no longer says where to go.
+        const to = sanitizeNext(params.get('next') || (idea ? '/beginner' : '/choose'));
+        return {next: to, error: params.get('error'), title: titleFor(to, idea)};
     }, []);
 
     const [errorText] = useState(() => (error ? (ERROR_MESSAGES[error] || ERROR_MESSAGES.invalid) : ''));
@@ -88,11 +101,8 @@ const App = () => {
                     >TB</span>
                     <span>TinkerBit</span>
                 </a>
-                <h1 id="login-title">Sign in</h1>
-                <p className="early-access">
-                    TinkerBit is in early access, for people of 18 and older.{' '}
-                    <a href="/#notify">Join the waitlist on the homepage</a>.
-                </p>
+                <h1 id="login-title">{title}</h1>
+                <p className="login-lead">It’s free. All you need is a Google account. TinkerBit is for people of 18 and older.</p>
                 {errorText ? (
                     <p className="error">{errorText}</p>
                 ) : null}

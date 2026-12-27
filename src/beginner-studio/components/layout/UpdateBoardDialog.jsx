@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
-import {friendlyUpload} from '../../domain/friendlyUpload';
+import {SEND, friendlyUpload} from '../../domain/friendlyUpload';
 import {FIRMWARE_API, firmwareOutOfDate, hasTinkerBitFirmware} from '../../micropython/boardInfo';
 
 const boardText = info => {
@@ -94,7 +94,7 @@ const UpdateBoardDialog = ({onClose}) => {
     } else if (!connected) {
         status = 'Plug in your board with the USB cable, then press Connect board.';
     } else if (update.phase === 'done') {
-        status = 'Your board is ready. Press Upload to send your program.';
+        status = `Your board is ready. Click “${SEND}” to send your program.`;
         tone = K.green;
     } else if (update.phase === 'error') {
         const friendly = friendlyUpload({phase: 'error', message: update.message, connected, supported});

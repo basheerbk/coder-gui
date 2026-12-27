@@ -1,9 +1,20 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
+import {ideaFromLink} from '../../../lib/home-idea';
 import log from '../../../lib/log';
 
 const FIRST = 'Turn on a light when it gets dark';
 const NO_BOARD = 'The board didn’t load. Check your internet and reload the page.';
+
+/** What the board shows first: the idea in the link that opened this page, or the first example. */
+const firstOn = board => {
+    const idea = ideaFromLink();
+    if (idea && idea.template) {
+        return board.fromTemplate(idea.template);
+    }
+    const answer = board.fromWish(idea ? idea.wish : FIRST);
+    return answer.made ? answer : board.fromWish(FIRST);
+};
 
 /** On a phone the board is below the box, and the project cards are far below both. */
 const showBoard = () => {
@@ -28,7 +39,7 @@ const useTry = () => {
         import(/* webpackChunkName: "try-board" */ './board.jsx').then(loaded => {
             if (alive.current) {
                 setBoard(loaded);
-                setAnswer(now => (now.made || now.no ? now : Object.assign({no: '', close: []}, loaded.fromWish(FIRST))));
+                setAnswer(now => (now.made || now.no ? now : Object.assign({no: '', close: []}, firstOn(loaded))));
             }
         })
             .catch(err => {

@@ -107,9 +107,27 @@ const useBoardUpload = () => {
         }
     }, [refreshConnection, watchPort]);
 
-    // The board is there, comes back within a moment, or the student picks one.
-    const haveBoard = useCallback(async portMod =>
-        portMod.isConnected() || Boolean(await portMod.waitForPort(GONE_MS)) || connectBoard(), [connectBoard]);
+    // The board is there, comes back within a moment, was allowed before, or the student picks one.
+    const haveBoard = useCallback(async portMod => {
+        if (portMod.isConnected() || await portMod.waitForPort(GONE_MS)) {
+            return true;
+        }
+        if (await portMod.openKnownPort(board.usbVendorId, board.baud)) {
+            watchPort(portMod);
+            await refreshConnection();
+            return true;
+        }
+        return connectBoard();
+    }, [connectBoard, refreshConnection, watchPort]);
+
+    // Chrome opens its list only right after a click, so what it takes is loaded before that click.
+    const prepare = useCallback(() => {
+        Promise.all([
+            import('../../lib/web-serial/upload-state'),
+            import('../../lib/web-serial/web-serial-port'),
+            import('../../lib/web-serial/serial-monitor')
+        ]).catch(() => {});
+    }, []);
 
     // Put a program on the board: files over MicroPython's REPL, nothing to compile. The board
     // info comes first; a board without MicroPython stops with a pointer to Update board.
@@ -255,7 +273,7 @@ const useBoardUpload = () => {
         );
         if (!(await portMod.waitForRestart(port))) {
             throw new Error('The firmware is on the board, but the board did not come back. ' +
-                'Unplug it, plug it back in, then press Update board again.');
+                'Unplug it, plug it back in, then try again.');
         }
         await portMod.reopenPort(board.baud);
         const info = await installLibrary({
@@ -297,6 +315,7 @@ const useBoardUpload = () => {
         updateBoard,
         clearUpdate,
         connectBoard,
+        prepare,
         uploadPython,
         cancelUpload,
         refreshConnection

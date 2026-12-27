@@ -1,7 +1,8 @@
 import PropTypes from 'prop-types';
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 
-import {keepIdea} from '../../../lib/home-idea';
+import {ideaFromLink, ideaLink, keepIdea} from '../../../lib/home-idea';
+import SendLink from '../../../lib/SendLink.jsx';
 import BoardIso from '../illustrations/BoardIso';
 import {FIRST, showBoard} from '../try/useTry';
 
@@ -44,7 +45,7 @@ Close.propTypes = {
 
 /** What the board does with the idea, what goes where, and the way into Studio. */
 const Result = ({made}) => {
-    const keep = useCallback(() => keepIdea(made.idea), [made]);
+    const keep = useCallback(() => keepIdea(Object.assign({name: made.name}, made.idea)), [made]);
     return (
         <figcaption
             className="tb-try-result"
@@ -72,6 +73,14 @@ const Result = ({made}) => {
                 href="/beginner"
                 onClick={keep}
             >Open it in Studio</a>
+            <div className="tb-try-send">
+                <SendLink
+                    key={made.idea.wish || made.name}
+                    className="tb-btn"
+                    title={made.idea.wish || made.name}
+                    url={ideaLink(made.idea)}
+                />
+            </div>
             <p className="tb-try-note">Studio is free. It needs a computer with Chrome or Edge.</p>
         </figcaption>
     );
@@ -80,6 +89,7 @@ const Result = ({made}) => {
 Result.propTypes = {
     made: PropTypes.shape({
         idea: PropTypes.object, // eslint-disable-line react/forbid-prop-types
+        name: PropTypes.string,
         plugs: PropTypes.arrayOf(PropTypes.object), // eslint-disable-line react/forbid-prop-types
         says: PropTypes.string
     }).isRequired
@@ -88,6 +98,12 @@ Result.propTypes = {
 const Hero = ({trying}) => {
     const {board, build, close, made, no, play} = trying;
     const [text, setText] = useState('');
+    useEffect(() => {
+        const idea = ideaFromLink();
+        if (idea && idea.wish) {
+            setText(idea.wish);
+        }
+    }, []);
     const type = useCallback(event => setText(event.target.value), []);
     const submit = useCallback(event => {
         event.preventDefault();

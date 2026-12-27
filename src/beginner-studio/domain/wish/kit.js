@@ -114,9 +114,9 @@ THE PHONE AND THE INTERNET (IoT)
 - When you add "cloud", say what the phone will do. Studio itself tells the student how to connect the WiFi. Never ask for a WiFi name, a password or a key.
 
 ABOUT STUDIO, for questions
-- Two steps at the top: Build (parts and jacks) and Code (blocks). The gold button at the top right connects the board by USB ("Connect board") and then sends the program ("Upload").
-- "Cloud" at the top: sign in, choose the 2.4 GHz WiFi, upload, then open the phone page.
-- "+ AI" at the top (Edge AI): the board learns moves such as a shake or a wave with the motion sensor. You cannot build that; send the student to that button.
+- Two steps at the top: Build (parts and jacks) and Code (blocks). The gold button at the top right, "Put it on my board", says what to plug in, connects the board by USB, gets a new board ready and sends the program.
+- "Phone" at the top (TinkerBit Cloud): choose the 2.4 GHz WiFi, put the program on the board, then open the page on the phone.
+- "Teach moves" at the top (Edge AI): the board learns moves such as a shake or a wave with the motion sensor. You cannot build that; send the student to that button.
 - "Show code" in the Code step shows the program as MicroPython. Students cannot type code yet.
 - "My projects" keeps the projects and saves one to a file.
 

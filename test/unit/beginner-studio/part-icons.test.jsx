@@ -8,6 +8,7 @@ import {moduleArtSrc} from '../../../src/beginner-studio/components/build/Module
 import PartIcon, {partIconUri} from '../../../src/beginner-studio/components/shared/PartIcon.jsx';
 import board from '../../../src/beginner-studio/domain/board';
 import {MODULES} from '../../../src/beginner-studio/domain/modules';
+import {PORTS, portHasParts} from '../../../src/beginner-studio/domain/ports';
 
 jest.mock('../../../src/beginner-studio/context/StudioContext.jsx', () => ({useStudio: jest.fn()}));
 
@@ -93,6 +94,16 @@ describe('shelf tiles', () => {
         const mine = Array.from(host.querySelectorAll('li'));
         expect(mine.map(li => li.textContent.replace('×', ''))).toEqual(['TinkerBit CloudBuilt in', 'LEDUSR']);
         expect(mine.every(li => li.querySelector('img').style.filter === 'none')).toBe(true);
+    });
+
+    test('a part that is on the board already can be added again, and says so', () => {
+        const tile = host => tileImg(host, 'LED').parentNode.textContent;
+        expect(tile(shelf([]))).not.toContain('Add another');
+        expect(tile(shelf([{id: 'c1', moduleId: 'led', portId: 'D1'}]))).toBe('LEDAdd another');
+    });
+
+    test('only the jacks for a microphone and a speaker have no part yet', () => {
+        expect(PORTS.filter(port => !portHasParts(port)).map(port => port.id)).toEqual(['MIC', 'AMP']);
     });
 
     test('parts the board does not take are not on the shelf', () => {

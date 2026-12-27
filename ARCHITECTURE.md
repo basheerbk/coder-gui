@@ -51,8 +51,8 @@ There is no student project database in this repository. Work lives in the brows
 - SVG cables from jack to module card. Cards can be dragged; the cable midpoint can bend. Moving a card does not change the GPIO in the sketch.  
 - A project library and a quick-start strip. Opening a project lands on **Build**, not Code, so the student sees the wiring first.  
 - A Code view: wait, repeat, if/else, print text, print a variable, plus one action per wired module (LED on/off/blink/brightness/fade, read soil, print climate, and so on).  
-- A live code panel ("Your program as MicroPython") that updates whenever wiring or blocks change. That text is what Upload sends, as `main.py`.  
-- **Connect board**, **Upload**, and a serial monitor. **Start** restarts the board so the program's first lines show. Studio finds the board again by itself after RESET or a pulled cable.  
+- A live code panel ("Your program as MicroPython") that updates whenever wiring or blocks change. That text is what the gold button sends, as `main.py`.  
+- One gold button, **Put it on my board**: it lists what to plug in when the cables changed, lets the student choose the board, gets a new board ready and sends the program. Plus a serial monitor. **Start** restarts the board so the program's first lines show. Studio finds the board again by itself after RESET or a pulled cable.  
 - **Update board** in the account menu: shows what the board runs and installs the TinkerBit firmware.  
 - A status bar that prints the jack map so a teacher can check a cable without opening this document.
 
@@ -127,18 +127,17 @@ Beginner is the kit lesson: wire, click blocks, read the MicroPython, upload. Ad
 
 11. Use **Chrome or Edge** on a computer. Use a data USB cable.  
 12. Close Arduino IDE Serial Monitor, Thonny, PuTTY, or another TinkerBit tab. Only one program can own the COM port.  
-13. Click **Connect board** and pick the board in the browser list. It calls itself "USB JTAG/serial debug unit".  
-14. The first time a board is used here, open the account menu, choose **Update board** and install the TinkerBit firmware. This is once per board. Upload says so when it finds no MicroPython.  
-15. Click **Upload**. The Studio checks the board, stops the last program, installs the library files if they changed, writes your program as `main.py` and starts it. It usually takes a few seconds and uses no server.  
+13. Click **Put it on my board**, plug in what the list says and click **All plugged in**. If Chrome shows a list, choose "USB JTAG/serial debug unit". Chrome remembers the board, so this is once per computer.  
+14. The first time a board is used here, Studio offers **Get my board ready**. It installs the TinkerBit firmware, once per board, and then sends the program. **Update board** in the account menu does the same by hand.  
+15. Studio checks the board, stops the last program, installs the library files if they changed, writes your program as `main.py` and starts it. It usually takes a few seconds and uses no server.  
 16. Start the serial monitor. Start restarts the board, so you see `TinkerBit Beginner ready` and then a line for each action (`LED: ON`, `HC-SR04 cm=42`, `Soil moisture=61 %`).
 
-**If Upload says the board is not ready**
+**If Studio says the board is not ready**
 
-- "This board needs MicroPython first": run **Update board** once.  
+- "Your board is new to Studio" or "Your board needs an update first": click **Get my board ready**.  
 - "This is another board. Studio works only with the TinkerBit ESP32-S3.": plug in the TinkerBit board.  
-- "Older TinkerBit firmware": run **Update board**. "Newer TinkerBit firmware than this page": reload the page.  
-- "Cloud needs the TinkerBit firmware": the board has plain MicroPython; run **Update board**.  
-- A program that never gives control back is handled by Upload itself: it restarts the board in safe mode, which skips `main.py`.
+- "Newer TinkerBit firmware than this page": reload the page.  
+- A program that never gives control back is handled by Studio itself: it restarts the board in safe mode, which skips `main.py`.
 
 **If Update board does not start**
 
