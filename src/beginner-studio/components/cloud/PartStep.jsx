@@ -19,9 +19,9 @@ const PartStep = ({onClose}) => {
 
     return (
         <div>
-            <h3 style={s.title}>Add Cloud to this project</h3>
+            <h3 style={s.title}>Use this project with your phone</h3>
             <p style={s.lead}>
-                Cloud lets your board send readings to your phone and take orders from it, over WiFi.
+                Your board sends its readings to your phone and takes orders from it, over WiFi.
             </p>
             {ble ? (
                 <Note
@@ -40,7 +40,7 @@ const PartStep = ({onClose}) => {
                 <Button K={K} onClick={onClose}>Not now</Button>
                 <Spacer />
                 <Button K={K} kind="primary" disabled={Boolean(ble)} onClick={() => selectModule('cloud')}>
-                    Add Cloud
+                    Add phone
                 </Button>
             </Footer>
         </div>
