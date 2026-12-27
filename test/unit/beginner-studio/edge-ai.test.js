@@ -344,7 +344,7 @@ describe('If the AI thinks it is', () => {
 
 describe('Edge AI projects', () => {
     test('come with the things to teach and If blocks that name them', () => {
-        ['ai-wand', 'ai-phone'].forEach(id => {
+        ['ai-thumb', 'ai-wand', 'ai-phone'].forEach(id => {
             const tpl = templateById(id);
             expect(tpl).not.toBeNull();
             const ai = cleanAi(tpl.ai);
@@ -354,6 +354,6 @@ describe('Edge AI projects', () => {
             expect(aiPythonUploadProblem(tpl.connections, tpl.program, ai)).toMatch(/Record 10 more examples/);
         });
         // Smart room needs a sound and a motion sensor, which the board does not take yet.
-        expect(TEMPLATES.filter(t => t.ai)).toHaveLength(2);
+        expect(TEMPLATES.filter(t => t.ai)).toHaveLength(3);
     });
 });

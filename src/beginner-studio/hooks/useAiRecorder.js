@@ -2,15 +2,11 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {AI_LIMITS} from '../domain/ai/aiKinds';
 import {parseAiLine} from '../domain/ai/aiLine';
-import studioBoard from '../domain/board';
-import {createLineSplitter} from '../domain/cloudProgress';
+
+import useBoardLines from './useBoardLines';
 
 // The recorder says hello every 2 s; after this long without one, it is not running.
 const HELLO_GONE_MS = 5000;
-const RESTART_MS = 600;
-
-const loadMonitor = () => import('../../lib/web-serial/serial-monitor');
-const loadUploadState = () => import('../../lib/web-serial/upload-state');
 
 /**
  * Reads the Edge AI recorder over USB while the Edge AI page is open.
@@ -94,7 +90,7 @@ const useAiRecorder = ({active, kind, sig, count, onTake, setBusy}) => {
         }
     }, [finish]);
 
-    // Listen while active; the serial monitor stops for uploads and other screens, so start it again.
+    useBoardLines({active, onLine});
     useEffect(() => {
         if (!active) {
             setBoard('off');
@@ -102,35 +98,6 @@ const useAiRecorder = ({active, kind, sig, count, onTake, setBusy}) => {
         }
         setBoard('waiting');
         heard.current = {hello: 0, any: 0, hello_ok: false};
-        let stopped = false;
-        let removeListener = null;
-        let onStop = null;
-        let timer = null;
-        const start = async () => {
-            try {
-                const [mon, uploadState] = await Promise.all([loadMonitor(), loadUploadState()]);
-                if (stopped || uploadState.isUploadInProgress() || mon.isSerialMonitoring()) {
-                    return;
-                }
-                await mon.startSerialMonitor(studioBoard.baud);
-            } catch (err) {
-                // Port busy or unplugged: the page shows "waiting" and offers to connect again.
-            }
-        };
-        loadMonitor().then(mon => {
-            if (stopped) {
-                return;
-            }
-            const decoder = new TextDecoder();
-            const split = createLineSplitter(onLine);
-            removeListener = mon.addSerialDataListener(bytes => split(decoder.decode(bytes, {stream: true})));
-            onStop = () => {
-                clearTimeout(timer);
-                timer = setTimeout(start, RESTART_MS);
-            };
-            mon.webSerialMonitorEvents.addEventListener(mon.MONITOR_STOP, onStop);
-            start();
-        }).catch(() => {});
         const tick = setInterval(() => {
             const now = Date.now();
             if (heard.current.hello && now - heard.current.hello > HELLO_GONE_MS) {
@@ -140,20 +107,8 @@ const useAiRecorder = ({active, kind, sig, count, onTake, setBusy}) => {
                 setBoard(prev => (prev === 'waiting' ? 'silent' : prev));
             }
         }, 1000);
-        return () => {
-            stopped = true;
-            clearTimeout(timer);
-            clearInterval(tick);
-            if (removeListener) {
-                removeListener();
-            }
-            loadMonitor().then(mon => {
-                if (onStop) {
-                    mon.webSerialMonitorEvents.removeEventListener(mon.MONITOR_STOP, onStop);
-                }
-            }).catch(() => {});
-        };
-    }, [active, onLine]);
+        return () => clearInterval(tick);
+    }, [active]);
 
     // A changed part list means the recorder on the board no longer matches.
     useEffect(() => {

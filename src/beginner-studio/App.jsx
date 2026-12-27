@@ -16,6 +16,7 @@ import StartView from './components/projects/StartView.jsx';
 import Keyframes from './components/shared/Keyframes.jsx';
 import WishBar from './components/wish/WishBar.jsx';
 import WishChat from './components/wish/WishChat.jsx';
+import {CameraProvider} from './context/CameraContext.jsx';
 import {StudioProvider, useStudio} from './context/StudioContext.jsx';
 import {UploadProvider} from './context/UploadContext.jsx';
 import {hasCloud} from './domain/cloud';
@@ -106,7 +107,9 @@ const App = ({user}) => (
     <ErrorBoundary>
         <StudioProvider user={user || null}>
             <UploadProvider>
-                <AppShell />
+                <CameraProvider>
+                    <AppShell />
+                </CameraProvider>
             </UploadProvider>
         </StudioProvider>
     </ErrorBoundary>

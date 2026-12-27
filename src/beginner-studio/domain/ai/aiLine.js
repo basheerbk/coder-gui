@@ -8,6 +8,7 @@ const MAX_FEATURES = 64;
  *   TBAI1,F,<f1>,<f2>,...                        one example (a move, or one second of readings)
  *   TBAI1,L,<0-100>                              how much it is moving (50 starts a move)
  *   TBAI1,E,<code>                               a problem, e.g. no_sensor
+ *   TBAI1,Q,<key>                                a program asks what the camera sees (cameraLink.js answers)
  */
 const parseAiLine = line => {
     const text = String(line || '').trim();
@@ -36,6 +37,9 @@ const parseAiLine = line => {
     }
     if (parts[1] === 'E' && parts.length === 3 && /^[a-z_]{1,24}$/.test(parts[2])) {
         return {type: 'error', code: parts[2]};
+    }
+    if (parts[1] === 'Q' && parts.length === 3 && /^[0-9a-f]{8}$/.test(parts[2])) {
+        return {type: 'question', key: parts[2]};
     }
     return null;
 };

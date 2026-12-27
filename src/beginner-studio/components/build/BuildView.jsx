@@ -1,6 +1,7 @@
 import React, {useEffect} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
+import CameraDock from '../ai/CameraDock.jsx';
 import ChatButton from '../wish/ChatButton.jsx';
 
 import BoardCanvas from './BoardCanvas.jsx';
@@ -27,6 +28,7 @@ const BuildView = () => {
                 <BoardCanvas />
                 <PickHint />
                 <ChatButton floating />
+                <CameraDock />
             </div>
         </div>
     );

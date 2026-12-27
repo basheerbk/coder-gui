@@ -117,7 +117,7 @@ describe('Edge AI in MicroPython programs', () => {
     test('every Edge AI template becomes a MicroPython program that asks the AI', () => {
         TEMPLATES.filter(t => t.ai).forEach(t => {
             const code = generatePython(t.connections, t.program, {ai: t.ai});
-            expect(code).toContain('ai = tbai.Ai(tbai.');
+            expect(code).toContain(t.ai.kind === 'camera' ? 'ai = tbai.Camera("' : 'ai = tbai.Ai(tbai.');
             expect(code).toContain('aiAnswer = ai.ask()');
         });
     });

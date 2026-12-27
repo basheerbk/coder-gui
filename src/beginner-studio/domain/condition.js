@@ -101,7 +101,7 @@ const aiOption = ai => {
         return null;
     }
     const choices = things.map(t => ({value: t.id, label: t.name}));
-    if (ai.kind !== 'sensors') {
+    if (ai.kind !== 'sensors' && ai.kind !== 'camera') {
         choices.push({value: NOTHING, label: 'Nothing (no move)'});
     }
     choices.push({value: UNSURE, label: 'Not sure'});

@@ -8,6 +8,12 @@ import {Button, Note, ui} from '../cloud/wizardUi.jsx';
 const NOTHING = 'Nothing';
 const UNSURE = 'Not sure';
 
+const TRY = {
+    motion: 'Do a move and see what the board thinks it was.',
+    sensors: 'Change what the sensors notice and see what the board thinks.',
+    camera: 'Show it something and see what it thinks.'
+};
+
 /** The things it mixes up most, as a tip, or null when the test went well. */
 const weakSpot = (things, check) => {
     const weak = things.find(t => {
@@ -44,9 +50,7 @@ const TryStep = ({kind, one, things, check, answer, live, ready}) => {
     return (
         <div>
             <p style={s.lead}>
-                {live ?
-                    (kind === 'motion' ? 'Do a move and see what the board thinks it was.' : 'Change what the sensors notice and see what the board thinks.') :
-                    'Connect your board in step 1 to try it.'}
+                {live ? TRY[kind] : (kind === 'camera' ? 'Turn on your camera in step 1 to try it.' : 'Connect your board in step 1 to try it.')}
             </p>
             <div aria-hidden="true" style={{display: 'flex', flexWrap: 'wrap', gap: 10}}>
                 {answers.map(name => {
@@ -92,7 +96,11 @@ const TryStep = ({kind, one, things, check, answer, live, ready}) => {
             {ready ? (
                 <div style={{display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 16}}>
                     <Button K={K} kind="primary" onClick={use}>{usesAi(program) ? 'Open my program' : 'Use it in my program'}</Button>
-                    <span style={{fontSize: 14, color: K.dim}}>{`Then click “${SEND}”.`}</span>
+                    <span style={{fontSize: 14, color: K.dim}}>
+                        {kind === 'camera' ?
+                            `Then click “${SEND}”. Keep Studio open and the cable in: your laptop does the looking.` :
+                            `Then click “${SEND}”.`}
+                    </span>
                 </div>
             ) : null}
         </div>

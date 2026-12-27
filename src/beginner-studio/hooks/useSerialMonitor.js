@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import restartBoard, {RESET_HOLD_MS} from '../../lib/web-serial/restart-board';
 import {isWebSerialSupported} from '../../lib/web-serial/supported-browsers';
+import {hideQuestions} from '../domain/ai/cameraLink';
 import board from '../domain/board';
 
 // The ROM prints its boot log right after reset, and it means nothing to a student. The program's
@@ -88,13 +89,17 @@ const useSerialMonitor = ({connected}) => {
                     return;
                 }
                 const decoder = new TextDecoder();
+                const shown = hideQuestions();
                 const onBytes = value => {
                     if (Date.now() < muteUntilRef.current) {
                         return;
                     }
                     clearQuietTimer();
                     setHint('');
-                    appendText(decoder.decode(value, {stream: true}));
+                    const text = shown(decoder.decode(value, {stream: true}));
+                    if (text) {
+                        appendText(text);
+                    }
                 };
                 mon.setSerialDataHandler(onBytes);
                 removeHandler = () => mon.setSerialDataHandler(null);

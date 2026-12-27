@@ -1,6 +1,7 @@
 """Edge AI on the board (tbai.py), run inside the simulator the way Studio uses it."""
 import json
 import os
+import re
 import time
 
 from conftest import HERE, always_model, library_files, model_bytes
@@ -197,3 +198,46 @@ def test_span_measures_how_loud(board):
     b, h = board
     out = run(h, "import tinkerbit, tbai\nmic = tinkerbit.Mic('A1')\nprint(tbai.span(mic))")
     assert int(out.strip().splitlines()[-1]) >= 0
+
+
+# ---------------- the laptop's camera ----------------
+
+CAMERA = ("import tbai\nimport time\n"
+          "ai = tbai.Camera('1a2b3c4d', ['Nothing', 'Thumbs up', 'Empty view'])\n"
+          "while True:\n    print('answer', ai.ask())\n")
+
+
+def test_the_camera_asks_studio_and_uses_its_answer(make_board):
+    b, h = make_board()
+    h.read_until(">>> ")
+    h.enter_raw()
+    run_main(b, h, CAMERA, scale=0.2)
+    wait_for(h, "TBAI1,Q,1a2b3c4d")
+    h.write(b"TBAI1,A,1\n")
+    out = wait_for(h, "answer 1")
+    assert "Edge AI: Thumbs up" in out
+    # The last answer still counts while the next one is on its way, whatever else arrives.
+    h.write(b"hello\nTBAI1,A,x\n" + b"z" * 300 + b"\n")
+    assert "answer 9" not in wait_for(h, "answer 1") + wait_for(h, "answer 1")
+    # Cut in two, and with Windows line ends.
+    h.write(b"TBAI1,A")
+    wait_for(h, "TBAI1,Q,")
+    h.write(b",2\r\n")
+    assert "Edge AI: Empty view" in wait_for(h, "answer 2")
+    assert "Error" not in stop(h).replace("KeyboardInterrupt", "")
+
+
+def test_the_camera_says_once_that_nobody_answers(make_board):
+    b, h = make_board()
+    h.read_until(">>> ")
+    h.enter_raw()
+    run_main(b, h, CAMERA, scale=0.02)
+    out = wait_for(h, "Edge AI: no camera")
+    assert set(re.findall(r"answer (\d+)", out)) <= {"9"}
+    wait_for(h, "answer 9")
+    # It comes back as soon as somebody answers.
+    h.write(b"TBAI1,A,2\n")
+    assert "no camera" not in wait_for(h, "answer 2")
+    # Then nobody again: the old answer fades to Not sure, so a light does not stay on for ever.
+    assert "answer 9" in wait_for(h, "Edge AI: no camera") + wait_for(h, "answer 9")
+    stop(h)

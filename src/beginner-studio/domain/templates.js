@@ -669,6 +669,7 @@ const CLOUD_SPECS = [
 
 /** Edge AI projects come with the things to teach; the examples are recorded in Edge AI. */
 const AI_SPECS = [
+    {id: 'ai-thumb', name: 'Thumbs Up Light', description: 'Show your laptop a thumbs up, and the light turns on', difficulty: 'Beginner', modules: ['led'], pattern: 'ai_thumb', ai: {kind: 'camera', things: ['Thumbs up', 'Empty view']}},
     {id: 'ai-wand', name: 'Magic Wand', description: 'Teach it a wave and a circle; the light and buzzer answer', difficulty: 'Medium', modules: ['mpu6050', 'led', 'buzzer'], pattern: 'ai_wand', ai: {kind: 'motion', things: ['Wave', 'Circle']}},
     {id: 'ai-room', name: 'Room Mood', description: 'Teach it when someone is in the room; the light turns on for them', difficulty: 'Medium', modules: ['ultra', 'mic', 'pir', 'led'], pattern: 'ai_room', ai: {kind: 'sensors', things: ['Empty', 'Someone here']}},
     {id: 'ai-phone', name: 'Phone AI Alert', description: 'Teach it a knock on the door; your phone gets an alert', difficulty: 'Advanced', modules: ['cloud', 'mpu6050'], pattern: 'ai_phone', ai: {kind: 'motion', things: ['Knock', 'Door opens']}}
@@ -690,6 +691,11 @@ const aiProgramFor = (spec, m, act, blk) => {
                 act(m.led, 'set_on', {on: false})
             ]),
             ifAi(second, [act(m.buzzer, 'beep', {ms: 300})])
+        ];
+    }
+    if (spec.pattern === 'ai_thumb') {
+        return [
+            ifAi(first, [act(m.led, 'set_on', {on: true})], [act(m.led, 'set_on', {on: false})])
         ];
     }
     if (spec.pattern === 'ai_room') {

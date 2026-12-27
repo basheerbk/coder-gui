@@ -18,9 +18,11 @@ import {hasCloud} from '../../domain/cloud';
 import {moduleById} from '../../domain/modules';
 import {pickPortForModule} from '../../domain/ports';
 import useAiRecorder from '../../hooks/useAiRecorder';
+import useCameraTeacher from '../../hooks/useCameraTeacher';
 import {Button, Note, ui} from '../cloud/wizardUi.jsx';
 
 import BoardStep from './BoardStep.jsx';
+import CameraStep from './CameraStep.jsx';
 import KindPicker from './KindPicker.jsx';
 import ThingCard from './ThingCard.jsx';
 import TryStep, {NOTHING, UNSURE} from './TryStep.jsx';
@@ -89,6 +91,12 @@ const MoveMeter = ({K, level}) => (
     </div>
 );
 
+const HOW = {
+    motion: `Press Record, then do the move ${AI_LIMITS.takeSize} times. Hold the sensor still for a moment after each one.`,
+    sensors: `Set the moment up, then press Record. It takes ${AI_LIMITS.takeSize} examples, one every second.`,
+    camera: `Hold it in front of the camera, press Record and move it around a little. It takes ${AI_LIMITS.takeSize} pictures in 3 seconds.`
+};
+
 const short = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
 
 const LiveValues = ({K, inputs, f}) => (
@@ -131,16 +139,23 @@ const AiPage = () => {
     // A thing added here gets the cursor in its name.
     const [added, setAdded] = useState(false);
 
-    const recorder = useAiRecorder({
-        active: Boolean(kind) && !partsProblem && upload.connected && !upload.busy,
+    const camera = kind === 'camera';
+    const boardRecorder = useAiRecorder({
+        active: Boolean(kind) && !camera && !partsProblem && upload.connected && !upload.busy,
         kind,
         sig,
         count,
         onTake: (thingId, examples) => addAiTake(thingId, examples, sig),
         setBusy: setAiBusy
     });
+    const cameraTeacher = useCameraTeacher({
+        onTake: (thingId, examples) => addAiTake(thingId, examples, sig),
+        setBusy: setAiBusy
+    });
+    const recorder = camera ? cameraTeacher : boardRecorder;
     const {board, recording} = recorder;
-    const boardReady = board === 'ready' && !upload.busy;
+    // The camera works without the board, so an upload does not stop it.
+    const boardReady = board === 'ready' && (camera || !upload.busy);
 
     useEffect(() => {
         if (!notice) {
@@ -217,9 +232,15 @@ const AiPage = () => {
     } else {
         body = (
             <div style={{display: 'grid', gap: 16}}>
-                <Step K={K} n={1} title={boardReady ? 'Your board is ready to learn' : 'Get your board ready'} now={step === 1} done={boardReady}>
-                    <BoardStep kind={kind} board={board} onPlugIn={() => plugIn() || setView('build')} />
-                </Step>
+                {camera ? (
+                    <Step K={K} n={1} title={boardReady ? 'Your camera is on' : 'Turn on your camera'} now={step === 1} done={boardReady}>
+                        <CameraStep />
+                    </Step>
+                ) : (
+                    <Step K={K} n={1} title={boardReady ? 'Your board is ready to learn' : 'Get your board ready'} now={step === 1} done={boardReady}>
+                        <BoardStep kind={kind} board={board} onPlugIn={() => plugIn() || setView('build')} />
+                    </Step>
+                )}
                 <Step K={K} n={2} title="Show it examples" now={step === 2} done={ready}>
                     {stale ? (
                         <Note
@@ -233,9 +254,7 @@ const AiPage = () => {
                     ) : (
                         <React.Fragment>
                             <p style={s.lead}>
-                                {kind === 'motion' ?
-                                    `Press Record, then do the move ${AI_LIMITS.takeSize} times. Hold the sensor still for a moment after each one.` :
-                                    `Set the moment up, then press Record. It takes ${AI_LIMITS.takeSize} examples, one every second.`}
+                                {HOW[kind]}
                             </p>
                             {boardReady && kind === 'motion' ? <MoveMeter K={K} level={recorder.level} /> : null}
                             {boardReady && kind === 'sensors' ? <LiveValues K={K} inputs={inputs} f={recorder.latest && recorder.latest.f} /> : null}
@@ -313,7 +332,7 @@ const AiPage = () => {
                 </h2>
                 <div style={{fontSize: 16, color: K.sub, margin: '4px 0 20px', display: 'flex', flexWrap: 'wrap', gap: '0 12px', alignItems: 'baseline'}}>
                     {choosing ?
-                        'You show it examples, and it learns to tell them apart. This is Edge AI: it runs on the board, without internet.' :
+                        'You show it examples, and it learns to tell them apart. This is Edge AI: it runs on your board or laptop, not on the internet.' :
                         kindInfo.blurb}
                     {kind && !recording ? (
                         <button type="button" onClick={() => setPicking(!picking)} style={Object.assign({}, s.link, {fontSize: 15, textDecoration: 'none'})}>

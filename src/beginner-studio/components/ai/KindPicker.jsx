@@ -18,17 +18,37 @@ const picturesFor = (kind, inputs) => {
 };
 
 const partsLine = (kind, missing, inputs) => {
+    if (kind === 'camera') {
+        return 'No part needed: your laptop does the looking';
+    }
     if (kind === 'motion') {
         return missing ? 'Studio adds the motion sensor for you' : '✓ The motion sensor is plugged in';
     }
     return missing ? 'Needs a sensor on the board' : `✓ Uses: ${inputs.map(i => i.label).join(', ')}`;
 };
 
+/** A laptop whose camera sees a thumbs up. */
+const LaptopPicture = ({K}) => (
+    <svg width="132" height="88" viewBox="0 0 132 88" aria-hidden="true">
+        <rect x="24" y="4" width="84" height="62" rx="7" fill={K.panel} stroke={K.ink} strokeWidth="2.5" />
+        <circle cx="66" cy="11" r="2.6" fill={K.accent} />
+        <rect x="32" y="18" width="68" height="41" rx="4" fill={K.gold} opacity="0.3" />
+        <path
+            d="M61 37l5-13c4 0 6 3 5 6l-1 5h8c3 0 4 2 4 4l-2 10c0 2-2 3-4 3H61zM52 37h6v15h-6z"
+            fill={K.gold}
+            stroke={K.ink}
+            strokeWidth="2"
+            strokeLinejoin="round"
+        />
+        <path d="M10 72h112l-6 9H16z" fill={K.panel} stroke={K.ink} strokeWidth="2.5" strokeLinejoin="round" />
+    </svg>
+);
+
 const Heading = ({K, children}) => (
     <h3 style={{fontFamily: K.fontDisplay, fontSize: 20, fontWeight: 700, color: K.text, margin: '34px 0 12px'}}>{children}</h3>
 );
 
-/** The first question of Edge AI, and nothing else: moves or sensors, or a project that has it all. */
+/** The first question of Edge AI, and nothing else: moves, sensors or the camera, or a project that has it all. */
 const KindPicker = ({kind, onPick}) => {
     const {K, connections} = useStudio();
     const inputs = sensorInputs(connections);
@@ -71,7 +91,9 @@ const KindPicker = ({kind, onPick}) => {
                                     marginBottom: 14
                                 }}
                             >
-                                {picturesFor(k.id, inputs).map(id => <PartPicture key={id} id={id} width={96} height={72} />)}
+                                {k.id === 'camera' ?
+                                    <LaptopPicture K={K} /> :
+                                    picturesFor(k.id, inputs).map(id => <PartPicture key={id} id={id} width={96} height={72} />)}
                             </span>
                             <span style={{fontFamily: K.fontDisplay, fontSize: 20, fontWeight: 700}}>{k.label}</span>
                             <span style={{fontSize: 15, color: K.sub, lineHeight: 1.45, margin: '4px 0 12px'}}>{k.blurb}</span>

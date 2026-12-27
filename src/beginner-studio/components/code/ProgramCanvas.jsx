@@ -1,6 +1,8 @@
 import React from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
+import {usesAi} from '../../domain/ai/aiPython';
+import CameraDock, {DOCK_ROOM} from '../ai/CameraDock.jsx';
 import EmptyState from '../shared/EmptyState.jsx';
 import buttonStyle from '../shared/buttonStyle';
 import ChatButton from '../wish/ChatButton.jsx';
@@ -79,7 +81,8 @@ const ForeverFrame = ({K, children}) => (
 );
 
 const ProgramCanvas = () => {
-    const {program, clearProgram, setView, connections, K} = useStudio();
+    const {program, clearProgram, setView, connections, ai, K} = useStudio();
+    const camera = Boolean(ai) && ai.kind === 'camera' && usesAi(program);
     const {drag} = useBlockDrag();
 
     return (
@@ -92,7 +95,8 @@ const ProgramCanvas = () => {
                 backgroundColor: K.canvas,
                 backgroundImage: `radial-gradient(circle, ${K.gridDot} 1px, transparent 1.4px)`,
                 backgroundSize: '22px 22px',
-                minHeight: 0
+                minHeight: 0,
+                position: 'relative'
             }}
         >
             <div style={{display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, padding: '12px 18px 0'}}>
@@ -113,7 +117,7 @@ const ProgramCanvas = () => {
                 style={{
                     flex: 1,
                     overflowY: 'auto',
-                    padding: '10px 18px 32px'
+                    padding: `10px 18px ${camera ? DOCK_ROOM : 32}px`
                 }}
             >
                 {program.length === 0 ? (
@@ -131,6 +135,7 @@ const ProgramCanvas = () => {
                     </ForeverFrame>
                 )}
             </div>
+            {camera ? <CameraDock /> : null}
         </div>
     );
 };

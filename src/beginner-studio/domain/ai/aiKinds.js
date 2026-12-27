@@ -1,3 +1,4 @@
+import {PICTURE_FEATURES} from '../../../lib/vision/picture';
 import {moduleById} from '../modules';
 import {copyTag, partValues} from '../partCopies';
 import {portById, usualJack} from '../ports';
@@ -36,6 +37,15 @@ const AI_KINDS = [
         event: false,
         blurb: 'Learns moments your sensors notice together, like an empty room or someone at the door.',
         examples: ['Empty', 'Someone here']
+    },
+    {
+        // The laptop looks and tells the board, so it needs no part and works while Studio is open.
+        id: 'camera',
+        label: 'Camera',
+        one: 'thing',
+        event: false,
+        blurb: 'Learns what your laptop’s camera sees, like a thumbs up or a red card.',
+        examples: ['Thumbs up', 'Empty view', 'Red card', 'Green card']
     }
 ];
 
@@ -68,7 +78,12 @@ const sensorInputs = connections => {
     return inputs.sort((a, b) => (a.name < b.name ? -1 : 1));
 };
 
-const featureCount = (kind, connections) => (kind === 'motion' ? MOTION_FEATURES : sensorInputs(connections).length);
+const featureCount = (kind, connections) => {
+    if (kind === 'camera') {
+        return PICTURE_FEATURES;
+    }
+    return kind === 'motion' ? MOTION_FEATURES : sensorInputs(connections).length;
+};
 
 // Old projects can hold examples from the Arduino recorder, whose signature has no mark. It timed
 // things differently, so those are recorded again instead of being mixed in.
@@ -77,7 +92,7 @@ const RECORDER_MARK = '+py';
 /**
  * Names the parts an AI was taught with. Examples recorded with other parts (or another kind)
  * cannot be mixed in, so a changed signature means "record again".
- * @param {string} kind motion | sensors
+ * @param {string} kind motion | sensors | camera
  * @param {Array} connections wired parts
  * @returns {string} signature, '' for an unknown kind
  */
@@ -87,6 +102,9 @@ const aiSignature = (kind, connections) => {
         base = 'motion:mpu6050';
     } else if (kind === 'sensors') {
         base = `sensors:${sensorInputs(connections).map(i => i.name).join('+')}`;
+    } else if (kind === 'camera') {
+        // The picture model's folder in static/vision: another model gives other numbers.
+        base = 'camera:1';
     }
     return base && `${base}${RECORDER_MARK}`;
 };

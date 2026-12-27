@@ -438,7 +438,7 @@ Local development: `cd services/iot-api && npm run dev` (see its readme), then `
 
 ### 4.7 Edge AI
 
-Students teach the board to tell 2–4 things apart by recording examples, then use "If the AI thinks it is …" blocks. The model runs on the ESP32 itself; no server and no internet are involved. Two kinds: **Motion** (moves made with the MPU6050) and **Sensors** (moments the wired sensors notice together, such as an empty room or someone at the door).
+Students teach the board to tell 2–4 things apart by recording examples, then use "If the AI thinks it is …" blocks. The model runs on the ESP32 itself; no server and no internet are involved. Three kinds: **Motion** (moves made with the MPU6050), **Sensors** (moments the wired sensors notice together, such as an empty room or someone at the door) and **Camera** (what the laptop's camera sees; see below).
 
 How it runs:
 
@@ -455,6 +455,14 @@ How it runs:
 | Recorder | [useAiRecorder.js](src/beginner-studio/hooks/useAiRecorder.js), [aiLine.js](src/beginner-studio/domain/ai/aiLine.js) | "Put the recorder on the board" uploads a program that prints `TBAI1,…` lines: a hello every 2 s with the kind, parts signature and feature count; one `F` line per example; a movement level; `E,no_sensor`. It is `tbai.record()` as `main.py`. Record collects 10 examples and stops by itself; leaving the page or losing the board keeps what it got |
 | Board code | [tbai.py](firmware/micropython/tbai.py) | Motion: 100 readings a second, a move starts when it jolts past a line and is kept for 1 s (200 ms from just before); 24 features (average, spread, lowest, highest of 6 axes). Sensors: 5 readings over about 1 s, averaged; Studio writes the read function for the parts on the board. `tbai.Model.classify()` repeats the browser's steps |
 | Blocks | [condition.js](src/beginner-studio/domain/condition.js), [pycodegen.js](src/beginner-studio/domain/pycodegen.js) | "If the AI thinks it is" offers the things, Nothing (Motion only) and Not sure. The loop asks once per pass (`aiAnswer = ai.ask()`): Motion waits up to 2 s for a move, Sensors reads for about 1 s. An If about a removed thing becomes `if False:` and blocks Upload |
+
+**Camera** needs no part, but the laptop does the looking, so it works only while Studio is open and the USB cable is in:
+
+- [eye.js](src/lib/vision/eye.js) turns the middle square of a picture into 64 numbers ([picture.js](src/lib/vision/picture.js)): 52 from MediaPipe's image embedder and 12 about colours. The files (14 MB, about 7 MB compressed) are in [static/vision/1](static/vision/1/README.md), come only when someone turns the camera on, and are kept in the browser's Cache Storage. **Stay on MediaPipe 0.10.21**: newer versions send usage data to Google.
+- [CameraContext.jsx](src/beginner-studio/context/CameraContext.jsx) holds the one camera for teaching and for the program. It looks 5 times a second, an answer counts once two looks agree, and it goes off when no page or program needs it. Pictures are never saved or sent.
+- [knn.js](src/beginner-studio/domain/ai/knn.js) gives all numbers of a picture one shared scale; with a scale each, background noise drowns what matters.
+- The program asks (`tbai.Camera.ask()` prints `TBAI1,Q,<key>`, at most every 150 ms) and Studio answers `TBAI1,A,<place of the thing>`, 9 for Not sure ([cameraLink.js](src/beginner-studio/domain/ai/cameraLink.js)). Studio never writes unasked, because without a program its text would land in the Python prompt. The key names the things in order, so a changed project says "Put it on my board" again. After 3 s without an answer the board says Not sure. Board messages leaves the questions out.
+- [CameraDock.jsx](src/beginner-studio/components/ai/CameraDock.jsx) shows the picture and the answer beside a program that asks.
 
 Rules the software enforces:
 
@@ -573,7 +581,7 @@ Still open: the jacks with real modules, Cloud (memory and 24-hour stability), E
 - Projects are not saved to the cloud. TinkerBit Cloud stores board data only.  
 - Cloud: 2.4 GHz WPA2-Personal or open WiFi only (no captive portals or Enterprise); readings every 5 s at most; 6 controls per board (`switch1..4`, `slider1..2`).  
 - Upload needs a secure context (HTTPS or localhost) and a Chromium browser.  
-- Edge AI: 2–4 things, 10–40 examples each, names up to 16 letters. The recorder replaces the student's program until the next Upload. Sound is not a kind yet.
+- Edge AI: 2–4 things, 10–40 examples each, names up to 16 letters. The camera works only with Studio open and the cable in. The recorder replaces the student's program until the next Upload. Sound is not a kind yet.
 
 ### 5.3 Repository map
 

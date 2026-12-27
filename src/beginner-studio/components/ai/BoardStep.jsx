@@ -10,6 +10,8 @@ import {usualJack} from '../../domain/ports';
 import {Button, Note, ui} from '../cloud/wizardUi.jsx';
 import PartPicture from '../shared/PartPicture.jsx';
 
+import Working from './Working.jsx';
+
 // The recorder says hello every 2 s, so this long after sending it the board should have answered.
 const FIRST_HELLO_MS = 6000;
 
@@ -30,15 +32,6 @@ const Plugs = ({K, kind, connections}) => {
         </ul>
     );
 };
-
-const Working = ({K, text, percent}) => (
-    <div role="status">
-        <div style={{fontSize: 15, fontWeight: 600, color: K.text, marginBottom: 8}}>{text}</div>
-        <div style={{height: 10, borderRadius: 5, background: K.offSoft, overflow: 'hidden', maxWidth: 420}}>
-            <div style={{height: '100%', width: `${Math.max(4, Math.min(100, percent || 0))}%`, background: K.accent, transition: 'width .2s'}} />
-        </div>
-    </div>
-);
 
 /**
  * Edge AI, step 1: one button connects the board and puts the recorder on it, which sends Studio what the sensors feel.

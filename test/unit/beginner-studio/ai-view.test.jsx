@@ -3,13 +3,15 @@ import ReactDOM from 'react-dom';
 import {act} from 'react-dom/test-utils';
 
 import AiView from '../../../src/beginner-studio/components/ai/AiView.jsx';
+import {useCamera} from '../../../src/beginner-studio/context/CameraContext.jsx';
 import {useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import {useUpload} from '../../../src/beginner-studio/context/UploadContext.jsx';
-import {addTake, addThing, setKind} from '../../../src/beginner-studio/domain/ai/aiState';
+import {addTake, addThing, setKind, startKind} from '../../../src/beginner-studio/domain/ai/aiState';
 import useAiRecorder from '../../../src/beginner-studio/hooks/useAiRecorder';
 
 jest.mock('../../../src/beginner-studio/context/StudioContext.jsx', () => ({useStudio: jest.fn()}));
 jest.mock('../../../src/beginner-studio/context/UploadContext.jsx', () => ({useUpload: jest.fn()}));
+jest.mock('../../../src/beginner-studio/context/CameraContext.jsx', () => ({useCamera: jest.fn()}));
 jest.mock('../../../src/beginner-studio/hooks/useAiRecorder', () => jest.fn());
 jest.mock('../../../src/beginner-studio/components/projects/ProjectCard.jsx', () => ({template}) => template.name);
 
@@ -34,6 +36,7 @@ let root;
 let studio;
 let upload;
 let recorder;
+let camera;
 
 const render = overrides => {
     studio = Object.assign({
@@ -78,6 +81,10 @@ const render = overrides => {
         record: jest.fn(),
         stop: jest.fn()
     }, overrides && overrides.recorder);
+    camera = Object.assign({
+        status: 'off', progress: 0, problem: '', stream: null, latest: null, answer: null, start: jest.fn(), stop: jest.fn(), look: jest.fn()
+    }, overrides && overrides.camera);
+    useCamera.mockReturnValue(camera);
     useStudio.mockReturnValue(studio);
     useUpload.mockReturnValue(upload);
     useAiRecorder.mockReturnValue(recorder);
@@ -127,6 +134,25 @@ describe('Edge AI page', () => {
         expect(root.textContent).toContain('Magic Wand');
         expect(root.querySelector('input')).toBeNull();
         expect(root.textContent).not.toContain('Get your board ready');
+    });
+
+    test('the camera needs no part and no board', () => {
+        render({studio: {connections: []}});
+        expect(button('Camera').textContent).toContain('No part needed');
+        click(button('Camera'));
+        expect(studio.setAiKind).toHaveBeenCalledWith('camera');
+        expect(studio.selectModule).not.toHaveBeenCalled();
+        const ids = ['a', 'b'];
+        const ai = startKind(null, 'camera', () => ids.shift());
+        render({studio: {ai, connections: []}, upload: {connected: false}, recorder: {board: 'off'}});
+        expect(useAiRecorder.mock.calls[useAiRecorder.mock.calls.length - 1][0].active).toBe(false);
+        expect(root.textContent).toContain('The pictures stay on this computer');
+        expect(inCard('Thumbs up', 'Record').disabled).toBe(true);
+        click(button('Turn on my camera'));
+        expect(camera.start).toHaveBeenCalled();
+        render({studio: {ai, connections: []}, upload: {connected: false, busy: true}, camera: {status: 'on'}});
+        expect(root.textContent).toContain('Your camera is on');
+        expect(inCard('Thumbs up', 'Record').disabled).toBe(false);
     });
 
     test('picking Motion also plugs the motion sensor in', () => {

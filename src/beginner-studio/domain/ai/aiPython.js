@@ -7,6 +7,7 @@ import {moduleById} from '../modules';
 import {copyVar} from '../partCopies';
 import {walkBlocks} from '../sensorReads';
 
+import {cameraKey} from './cameraLink';
 import {AI_VAR, NOTHING, UNSURE, aiProblem, aiSignature, featureCount, kindProblem, sensorInputs} from './aiKinds';
 import {trainModel} from './knn';
 
@@ -120,6 +121,13 @@ const aiPythonSetup = (ai, connections) => {
     const kind = ai && ai.kind;
     const things = (ai && ai.things) || [];
     const names = ['Nothing'].concat(things.map(t => t.name));
+    if (kind === 'camera') {
+        return [
+            '# Edge AI: your laptop looks through its camera and tells the board over USB.',
+            '# Keep Studio open and the cable in.',
+            `ai = tbai.Camera(${pyStr(cameraKey(things))}, [${names.map(pyStr).join(', ')}])`
+        ];
+    }
     const capture = captureExpr(kind, connections);
     const lines = ['# Edge AI: what it learned is in /ai_model.bin, which Studio writes at Upload.'];
     if (capture && kind === 'sensors') {
@@ -204,7 +212,8 @@ const aiPythonUploadProblem = (connections, program, ai) => {
  * @returns {Uint8Array|null} the file, or null when there is nothing to learn from
  */
 const aiModelBytes = ai => {
-    const model = trainModel(ai);
+    // What the camera learned stays with the camera: on the laptop.
+    const model = ai && ai.kind === 'camera' ? null : trainModel(ai);
     if (!model) {
         return null;
     }

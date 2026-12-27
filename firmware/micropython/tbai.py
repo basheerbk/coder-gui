@@ -6,11 +6,14 @@
 #   - record(): stream examples to Studio as TBAI1 lines while the student teaches the AI
 #   - Ai.ask(): name a new example with the examples Studio saved in /ai_model.bin, using the
 #     same k-nearest-neighbours steps as the browser (knn.js), so "Try it" and the board agree
+#   - Camera.ask(): ask Studio, over USB, what the laptop's camera sees
 #
 # Numbers live in array("f") buffers, never in lists, so a model of 160 examples costs about
 # 15 KB instead of filling the heap with float objects.
 import math
+import select
 import struct
+import sys
 import time
 from array import array
 
@@ -351,4 +354,76 @@ class Ai:
             self.answer = self.classify(f)
             if self.answer != before:
                 print("Edge AI: " + self.name(self.answer))
+        return self.answer
+
+
+class Camera:
+    """The laptop is the board's eye: Studio looks through the camera and answers every ask()
+    over USB. key names the things this program knows, so Studio can tell when they changed."""
+
+    kind = "camera"
+    GAP = 150  # ms between two questions, so a loop without a pause does not flood the laptop
+    WAIT = 400  # ms for an answer; a later one counts for the next ask()
+    KEEP = 3000  # ms the last answer still counts when no new one comes
+
+    def __init__(self, key, names):
+        self.key = key
+        self.names = names
+        self.answer = NOT_SURE
+        self._poll = select.poll()
+        self._poll.register(sys.stdin, select.POLLIN)
+        self._line = ""
+        # Studio needs a moment after a start before it can answer.
+        self._heard = time.ticks_add(time.ticks_ms(), 5000)
+        self._asked = None
+        self._quiet = False
+
+    name = Ai.name
+
+    def _read(self):
+        # The newest answer that has arrived, or None.
+        got = None
+        while self._poll.poll(0):
+            ch = sys.stdin.read(1)
+            if not ch:
+                break
+            if ch in "\r\n":
+                line, self._line = self._line, ""
+                if line.startswith("TBAI1,A,") and line[8:].isdigit():
+                    got = int(line[8:])
+            elif len(self._line) < 40:
+                self._line += ch
+        return got
+
+    def ask(self):
+        """What the camera sees now. Not sure while Studio is closed or its camera is off."""
+        now = time.ticks_ms()
+        if self._asked is not None:
+            left = self.GAP - time.ticks_diff(now, self._asked)
+            if 0 < left <= self.GAP:
+                time.sleep_ms(left)
+        got = self._read()
+        self._asked = start = time.ticks_ms()
+        print("TBAI1,Q," + self.key)
+        # Nobody answered for a while: the rest of the program must not wait for it each time.
+        wait = 50 if self._quiet else self.WAIT
+        while time.ticks_diff(time.ticks_ms(), start) < wait:
+            new = self._read()
+            if new is not None:
+                got = new
+                break
+            time.sleep_ms(2)
+        now = time.ticks_ms()
+        before = self.answer
+        if got is not None:
+            self._heard = now
+            self._quiet = False
+            self.answer = got
+            if got != before:
+                print("Edge AI: " + self.name(got))
+        elif time.ticks_diff(now, self._heard) > self.KEEP:
+            self.answer = NOT_SURE
+            if not self._quiet:
+                self._quiet = True
+                print("Edge AI: no camera - open this project in Studio and turn the camera on")
         return self.answer

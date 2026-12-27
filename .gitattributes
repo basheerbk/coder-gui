@@ -50,3 +50,6 @@ TRADEMARK text eol=lf
 
 # Read by the ESP-IDF build in a Linux container: a CR would end up inside the values.
 firmware/micropython/firmware/boards/** text eol=lf
+
+# The camera AI stays byte for byte as its makers published it
+static/vision/** -text

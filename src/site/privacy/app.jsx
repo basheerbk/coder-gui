@@ -30,7 +30,7 @@ const App = () => (
                     In short: if you ask to hear when kits ship, we keep your email address. If you agree, we also look at how
                     you use this website so we can make it better. Ask us any time and we’ll delete your details.
                 </p>
-                <p className="privacy-updated">Last updated: 25 December 2026</p>
+                <p className="privacy-updated">Last updated: 27 December 2026</p>
 
                 <h2>Who this website is for</h2>
                 <p>
@@ -111,6 +111,14 @@ const App = () => (
                 <p>
                     We keep the date you told us you are 18 or older, with your Google account number. We count your
                     questions for a day, and we don’t keep what you ask. You can build projects without the AI.
+                </p>
+
+                <h2>The camera in Studio</h2>
+                <p>
+                    Edge AI can learn from your camera. It starts only when you turn it on. Your computer turns each
+                    picture into numbers and forgets the picture at once: no picture is saved or sent to us or anyone
+                    else. The numbers stay in your project, on your computer. They cannot be turned back into the
+                    picture.
                 </p>
 
                 <h2>Keeping the website running</h2>

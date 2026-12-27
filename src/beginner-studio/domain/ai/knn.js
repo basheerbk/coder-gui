@@ -92,12 +92,12 @@ const trainModel = ai => {
     samples.forEach(s => s.f.forEach((v, i) => {
         mean[i] += v / samples.length;
     }));
+    const spread = mean.map((m, i) => samples.reduce((sq, s) => sq + ((s.f[i] - m) * (s.f[i] - m)), 0) / samples.length);
+    // Sensors measure in different units, so each reading gets its own scale. The numbers of a picture share one: a scale
+    // of their own would make the ones that hardly change as loud as the ones that matter.
+    const shared = ai.kind === 'camera' ? spread.reduce((a, b) => a + b, 0) / F : null;
     for (let i = 0; i < F; i++) {
-        let sq = 0;
-        samples.forEach(s => {
-            sq += (s.f[i] - mean[i]) * (s.f[i] - mean[i]);
-        });
-        const sd = Math.sqrt(sq / samples.length);
+        const sd = Math.sqrt(shared === null ? spread[i] : shared);
         scale[i] = sd > MIN_SPREAD ? 1 / sd : 1;
     }
     const X = samples.map(s => s.f.map((v, i) => (v - mean[i]) * scale[i]));
@@ -110,7 +110,10 @@ const trainModel = ai => {
             gaps.push(Math.sqrt(close.d));
         }
     });
-    const limit = Math.max(3 * percentile(gaps, 0.75), 0.15 * Math.sqrt(F));
+    // Pictures of different things lie close together, so there "Not sure" starts sooner.
+    const limit = shared === null ?
+        Math.max(3 * percentile(gaps, 0.75), 0.15 * Math.sqrt(F)) :
+        Math.max(1.6 * percentile(gaps, 0.9), 0.15 * Math.sqrt(F));
     return {F, mean, scale, X, y, limit, k: Math.min(K, X.length), things};
 };
 
