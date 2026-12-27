@@ -14,6 +14,49 @@ const TRY = {
     camera: 'Show it something and see what it thinks.'
 };
 
+/** The block that follows the camera, for a part that is on the board: the light by height, the servo from side to side. */
+const followBlock = connections => {
+    const has = id => connections.find(c => c.moduleId === id);
+    if (has('servo')) {
+        return {type: 'set_angle', extras: {cid: has('servo').id, params: {angle: 90, angleVar: 'cameraX'}}, text: 'Turn the servo with it'};
+    }
+    return has('led') ?
+        {type: 'set_brightness', extras: {cid: has('led').id, params: {brightness: 128, brightnessVar: 'cameraY'}}, text: 'Dim the light with it'} :
+        null;
+};
+
+/** For a camera that knows where something is: one click makes a part follow it. Nothing has to be taught for that. */
+const FollowRow = ({look}) => {
+    const {K, ai, connections, program, addBlock, setView} = useStudio();
+    const s = ui(K);
+    const follow = followBlock(connections);
+    const used = usesAi(program, ai);
+    if (!follow && !used) {
+        return null;
+    }
+    return (
+        <div>
+            <p style={s.lead}>
+                {used ?
+                    `Your program follows the camera. It needs no examples, only a ${look.place.toLowerCase()} in the picture.` :
+                    `A part can also follow your ${look.place.toLowerCase()}, without any examples.`}
+            </p>
+            <Button
+                K={K}
+                kind={used ? 'primary' : 'secondary'}
+                onClick={() => {
+                    if (!used) {
+                        addBlock(follow.type, follow.extras);
+                    }
+                    setView('code');
+                }}
+            >
+                {used ? 'Open my program' : follow.text}
+            </Button>
+        </div>
+    );
+};
+
 /** The things it mixes up most, as a tip, or null when the test went well. */
 const weakSpot = (things, check) => {
     const weak = things.find(t => {
@@ -33,16 +76,20 @@ const weakSpot = (things, check) => {
 /**
  * Edge AI, step 3: every answer the AI can give, with the one it gives now lit up, how good it is, and the way into
  * the program.
+ * @param {object|null} props.look what the camera looks for
  * @param {string|null} props.answer what it thinks now; null when it has nothing to go by
  * @param {boolean} props.live the board is sending, so there are answers
  */
-const TryStep = ({kind, one, things, check, answer, live, ready}) => {
-    const {K, program, addBlock, setView} = useStudio();
+const TryStep = ({kind, one, look, things, check, answer, live, ready}) => {
+    const {K, ai, connections, program, addBlock, setView} = useStudio();
     const s = ui(K);
-    const answers = things.map(t => t.name).concat(kind === 'motion' ? [NOTHING] : [], [UNSURE]);
+    const answers = things.map(t => t.name)
+        .concat(kind === 'motion' ? [NOTHING] : [], look && look.nothing ? [look.nothing] : [], !look || look.taught ? [UNSURE] : []);
+    const follow = look && look.place ? followBlock(connections) : null;
+    const used = usesAi(program, ai);
     const spot = check ? weakSpot(things, check) : null;
     const use = () => {
-        if (!usesAi(program)) {
+        if (!used) {
             addBlock('if_then', {params: {sensor: 'aiAnswer', op: 'is', value: things[0].id}});
         }
         setView('code');
@@ -95,7 +142,18 @@ const TryStep = ({kind, one, things, check, answer, live, ready}) => {
             ) : null}
             {ready ? (
                 <div style={{display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 16}}>
-                    <Button K={K} kind="primary" onClick={use}>{usesAi(program) ? 'Open my program' : 'Use it in my program'}</Button>
+                    <Button K={K} kind="primary" onClick={use}>{used ? 'Open my program' : 'Use it in my program'}</Button>
+                    {follow && !used ? (
+                        <Button
+                            K={K}
+                            onClick={() => {
+                                addBlock(follow.type, follow.extras);
+                                setView('code');
+                            }}
+                        >
+                            {follow.text}
+                        </Button>
+                    ) : null}
                     <span style={{fontSize: 14, color: K.dim}}>
                         {kind === 'camera' ?
                             `Then click “${SEND}”. Keep Studio open and the cable in: your laptop does the looking.` :
@@ -107,5 +165,5 @@ const TryStep = ({kind, one, things, check, answer, live, ready}) => {
     );
 };
 
-export {NOTHING, UNSURE};
+export {FollowRow, NOTHING, UNSURE};
 export default TryStep;

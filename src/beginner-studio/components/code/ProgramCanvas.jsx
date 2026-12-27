@@ -82,7 +82,7 @@ const ForeverFrame = ({K, children}) => (
 
 const ProgramCanvas = () => {
     const {program, clearProgram, setView, connections, ai, K} = useStudio();
-    const camera = Boolean(ai) && ai.kind === 'camera' && usesAi(program);
+    const camera = Boolean(ai) && ai.kind === 'camera' && usesAi(program, ai);
     const {drag} = useBlockDrag();
 
     return (

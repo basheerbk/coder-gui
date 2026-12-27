@@ -49,7 +49,7 @@ const telemetryReadings = (connections, program, ai) => {
             add(v.name, valid, 0);
         });
     });
-    if (ai && usesAi(program)) {
+    if (ai && usesAi(program, ai)) {
         thingKeys(ai.things || []).forEach((key, i) => add(key, null, i + 1));
     }
     return out;

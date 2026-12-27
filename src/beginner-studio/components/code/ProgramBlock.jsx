@@ -961,7 +961,7 @@ const ProgramBlock = ({block, depth = 0}) => {
         set: patch => updateParam(block.uid, patch),
         setPart: setBlockPart ? cid => setBlockPart(block.uid, cid) : null,
         sensors: buildSensorOptions(connections, ai),
-        values: buildValueOptions(connections)
+        values: buildValueOptions(connections, ai)
     };
     const toggleTarget = (branch, active) => setAddTarget(active ? null : {parentId: block.uid, branch});
 

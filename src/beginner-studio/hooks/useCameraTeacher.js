@@ -9,11 +9,12 @@ const PICTURE_MS = 300;
 /**
  * Records examples from the laptop's camera, with the same results as useAiRecorder gives for the board.
  * @param {Function} options.onTake (thingId, examples) when a recording ends with examples
+ * @param {number} options.wait seconds to get ready before the first picture
  * @param {Function} options.setBusy tells the studio a recording is running (pauses undo)
  * @returns {object} {board, latest, recording, record, stop}
  */
-const useCameraTeacher = ({onTake, setBusy}) => {
-    const {status, latest, look} = useCamera();
+const useCameraTeacher = ({onTake, setBusy, wait = 0}) => {
+    const {status, latest, lookNow} = useCamera();
     const [recording, setRecording] = useState(null);
     const rec = useRef(null);
     const callbacks = useRef({onTake, setBusy});
@@ -45,10 +46,17 @@ const useCameraTeacher = ({onTake, setBusy}) => {
         const target = Math.min(AI_LIMITS.takeSize, room);
         const r = {thing, examples: [], target};
         rec.current = r;
-        setRecording({thing, got: 0, target});
+        const from = Date.now() + (1000 * wait);
+        setRecording({thing, got: 0, target, wait});
         callbacks.current.setBusy(true);
         r.timer = setInterval(() => {
-            const f = look();
+            const left = Math.ceil((from - Date.now()) / 1000);
+            if (left > 0) {
+                setRecording({thing, got: 0, target, wait: left});
+                return;
+            }
+            // Without a hand in the picture there is nothing to learn, so it waits for one.
+            const f = lookNow();
             if (!f) {
                 return;
             }
@@ -58,7 +66,7 @@ const useCameraTeacher = ({onTake, setBusy}) => {
                 finish();
             }
         }, PICTURE_MS);
-    }, [on, look, finish]);
+    }, [on, lookNow, finish, wait]);
 
     // The camera going off, or leaving the page, ends a recording and keeps what it got.
     useEffect(() => {

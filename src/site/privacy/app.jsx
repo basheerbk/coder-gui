@@ -115,10 +115,11 @@ const App = () => (
 
                 <h2>The camera in Studio</h2>
                 <p>
-                    Edge AI can learn from your camera. It starts only when you turn it on. Your computer turns each
-                    picture into numbers and forgets the picture at once: no picture is saved or sent to us or anyone
-                    else. The numbers stay in your project, on your computer. They cannot be turned back into the
-                    picture.
+                    Edge AI can use your camera. It starts only when you turn it on. Your computer looks for things in
+                    each picture, such as a hand, a colour or a word, and forgets the picture at once: no picture is
+                    saved or sent to us or anyone else. It does not work out who someone is. When you teach it
+                    something, the picture becomes numbers that stay in your project, on your computer. They cannot be
+                    turned back into the picture.
                 </p>
 
                 <h2>Keeping the website running</h2>

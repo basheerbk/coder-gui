@@ -370,6 +370,10 @@ class Camera:
         self.key = key
         self.names = names
         self.answer = NOT_SURE
+        # Where it is in the picture, 0-100: x from left to right, y from low to high, size from far to close.
+        self.x = 50
+        self.y = 50
+        self.size = 0
         self._poll = select.poll()
         self._poll.register(sys.stdin, select.POLLIN)
         self._line = ""
@@ -389,8 +393,12 @@ class Camera:
                 break
             if ch in "\r\n":
                 line, self._line = self._line, ""
-                if line.startswith("TBAI1,A,") and line[8:].isdigit():
-                    got = int(line[8:])
+                if line.startswith("TBAI1,A,"):
+                    parts = line[8:].split(",")
+                    if len(parts) in (1, 4) and all(p.isdigit() for p in parts):
+                        got = int(parts[0])
+                        if len(parts) == 4:
+                            self.x, self.y, self.size = [min(100, int(p)) for p in parts[1:]]
             elif len(self._line) < 40:
                 self._line += ch
         return got
@@ -419,10 +427,12 @@ class Camera:
             self._heard = now
             self._quiet = False
             self.answer = got
-            if got != before:
+            # A program that only follows a hand has no names to tell.
+            if got != before and len(self.names) > 1:
                 print("Edge AI: " + self.name(got))
         elif time.ticks_diff(now, self._heard) > self.KEEP:
             self.answer = NOT_SURE
+            self.size = 0
             if not self._quiet:
                 self._quiet = True
                 print("Edge AI: no camera - open this project in Studio and turn the camera on")

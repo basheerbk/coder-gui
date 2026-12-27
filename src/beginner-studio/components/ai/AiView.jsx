@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useState} from 'react';
 
+import {useCamera} from '../../context/CameraContext.jsx';
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {
@@ -8,12 +9,16 @@ import {
     aiSignature,
     countsFor,
     featureCount,
+    isTaught,
     kindById,
     kindProblem,
     nextThingName,
-    sensorInputs
+    sensorInputs,
+    thingWord
 } from '../../domain/ai/aiKinds';
+import {usesAi} from '../../domain/ai/aiPython';
 import {checkModel, classify, trainModel} from '../../domain/ai/knn';
+import {lookOf} from '../../domain/ai/looks';
 import {hasCloud} from '../../domain/cloud';
 import {moduleById} from '../../domain/modules';
 import {pickPortForModule} from '../../domain/ports';
@@ -24,8 +29,10 @@ import {Button, Note, ui} from '../cloud/wizardUi.jsx';
 import BoardStep from './BoardStep.jsx';
 import CameraStep from './CameraStep.jsx';
 import KindPicker from './KindPicker.jsx';
+import KnownStep from './KnownStep.jsx';
+import LookPicker from './LookPicker.jsx';
 import ThingCard from './ThingCard.jsx';
-import TryStep, {NOTHING, UNSURE} from './TryStep.jsx';
+import TryStep, {FollowRow, NOTHING, UNSURE} from './TryStep.jsx';
 
 // A move's answer stays on screen this long before "Nothing" comes back.
 const ANSWER_MS = 2500;
@@ -91,10 +98,15 @@ const MoveMeter = ({K, level}) => (
     </div>
 );
 
+// Time to step back and lift the arms after the click.
+const BODY_WAIT = 3;
+
 const HOW = {
     motion: `Press Record, then do the move ${AI_LIMITS.takeSize} times. Hold the sensor still for a moment after each one.`,
     sensors: `Set the moment up, then press Record. It takes ${AI_LIMITS.takeSize} examples, one every second.`,
-    camera: `Hold it in front of the camera, press Record and move it around a little. It takes ${AI_LIMITS.takeSize} pictures in 3 seconds.`
+    any: `Hold it in front of the camera, press Record and move it around a little. It takes ${AI_LIMITS.takeSize} pictures in 3 seconds.`,
+    hand: `Make the sign with one hand, press Record with the other, and move the hand around a little. It takes ${AI_LIMITS.takeSize} pictures in 3 seconds.`,
+    body: `Press Record, then do the pose: you have ${BODY_WAIT} seconds. Hold it and move a little while it takes ${AI_LIMITS.takeSize} pictures.`
 };
 
 const short = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
@@ -116,7 +128,7 @@ const LiveValues = ({K, inputs, f}) => (
  */
 const AiPage = () => {
     const {
-        K, ai, connections, undo,
+        K, ai, connections, program, undo,
         setAiKind, addAiThing, renameAiThing, removeAiThing, clearAiThing, clearAiExamples, addAiTake, setAiBusy,
         selectModule, connectToPort, setView
     } = useStudio();
@@ -125,14 +137,18 @@ const AiPage = () => {
 
     const kind = ai && ai.kind;
     const kindInfo = kindById(kind);
+    const look = lookOf(ai);
+    const taught = isTaught(ai);
+    const one = thingWord(ai);
     const things = (ai && ai.things) || [];
     const counts = countsFor(ai);
-    const sig = kind ? aiSignature(kind, connections) : '';
-    const count = kind ? featureCount(kind, connections) : 0;
+    const sig = kind ? aiSignature(kind, connections, look && look.id) : '';
+    const count = kind ? featureCount(kind, connections, look && look.id) : 0;
     const partsProblem = kind ? kindProblem(kind, connections) : null;
     const stale = Boolean(ai && ai.samples.length && ai.sig !== sig);
     const inputs = kind === 'sensors' ? sensorInputs(connections) : [];
 
+    // The question on the screen: 'kind', 'look' (what the camera looks for), or false.
     const [picking, setPicking] = useState(false);
     const [notice, setNotice] = useState('');
     const [now, setNow] = useState(Date.now());
@@ -148,7 +164,9 @@ const AiPage = () => {
         onTake: (thingId, examples) => addAiTake(thingId, examples, sig),
         setBusy: setAiBusy
     });
+    const {answer: cameraAnswer} = useCamera();
     const cameraTeacher = useCameraTeacher({
+        wait: look && look.id === 'body' ? BODY_WAIT : 0,
         onTake: (thingId, examples) => addAiTake(thingId, examples, sig),
         setBusy: setAiBusy
     });
@@ -177,8 +195,10 @@ const AiPage = () => {
     const usable = !stale && ai ? ai : null;
     const model = useMemo(() => (usable ? trainModel(usable) : null), [usable]);
     const ready = !stale && !aiProblem(ai, connections);
-    const check = useMemo(() => (ready ? checkModel(ai) : null), [ai, ready]);
-    const canTry = Boolean(model) && things.filter(t => counts[t.id] > 0).length >= AI_LIMITS.minThings;
+    const check = useMemo(() => (ready && taught ? checkModel(ai) : null), [ai, ready, taught]);
+    const canTry = taught ?
+        Boolean(model) && things.filter(t => counts[t.id] > 0).length >= AI_LIMITS.minThings :
+        things.length > 0;
 
     const withUndo = (change, text) => {
         change();
@@ -200,11 +220,15 @@ const AiPage = () => {
         return true;
     };
 
-    const pick = id => {
+    const pick = (id, lookId) => {
+        if (id === 'camera' && !lookId) {
+            setPicking('look');
+            return;
+        }
         setPicking(false);
-        if (id !== kind) {
+        if (id !== kind || (lookId && lookId !== look.id)) {
             const had = Boolean(ai && ai.samples.length);
-            setAiKind(id);
+            setAiKind(id, lookId);
             setNotice(had ? 'Switched, so the old examples were cleared.' : '');
         }
         if (id === 'motion' && kindProblem(id, connections)) {
@@ -213,7 +237,12 @@ const AiPage = () => {
     };
 
     let answer = null;
-    if (canTry && boardReady && !recording && recorder.latest && (kind !== 'motion' || now - recorder.latest.at < ANSWER_MS)) {
+    if (camera) {
+        if (canTry && boardReady && !recording && cameraAnswer) {
+            const thing = things.find(t => t.id === cameraAnswer);
+            answer = thing ? thing.name : (cameraAnswer === 'nothing' && look.nothing) || UNSURE;
+        }
+    } else if (canTry && boardReady && !recording && recorder.latest && (kind !== 'motion' || now - recorder.latest.at < ANSWER_MS)) {
         const result = classify(model, recorder.latest.f);
         answer = result.unsure ? UNSURE : result.thing.name;
     }
@@ -224,11 +253,14 @@ const AiPage = () => {
     const choosing = !kind || picking;
     const next = things.find(t => counts[t.id] < AI_LIMITS.minExamples);
     // The step to do now. A board is only needed while something is missing.
-    const step = ready ? 3 : (boardReady ? 2 : 1);
+    const follows = camera && !things.length && usesAi(program, ai);
+    const step = ready || (follows && boardReady) ? 3 : (boardReady ? 2 : 1);
 
     let body;
-    if (choosing) {
-        body = <KindPicker kind={kind} onPick={pick} />;
+    if (picking === 'look') {
+        body = <LookPicker look={look && look.id} onPick={id => pick('camera', id)} />;
+    } else if (choosing) {
+        body = <KindPicker kind={kind} onPick={id => pick(id)} />;
     } else {
         body = (
             <div style={{display: 'grid', gap: 16}}>
@@ -241,7 +273,12 @@ const AiPage = () => {
                         <BoardStep kind={kind} board={board} onPlugIn={() => plugIn() || setView('build')} />
                     </Step>
                 )}
-                <Step K={K} n={2} title="Show it examples" now={step === 2} done={ready}>
+                {taught ? null : (
+                    <Step K={K} n={2} title="Pick what it should look for" now={step === 2} done={ready}>
+                        <KnownStep look={look} things={things} />
+                    </Step>
+                )}
+                {taught ? <Step K={K} n={2} title="Show it examples" now={step === 2} done={ready}>
                     {stale ? (
                         <Note
                             K={K}
@@ -254,7 +291,7 @@ const AiPage = () => {
                     ) : (
                         <React.Fragment>
                             <p style={s.lead}>
-                                {HOW[kind]}
+                                {HOW[camera ? look.id : kind]}
                             </p>
                             {boardReady && kind === 'motion' ? <MoveMeter K={K} level={recorder.level} /> : null}
                             {boardReady && kind === 'sensors' ? <LiveValues K={K} inputs={inputs} f={recorder.latest && recorder.latest.f} /> : null}
@@ -265,7 +302,7 @@ const AiPage = () => {
                                         K={K}
                                         thing={t}
                                         things={things}
-                                        one={kindInfo.one}
+                                        one={one}
                                         count={counts[t.id]}
                                         recording={recording && recording.thing === t.id ? recording : null}
                                         canRecord={boardReady && !recording}
@@ -289,7 +326,7 @@ const AiPage = () => {
                                             onClick={() => {
                                                 setNotice('');
                                                 setAdded(true);
-                                                addAiThing(nextThingName(kind, things));
+                                                addAiThing(nextThingName(kind, things, look && look.id));
                                             }}
                                             style={{
                                                 flex: 1,
@@ -304,39 +341,58 @@ const AiPage = () => {
                                                 cursor: 'pointer'
                                             }}
                                         >
-                                            {`+ Add a ${kindInfo.one}`}
+                                            {`+ Add a ${one}`}
                                         </button>
                                     </li>
                                 ) : null}
                             </ul>
                             {things.length < AI_LIMITS.minThings ? (
-                                <Note K={K} tone="blue" title={`It needs at least ${AI_LIMITS.minThings} ${kindInfo.one}s to tell apart.`} />
+                                <Note K={K} tone="blue" title={`It needs at least ${AI_LIMITS.minThings} ${one}s to tell apart.`} />
                             ) : null}
                         </React.Fragment>
                     )}
-                </Step>
+                </Step> : null}
                 <Step K={K} n={3} title="Try it and use it" now={step === 3}>
                     {canTry ? (
-                        <TryStep kind={kind} one={kindInfo.one} things={things} check={check} answer={answer} live={boardReady && !recording} ready={ready} />
-                    ) : null}
+                        <TryStep kind={kind} one={one} look={look} things={things} check={check} answer={answer} live={boardReady && !recording} ready={ready} />
+                    ) : (look && look.place ? <FollowRow look={look} /> : null)}
                 </Step>
             </div>
         );
+    }
+
+    let title = 'What should your board learn?';
+    let lead = 'You show it examples, and it learns to tell them apart. This is Edge AI: it runs on your board or laptop, not on the internet.';
+    // The way to another answer, or back.
+    let other = null;
+    if (picking === 'look') {
+        title = 'What should the camera look for?';
+        lead = 'Your laptop does the looking, not the internet. The pictures stay on this computer.';
+        other = camera ? ['Use motion or sensors instead', 'kind'] : ['Go back', kind ? 'kind' : false];
+    } else if (!choosing) {
+        title = `Edge AI: ${(look || kindInfo).label}`;
+        lead = (look || kindInfo).blurb;
+        other = ['Change', camera ? 'look' : 'kind'];
+    } else if (kind) {
+        other = ['Go back', false];
     }
 
     return (
         <main aria-label="Edge AI" style={{flex: 1, minHeight: 0, overflow: 'auto', background: K.canvas}}>
             <div style={{maxWidth: 940, margin: '0 auto', padding: '28px 20px 48px'}}>
                 <h2 style={{margin: 0, fontFamily: K.fontDisplay, fontSize: 30, fontWeight: 700, letterSpacing: '-0.01em', color: K.text}}>
-                    {choosing ? 'What should your board learn?' : `Edge AI: ${kindInfo.label}`}
+                    {title}
                 </h2>
                 <div style={{fontSize: 16, color: K.sub, margin: '4px 0 20px', display: 'flex', flexWrap: 'wrap', gap: '0 12px', alignItems: 'baseline'}}>
-                    {choosing ?
-                        'You show it examples, and it learns to tell them apart. This is Edge AI: it runs on your board or laptop, not on the internet.' :
-                        kindInfo.blurb}
-                    {kind && !recording ? (
-                        <button type="button" onClick={() => setPicking(!picking)} style={Object.assign({}, s.link, {fontSize: 15, textDecoration: 'none'})}>
-                            {picking ? 'Go back' : 'Change'}
+                    {lead}
+                    {other && !recording ? (
+                        <button type="button" onClick={() => setPicking(other[1])} style={Object.assign({}, s.link, {fontSize: 15, textDecoration: 'none'})}>
+                            {other[0]}
+                        </button>
+                    ) : null}
+                    {picking === 'look' && camera ? (
+                        <button type="button" onClick={() => setPicking(false)} style={Object.assign({}, s.link, {fontSize: 15, textDecoration: 'none'})}>
+                            {'Go back'}
                         </button>
                     ) : null}
                 </div>

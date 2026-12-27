@@ -3,6 +3,7 @@ import React from 'react';
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {aiProblem} from '../../domain/ai/aiKinds';
+import {aiPythonUploadProblem, usesAi} from '../../domain/ai/aiPython';
 import {isEmptyProject} from '../../domain/autosave';
 import {hasCloud} from '../../domain/cloud';
 import {canLeave} from '../../../iot/router';
@@ -34,11 +35,12 @@ const cloudLook = (K, cloud, live) => {
 };
 
 /** Status dot on the Edge AI button: none until it is used, orange while it still needs teaching, green when ready. */
-const aiLook = (K, ai, connections) => {
+const aiLook = (K, ai, connections, program) => {
     if (!ai || !ai.kind) {
         return {dot: null, title: 'Teach your board to recognise moves and moments'};
     }
-    const problem = aiProblem(ai, connections);
+    // A program that only follows a hand needs no examples.
+    const problem = usesAi(program, ai) ? aiPythonUploadProblem(connections, program, ai) : aiProblem(ai, connections);
     return problem ? {dot: K.orange, title: problem} : {dot: K.green, title: 'The AI is ready to use in your program'};
 };
 
@@ -137,11 +139,11 @@ const Logo = ({K}) => (
 
 const TopBar = () => {
     const studio = useStudio();
-    const {view, setView, projectName, setProjectName, connections, setShowMyProjects, K, cloud, ai, setShowCloudSetup} = studio;
+    const {view, setView, projectName, setProjectName, connections, program, setShowMyProjects, K, cloud, ai, setShowCloudSetup} = studio;
     const cloudPart = hasCloud(connections);
     const {cloudLive, busy} = useUpload();
     const look = cloudLook(K, cloud, cloudLive);
-    const smart = aiLook(K, ai, connections);
+    const smart = aiLook(K, ai, connections, program);
     const starting = view === 'start';
 
     // The Cloud page may hold an unsaved change.

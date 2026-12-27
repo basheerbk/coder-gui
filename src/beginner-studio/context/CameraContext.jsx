@@ -2,8 +2,9 @@ import React, {createContext, useCallback, useContext, useEffect, useMemo, useRe
 
 import {parseAiLine} from '../domain/ai/aiLine';
 import {usesAi} from '../domain/ai/aiPython';
-import {answerLine, cameraKey, settle} from '../domain/ai/cameraLink';
-import {classify, trainModel} from '../domain/ai/knn';
+import {answerLine, cameraKey, placeOf, settle} from '../domain/ai/cameraLink';
+import {classifyLook, trainModel} from '../domain/ai/knn';
+import {lookOf} from '../domain/ai/looks';
 import useBoardLines from '../hooks/useBoardLines';
 
 import {useStudio} from './StudioContext.jsx';
@@ -11,10 +12,14 @@ import {useUpload} from './UploadContext.jsx';
 
 const CameraContext = createContext(null);
 
-// Five looks a second keep up with a hand and leave an old laptop cool.
-const LOOK_MS = 200;
+// A skeleton has to keep up with a hand; the whole picture does with five looks a second.
+const LOOK_MS = {hand: 80, body: 80, colour: 120, shape: 120, text: 120, objects: 250, any: 200};
+// An old laptop looks less often: at least this many times as long as one look takes goes to everything else.
+const REST = 1.5;
 // A tab in the background looks more rarely, so a question that finds an older answer looks again.
 const FRESH_MS = 500;
+// After this long without a picture the board gets no answer any more.
+const OLD_MS = 3000;
 
 const loadEye = () => import(/* webpackChunkName: "beginner-camera" */ '../../lib/vision/eye');
 
@@ -56,7 +61,9 @@ const CameraProvider = ({children}) => {
     const {ai, program, view} = useStudio();
     const upload = useUpload();
     const isCamera = Boolean(ai) && ai.kind === 'camera';
-    const inProgram = isCamera && usesAi(program);
+    const look = lookOf(ai);
+    const lookId = look ? look.id : null;
+    const inProgram = isCamera && usesAi(program, ai);
     const wanted = view !== 'start' && (inProgram || (isCamera && view === 'ai'));
 
     // off | loading | on | error
@@ -73,12 +80,14 @@ const CameraProvider = ({children}) => {
     const run = useRef(null);
     const newest = useRef(null);
     const seen = useRef(null);
+    const place = useRef(null);
 
     const stop = useCallback(() => {
         const mine = run.current;
         run.current = null;
         newest.current = null;
         seen.current = null;
+        place.current = null;
         if (mine) {
             endStream(mine.stream);
         }
@@ -93,7 +102,7 @@ const CameraProvider = ({children}) => {
         if (run.current) {
             return;
         }
-        const mine = {};
+        const mine = {look: lookId};
         run.current = mine;
         setStatus('loading');
         setProgress(0);
@@ -103,7 +112,7 @@ const CameraProvider = ({children}) => {
             const {openEye} = await loadEye().catch(() => {
                 throw Object.assign(new Error('Camera code'), {name: 'LoadError'});
             });
-            mine.eye = await openEye(p => run.current === mine && setProgress(p));
+            mine.eye = await openEye(mine.look, p => run.current === mine && setProgress(p));
             const video = document.createElement('video');
             video.muted = true;
             video.playsInline = true;
@@ -133,7 +142,15 @@ const CameraProvider = ({children}) => {
                 setProblem(problemOf(err));
             }
         }
-    }, [stop]);
+    }, [stop, lookId]);
+
+    // Something else to look for needs another AI. A camera that was on stays on.
+    useEffect(() => {
+        if (run.current && lookId && run.current.look !== lookId) {
+            stop();
+            start();
+        }
+    }, [lookId]);
 
     // The camera's light is only on while the camera is of use.
     useEffect(() => {
@@ -160,52 +177,64 @@ const CameraProvider = ({children}) => {
         }
     }, [sending]);
 
-    const model = useMemo(() => (isCamera ? trainModel(ai) : null), [isCamera, ai]);
-    const modelRef = useRef(model);
+    const things = (ai && ai.things) || [];
+    const model = useMemo(() => (look && look.taught ? trainModel(ai) : null), [look, ai]);
+    const known = useRef(null);
     useEffect(() => {
-        modelRef.current = model;
+        known.current = {look, model, things};
         seen.current = null;
-    }, [model]);
+    }, [look, model, things]);
 
-    /** Looks once. @returns {Array<number>|null} the picture as numbers */
-    const look = useCallback(() => {
+    /** Looks once. @returns {Array<number>|null} the numbers to teach with; null when there is nothing to learn from */
+    const lookNow = useCallback(() => {
         const mine = run.current;
-        if (!mine || !mine.video) {
+        const {look: now, model: learned, things: wanted} = known.current;
+        if (!mine || !mine.video || !now || mine.look !== now.id) {
             return null;
         }
-        let f = null;
+        let saw = null;
         try {
-            f = mine.eye.look(mine.video);
+            saw = mine.eye.see(mine.video, wanted);
         } catch (err) {
             return null;
         }
-        if (!f) {
+        if (!saw) {
             return null;
         }
-        const at = Date.now();
-        newest.current = {f, at};
-        if (modelRef.current) {
-            const result = classify(modelRef.current, f);
-            seen.current = settle(seen.current, result.unsure ? 'unsure' : result.thing.id);
+        newest.current = Object.assign({at: Date.now()}, saw);
+        let id = saw.id || 'nothing';
+        if (now.taught) {
+            // A hand can be followed before the AI has learned a sign.
+            const untaught = now.place ? 'unsure' : null;
+            id = saw.f ? (learned ? classifyLook(learned, saw.f, now.id) : untaught) : 'nothing';
         }
-        return f;
+        if (id) {
+            seen.current = settle(seen.current, id);
+        }
+        if (now.place) {
+            place.current = placeOf(place.current, saw.box, now.id !== 'text');
+        }
+        return saw.f || null;
     }, []);
 
     useEffect(() => {
         if (status !== 'on') {
             return undefined;
         }
-        const timer = setInterval(() => {
-            if (look()) {
-                setLatest(newest.current);
-                setAnswer(seen.current && seen.current.now);
-            }
-        }, LOOK_MS);
-        return () => clearInterval(timer);
-    }, [status, look]);
+        let timer;
+        const again = () => {
+            const began = Date.now();
+            lookNow();
+            setLatest(newest.current);
+            setAnswer(seen.current && seen.current.now);
+            const took = Date.now() - began;
+            timer = setTimeout(again, Math.max(LOOK_MS[lookId] - took, REST * took));
+        };
+        timer = setTimeout(again, 0);
+        return () => clearTimeout(timer);
+    }, [status, lookNow, lookId]);
 
-    const things = (ai && ai.things) || [];
-    const key = cameraKey(things);
+    const key = cameraKey(things, lookId);
     useBoardLines({
         active: inProgram && status === 'on' && upload.connected && !upload.busy,
         onLine: line => {
@@ -218,14 +247,14 @@ const CameraProvider = ({children}) => {
                 return;
             }
             if (!newest.current || Date.now() - newest.current.at > FRESH_MS) {
-                look();
+                lookNow();
             }
             const id = seen.current && seen.current.now;
-            if (id) {
+            if (id && newest.current && Date.now() - newest.current.at < OLD_MS) {
                 import('../../lib/web-serial/serial-monitor').then(mon => {
                     // Once the monitor is closed, the port belongs to an upload.
                     if (mon.isSerialMonitoring()) {
-                        return mon.writeSerialMonitor(answerLine(things, things.find(t => t.id === id) || null));
+                        return mon.writeSerialMonitor(answerLine(things, id, place.current));
                     }
                     return null;
                 }).catch(() => {});
@@ -233,19 +262,21 @@ const CameraProvider = ({children}) => {
         }
     });
 
+    const mine = Boolean(run.current) && run.current.look === lookId;
     const value = useMemo(() => ({
         status,
         progress,
         problem,
         stream,
-        latest,
-        answer,
+        // Right after a change, the last picture still belongs to what it looked for before.
+        latest: mine ? latest : null,
+        answer: mine ? answer : null,
         other,
         inProgram,
         start,
         stop,
-        look
-    }), [status, progress, problem, stream, latest, answer, other, inProgram, start, stop, look]);
+        lookNow
+    }), [status, progress, problem, stream, mine, latest, answer, other, inProgram, start, stop, lookNow]);
 
     return <CameraContext.Provider value={value}>{children}</CameraContext.Provider>;
 };

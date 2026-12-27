@@ -1,7 +1,8 @@
-import {PICTURE_FEATURES} from '../../../lib/vision/picture';
 import {moduleById} from '../modules';
 import {copyTag, partValues} from '../partCopies';
 import {portById, usualJack} from '../ports';
+
+import {LOOKS, MAX_KNOWN, lookById, lookOf} from './looks';
 
 const AI_LIMITS = {
     minThings: 2,
@@ -44,12 +45,26 @@ const AI_KINDS = [
         label: 'Camera',
         one: 'thing',
         event: false,
-        blurb: 'Learns what your laptop’s camera sees, like a thumbs up or a red card.',
-        examples: ['Thumbs up', 'Empty view', 'Red card', 'Green card']
+        blurb: 'Your laptop’s camera sees hands, colours, shapes, objects and words.',
+        examples: LOOKS.reduce((all, l) => all.concat(l.examples || []), [])
     }
 ];
 
 const kindById = id => AI_KINDS.find(k => k.id === id) || null;
+
+/** Does this AI learn from examples? A camera that looks for colours, shapes, objects or words knows them already. */
+const isTaught = ai => {
+    const look = lookOf(ai);
+    return !look || Boolean(look.taught);
+};
+
+const thingLimit = ai => (isTaught(ai) ? AI_LIMITS.maxThings : MAX_KNOWN);
+
+/** What one of its things is called: a move, a moment, a sign, a colour. */
+const thingWord = ai => {
+    const look = lookOf(ai);
+    return look ? look.one : (kindById(ai && ai.kind) || AI_KINDS[0]).one;
+};
 
 /** Parts whose readings do not describe a moment (a card number, a message, a button press, a pulse). */
 const NOT_FOR_SENSORS = {pulse: true, rfid: true, hc05: true, btn: true};
@@ -78,9 +93,9 @@ const sensorInputs = connections => {
     return inputs.sort((a, b) => (a.name < b.name ? -1 : 1));
 };
 
-const featureCount = (kind, connections) => {
+const featureCount = (kind, connections, look) => {
     if (kind === 'camera') {
-        return PICTURE_FEATURES;
+        return (lookById(look) || lookById('any')).features || 0;
     }
     return kind === 'motion' ? MOTION_FEATURES : sensorInputs(connections).length;
 };
@@ -94,17 +109,18 @@ const RECORDER_MARK = '+py';
  * cannot be mixed in, so a changed signature means "record again".
  * @param {string} kind motion | sensors | camera
  * @param {Array} connections wired parts
+ * @param {string} [look] what the camera looks for
  * @returns {string} signature, '' for an unknown kind
  */
-const aiSignature = (kind, connections) => {
+const aiSignature = (kind, connections, look) => {
     let base = '';
     if (kind === 'motion') {
         base = 'motion:mpu6050';
     } else if (kind === 'sensors') {
         base = `sensors:${sensorInputs(connections).map(i => i.name).join('+')}`;
     } else if (kind === 'camera') {
-        // The picture model's folder in static/vision: another model gives other numbers.
-        base = 'camera:1';
+        // Another model, or other numbers from it (lib/vision), needs another signature.
+        base = `camera:${(lookById(look) || lookById('any')).sig || look}`;
     }
     return base && `${base}${RECORDER_MARK}`;
 };
@@ -151,12 +167,13 @@ const thingNameProblem = (name, things, selfId) => {
 
 /**
  * A name for the next thing of this kind, so a new one never starts empty: Empty, Someone here, then Moment 3.
- * @param {string} kind motion | sensors
+ * @param {string} kind motion | sensors | camera
  * @param {Array} things the ones it has
+ * @param {string} [look] what the camera looks for
  * @returns {string} a name none of them has
  */
-const nextThingName = (kind, things) => {
-    const {examples, one} = kindById(kind) || AI_KINDS[0];
+const nextThingName = (kind, things, look) => {
+    const {examples, one} = (kind === 'camera' && lookById(look)) || kindById(kind) || AI_KINDS[0];
     const word = one[0].toUpperCase() + one.slice(1);
     const numbered = [1, 2, 3, 4, 5].map(n => `${word} ${things.length + n}`);
     return examples.concat(numbered).find(name => !thingNameProblem(name, things));
@@ -211,10 +228,13 @@ const aiProblem = (ai, connections) => {
         return parts;
     }
     const things = ai.things || [];
+    if (!isTaught(ai)) {
+        return things.length ? null : `Pick at least one ${thingWord(ai)} in Edge AI.`;
+    }
     if (things.length < AI_LIMITS.minThings) {
         return `Teach the AI at least ${AI_LIMITS.minThings} things in Edge AI.`;
     }
-    if ((ai.samples || []).length && ai.sig !== aiSignature(ai.kind, connections)) {
+    if ((ai.samples || []).length && ai.sig !== aiSignature(ai.kind, connections, ai.look)) {
         return 'Your parts changed since you recorded. Record the examples again in Edge AI.';
     }
     const counts = countsFor(ai);
@@ -237,10 +257,13 @@ export {
     aiSignature,
     countsFor,
     featureCount,
+    isTaught,
     kindById,
     kindProblem,
     nextThingName,
     sensorInputs,
     thingKeys,
-    thingNameProblem
+    thingLimit,
+    thingNameProblem,
+    thingWord
 };

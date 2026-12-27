@@ -52,6 +52,7 @@ const render = overrides => {
         addAiThing: jest.fn(),
         renameAiThing: jest.fn(),
         removeAiThing: jest.fn(),
+        toggleAiKnown: jest.fn(),
         clearAiThing: jest.fn(),
         clearAiExamples: jest.fn(),
         addAiTake: jest.fn(),
@@ -140,10 +141,12 @@ describe('Edge AI page', () => {
         render({studio: {connections: []}});
         expect(button('Camera').textContent).toContain('No part needed');
         click(button('Camera'));
-        expect(studio.setAiKind).toHaveBeenCalledWith('camera');
+        expect(root.textContent).toContain('What should the camera look for?');
+        click(button('Hand'));
+        expect(studio.setAiKind).toHaveBeenCalledWith('camera', 'hand');
         expect(studio.selectModule).not.toHaveBeenCalled();
         const ids = ['a', 'b'];
-        const ai = startKind(null, 'camera', () => ids.shift());
+        const ai = startKind(null, 'camera', () => ids.shift(), 'hand');
         render({studio: {ai, connections: []}, upload: {connected: false}, recorder: {board: 'off'}});
         expect(useAiRecorder.mock.calls[useAiRecorder.mock.calls.length - 1][0].active).toBe(false);
         expect(root.textContent).toContain('The pictures stay on this computer');
@@ -158,7 +161,7 @@ describe('Edge AI page', () => {
     test('picking Motion also plugs the motion sensor in', () => {
         render({studio: {connections: []}});
         click(button('Motion'));
-        expect(studio.setAiKind).toHaveBeenCalledWith('motion');
+        expect(studio.setAiKind).toHaveBeenCalledWith('motion', undefined);
         expect(studio.selectModule).toHaveBeenCalledWith('mpu6050');
         expect(studio.connectToPort).toHaveBeenCalledWith('I2C1');
     });
@@ -288,7 +291,57 @@ describe('Edge AI page', () => {
         expect(card('Wave')).not.toBeNull();
         click(button('Change'));
         click(button('Sensors'));
-        expect(studio.setAiKind).toHaveBeenCalledWith('sensors');
+        expect(studio.setAiKind).toHaveBeenCalledWith('sensors', undefined);
         expect(root.textContent).toContain('Switched, so the old examples were cleared.');
+    });
+
+    describe('a camera that knows its things already', () => {
+        const start = look => {
+            let n = 0;
+            return startKind(null, 'camera', () => `t${++n}`, look);
+        };
+        const led = {id: 'l', moduleId: 'led', portId: 'D1'};
+
+        test('is picked with chips instead of examples, and works right away', () => {
+            render({studio: {ai: start('colour'), connections: [led]}, camera: {status: 'on', answer: 'green'}});
+            expect(root.textContent).toContain('Pick what it should look for');
+            expect(root.textContent).not.toContain('Record');
+            expect(button('Green').getAttribute('aria-pressed')).toBe('true');
+            click(button('Yellow'));
+            expect(studio.toggleAiKnown).toHaveBeenCalledWith('yellow');
+            expect(lit()).toEqual(['Green']);
+            click(button('Use it in my program'));
+            expect(studio.addBlock.mock.calls[0][1].params).toEqual({sensor: 'aiAnswer', op: 'is', value: 'red'});
+        });
+
+        test('one click makes the light follow it', () => {
+            render({studio: {ai: start('hand'), connections: [led]}, camera: {status: 'on', answer: 'nothing'}});
+            click(button('Dim the light with it'));
+            expect(studio.addBlock.mock.calls[0][0]).toBe('set_brightness');
+            expect(studio.addBlock.mock.calls[0][1]).toMatchObject({cid: 'l', params: {brightnessVar: 'cameraY'}});
+            expect(studio.setView).toHaveBeenCalledWith('code');
+        });
+
+        test('words are typed in, English only', () => {
+            render({studio: {ai: start('text'), connections: []}, camera: {status: 'on', answer: 'nothing'}});
+            expect(lit()).toEqual(['No word']);
+            const field = root.querySelector('input[aria-label="Another word"]');
+            const add = () => click([...root.querySelectorAll('button')].find(b => b.textContent === 'Add'));
+            type(field, 'ഹലോ');
+            add();
+            expect(root.querySelector('[role="alert"]').textContent).toBe('Use English letters and numbers only.');
+            type(field, 'Hello');
+            add();
+            expect(studio.addAiThing).toHaveBeenCalledWith('Hello');
+        });
+
+        test('Change goes to the other looks, and back again', () => {
+            render({studio: {ai: start('shape'), connections: []}});
+            click(button('Change'));
+            expect(root.textContent).toContain('What should the camera look for?');
+            click(button('Go back'));
+            expect(root.textContent).toContain('Edge AI: Shape');
+            expect(studio.setAiKind).not.toHaveBeenCalled();
+        });
     });
 });

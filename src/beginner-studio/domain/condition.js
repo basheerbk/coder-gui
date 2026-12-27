@@ -1,4 +1,5 @@
 import {AI_VAR, NOTHING, UNSURE} from './ai/aiKinds';
+import {lookOf, placesOf} from './ai/looks';
 import {CLOUD_CONTROL_OPTIONS} from './cloud';
 import {moduleById} from './modules';
 import {copyTag, partValues} from './partCopies';
@@ -51,7 +52,10 @@ const VALUE_TOP = {
     humidity: 100,
     shakeLevel: 100,
     cloudSlider1: 100,
-    cloudSlider2: 100
+    cloudSlider2: 100,
+    cameraX: 100,
+    cameraY: 100,
+    cameraSize: 100
 };
 
 const ON_OFF_READS = {is_pressed: true, is_motion: true, is_detected: true};
@@ -93,7 +97,7 @@ const withDefaults = (base, option, tag = '') => {
 
 /**
  * The If option for Edge AI once it knows something: its answers are the things it was
- * taught, Nothing (moves only: no move happened) and Not sure.
+ * taught, Nothing (no move happened, no hand in the picture) and Not sure.
  */
 const aiOption = ai => {
     const things = (ai && ai.things) || [];
@@ -101,12 +105,36 @@ const aiOption = ai => {
         return null;
     }
     const choices = things.map(t => ({value: t.id, label: t.name}));
-    if (ai.kind !== 'sensors' && ai.kind !== 'camera') {
+    const look = lookOf(ai);
+    if (look) {
+        if (look.nothing) {
+            choices.push({value: NOTHING, label: look.nothing});
+        }
+        if (look.taught) {
+            choices.push({value: UNSURE, label: 'Not sure'});
+        }
+        return {id: AI_VAR, label: 'Camera', phrase: 'sees', ai: true, boolean: false, moduleId: 'ai', choices};
+    }
+    if (ai.kind !== 'sensors') {
         choices.push({value: NOTHING, label: 'Nothing (no move)'});
     }
     choices.push({value: UNSURE, label: 'Not sure'});
     return {id: AI_VAR, label: 'Edge AI', phrase: 'thinks it is', ai: true, boolean: false, moduleId: 'ai', choices};
 };
+
+/** Where the camera sees something, as numbers to compare or to follow. */
+const placeOptions = ai => placesOf(ai).map(p => ({
+    id: p.id,
+    label: p.label,
+    phrase: null,
+    unit: null,
+    hint: '0–100',
+    top: VALUE_TOP[p.id],
+    boolean: false,
+    moduleId: 'ai',
+    defaultOp: '>',
+    defaultValue: 50
+}));
 
 /**
  * Sensor / value options from wired input modules (and Edge AI when it knows something).
@@ -158,11 +186,11 @@ const buildSensorOptions = (connections, ai) => {
     if (smart) {
         options.push(smart);
     }
-    return options;
+    return options.concat(placeOptions(ai));
 };
 
-/** Every value a block can show or print: wired sensors, Cloud controls, Bluetooth messages. */
-const buildValueOptions = connections => {
+/** Every value a block can show, print or follow: wired sensors, Cloud controls, Bluetooth messages, the camera's places. */
+const buildValueOptions = (connections, ai) => {
     const options = buildSensorOptions(connections);
     (connections || []).forEach(c => {
         const mod = moduleById(c.moduleId);
@@ -174,7 +202,7 @@ const buildValueOptions = connections => {
             options.push(withDefaults(v.base, {id: v.name, label: `${mod.name}${tag}`, moduleId: mod.id, cid: c.id, base: v.base}, tag));
         });
     });
-    return options;
+    return options.concat(placeOptions(ai));
 };
 
 /** If-block params for one sensor option (or the first wired sensor). */

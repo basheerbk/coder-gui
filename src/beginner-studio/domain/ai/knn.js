@@ -2,8 +2,13 @@
  * The Edge AI model: k nearest neighbours on standardised features. The board runs the same
  * steps in aiClassify(), so "Try it" in the browser and the uploaded program agree.
  */
+import {otherHand} from '../../../lib/vision/points';
+
 const K = 3;
 const MIN_SPREAD = 1e-6;
+// Points of a hand or a body have a size of their own (lib/vision/points.js), so there "Not sure" starts at a fixed
+// distance: a hand never holds still, and a sign the AI was not shown has to stay out.
+const POINT_LIMIT = {hand: 0.95, body: 0.8};
 
 /**
  * Examples the model can use: their thing still exists and they have the expected length.
@@ -95,7 +100,8 @@ const trainModel = ai => {
     const spread = mean.map((m, i) => samples.reduce((sq, s) => sq + ((s.f[i] - m) * (s.f[i] - m)), 0) / samples.length);
     // Sensors measure in different units, so each reading gets its own scale. The numbers of a picture share one: a scale
     // of their own would make the ones that hardly change as loud as the ones that matter.
-    const shared = ai.kind === 'camera' ? spread.reduce((a, b) => a + b, 0) / F : null;
+    const points = ai.kind === 'camera' ? POINT_LIMIT[ai.look] : null;
+    const shared = ai.kind === 'camera' ? (points ? 1 : spread.reduce((a, b) => a + b, 0) / F) : null;
     for (let i = 0; i < F; i++) {
         const sd = Math.sqrt(shared === null ? spread[i] : shared);
         scale[i] = sd > MIN_SPREAD ? 1 / sd : 1;
@@ -111,9 +117,14 @@ const trainModel = ai => {
         }
     });
     // Pictures of different things lie close together, so there "Not sure" starts sooner.
-    const limit = shared === null ?
-        Math.max(3 * percentile(gaps, 0.75), 0.15 * Math.sqrt(F)) :
-        Math.max(1.6 * percentile(gaps, 0.9), 0.15 * Math.sqrt(F));
+    let limit;
+    if (points) {
+        limit = Math.max(1.6 * percentile(gaps, 0.9), points);
+    } else {
+        limit = shared === null ?
+            Math.max(3 * percentile(gaps, 0.75), 0.15 * Math.sqrt(F)) :
+            Math.max(1.6 * percentile(gaps, 0.9), 0.15 * Math.sqrt(F));
+    }
     return {F, mean, scale, X, y, limit, k: Math.min(K, X.length), things};
 };
 
@@ -134,6 +145,21 @@ const classify = (model, f) => {
     }
     const {label, votes} = vote(top.map(t => model.y[t.n]));
     return {thing: model.things[label - 1] || null, unsure: false, distance, votes};
+};
+
+/**
+ * What a look sees. A hand sign the student taught with one hand counts for the other one too.
+ * @param {object} model from trainModel
+ * @param {Array<number>} f numbers from lib/vision
+ * @param {string} look hand | body | any
+ * @returns {string} a thing's id, or 'unsure'
+ */
+const classifyLook = (model, f, look) => {
+    let result = classify(model, f);
+    if (result.unsure && look === 'hand') {
+        result = classify(model, otherHand(f));
+    }
+    return result.unsure || !result.thing ? 'unsure' : result.thing.id;
 };
 
 /**
@@ -180,4 +206,4 @@ const checkModel = ai => {
     return {right, total, perThing};
 };
 
-export {checkModel, classify, trainModel, usableSamples};
+export {checkModel, classify, classifyLook, trainModel, usableSamples};

@@ -1,5 +1,6 @@
 import {AI_VAR} from './ai/aiKinds';
 import {aiPythonCondition, aiPythonRecorder, aiPythonSetup, usesAi} from './ai/aiPython';
+import {placesOf} from './ai/looks';
 import board from './board';
 import {CLOUD_DEFAULTS, CLOUD_SLIDERS, CLOUD_SWITCHES, clampInterval, hasCloud} from './cloud';
 import {telemetryReadings} from './cloudReadings';
@@ -634,13 +635,20 @@ const telemetryLines = (connections, program, ctx) => telemetryReadings(connecti
  */
 const build = (connections, program, options = {}) => {
     const recorder = options.aiRecorder || null;
-    const withAi = !recorder && usesAi(program);
+    const withAi = !recorder && usesAi(program, options.ai);
     const ai = withAi ? options.ai || null : null;
+    // Where the camera sees something: ai.x, ai.y and ai.size are as new as the last ai.ask().
+    const places = placesOf(ai);
     const ctx = makeContext(connections, ai);
     // The recorder never joins Cloud: it only talks to Studio over USB.
     const cloudOn = ctx.cloud && !recorder;
     if (withAi) {
         ctx.pyValues[AI_VAR] = 'int';
+        places.forEach(p => {
+            ctx.pyValues[p.id] = 'int';
+            ctx.tops[p.id] = VALUE_TOP[p.id];
+            ctx.exprs[p.id] = p.py;
+        });
     }
     const parts = [];
     const values = [];
@@ -666,7 +674,10 @@ const build = (connections, program, options = {}) => {
     const readers = sensorReaders(connections);
     if (withAi) {
         // Ask the AI once per pass, before the first If that needs its answer.
-        readers[AI_VAR] = {cid: null, type: 'ai_ask', vars: [AI_VAR]};
+        const reader = {cid: null, type: 'ai_ask', vars: [AI_VAR].concat(places.map(p => p.id))};
+        reader.vars.forEach(name => {
+            readers[name] = reader;
+        });
     }
     const loop = recorder ? [] : fillBody(body(emitBlocks(program, ctx, 1, readers)), 1);
     if (!recorder && !(program || []).length) {

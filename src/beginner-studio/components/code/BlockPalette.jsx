@@ -95,17 +95,23 @@ const BlockPalette = () => {
         });
         return buttons.length ? {key: conn.id, mod, name: partName(conn, connections), buttons} : null;
     }).filter(Boolean);
-    const smart = buildSensorOptions(connections, ai).find(opt => opt.ai);
-    if (smart) {
+    // The AI's answer, and where the camera sees it. The block itself offers up-down and size too.
+    const smart = buildSensorOptions(connections, ai).filter(opt => opt.ai || opt.id === 'cameraX');
+    if (smart.length) {
         groups.push({
             key: 'ai',
             mod: {id: 'ai', name: 'Edge AI'},
-            buttons: [{
-                key: 'ai_if',
-                meta: Object.assign(paletteChipMeta('if_then', {label: 'If the AI thinks it is…'}), {iconId: 'ai'}),
-                type: 'if_then',
-                extras: {params: ifParamsFor(smart)}
-            }]
+            buttons: smart.map(opt => {
+                const label = opt.ai ?
+                    (opt.label === 'Camera' ? 'If the camera sees…' : 'If the AI thinks it is…') :
+                    `If ${opt.label.toLowerCase()} is…`;
+                return {
+                    key: opt.ai ? 'ai_if' : 'ai_place',
+                    meta: Object.assign(paletteChipMeta('if_then', {label}), {iconId: 'ai'}),
+                    type: 'if_then',
+                    extras: {params: ifParamsFor(opt)}
+                };
+            })
         });
     }
 

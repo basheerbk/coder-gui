@@ -194,7 +194,7 @@ const useStudioActions = (state, setState) => {
                 });
             }
             if (type === 'show_number' || type === 'serial_var') {
-                const values = buildValueOptions(prev.connections);
+                const values = buildValueOptions(prev.connections, prev.ai);
                 const wanted = nextExtras.params && nextExtras.params.varName;
                 if (!values.some(v => v.id === wanted)) {
                     nextExtras = Object.assign({}, nextExtras, {

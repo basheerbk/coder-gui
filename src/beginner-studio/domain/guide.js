@@ -137,7 +137,7 @@ const when = (block, ctx) => {
     let test = `the ${sensor.label} ${sensor.phrase}`;
     if (sensor.ai) {
         const answer = sensor.choices.find(c => c.value === p.value);
-        test = answer ? `the AI thinks it is ${answer.label}` : null;
+        test = answer ? (sensor.label === 'Camera' ? `the camera sees ${answer.label}` : `the AI thinks it is ${answer.label}`) : null;
     } else if (!sensor.boolean) {
         const op = COMPARE_OPS.find(o => o.value === p.op) || COMPARE_OPS[0];
         test = `the ${sensor.label} ${op.words} ${p.value}${sensor.unit ? ` ${sensor.unit}` : ''}`;
@@ -157,7 +157,7 @@ const programSentence = (program, connections, ai) => {
     const ctx = {
         connections: connections || [],
         sensors: buildSensorOptions(connections, ai),
-        values: buildValueOptions(connections)
+        values: buildValueOptions(connections, ai)
     };
     const first = steps(program, ctx, 3);
     // An If says enough on its own.

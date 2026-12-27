@@ -354,6 +354,19 @@ describe('Edge AI projects', () => {
             expect(aiPythonUploadProblem(tpl.connections, tpl.program, ai)).toMatch(/Record 10 more examples/);
         });
         // Smart room needs a sound and a motion sensor, which the board does not take yet.
-        expect(TEMPLATES.filter(t => t.ai)).toHaveLength(3);
+        expect(TEMPLATES.filter(t => t.ai)).toHaveLength(6);
+    });
+
+    test('the ones that need no examples can go to the board right away', () => {
+        ['ai-dimmer', 'ai-colour', 'ai-word'].forEach(id => {
+            const tpl = templateById(id);
+            const ai = cleanAi(tpl.ai);
+            expect(ai).toEqual(tpl.ai);
+            expect(usesAi(tpl.program, ai)).toBe(true);
+            expect(aiPythonUploadProblem(tpl.connections, tpl.program, ai)).toBeNull();
+            const code = generatePython(tpl.connections, tpl.program, {ai});
+            expect(code).toContain('ai = tbai.Camera(');
+            expect(code).not.toContain('if False:');
+        });
     });
 });

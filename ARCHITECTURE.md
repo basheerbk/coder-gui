@@ -458,10 +458,20 @@ How it runs:
 
 **Camera** needs no part, but the laptop does the looking, so it works only while Studio is open and the USB cable is in:
 
-- [eye.js](src/lib/vision/eye.js) turns the middle square of a picture into 64 numbers ([picture.js](src/lib/vision/picture.js)): 52 from MediaPipe's image embedder and 12 about colours. The files (14 MB, about 7 MB compressed) are in [static/vision/1](static/vision/1/README.md), come only when someone turns the camera on, and are kept in the browser's Cache Storage. **Stay on MediaPipe 0.10.21**: newer versions send usage data to Google.
+- [looks.js](src/beginner-studio/domain/ai/looks.js) lists what it can look for. `ai.look` is saved with the project; a project without it is `any`.
+
+  | Look | How it is found | Taught with examples |
+  |------|-----------------|----------------------|
+  | `hand`, `body` | MediaPipe landmarks as 42 or 26 numbers that do not depend on place and size ([points.js](src/lib/vision/points.js)); the other hand counts too | Yes |
+  | `colour`, `shape` | Own code: the biggest patch of a strong colour ([colour.js](src/lib/vision/colour.js)); the outline's corners ([shape.js](src/lib/vision/shape.js)) | No |
+  | `objects` | MediaPipe object detector, 80 names ([objects.js](src/beginner-studio/domain/ai/objects.js)) | No |
+  | `text` | [letters.js](src/lib/vision/letters.js) leaves only the ink, then Tesseract reads English ([words.js](src/lib/vision/words.js)) | No |
+  | `any` | The middle square as 64 numbers ([picture.js](src/lib/vision/picture.js)): 52 from an image embedder, 12 about colours | Yes |
+
+- [eye.js](src/lib/vision/eye.js) opens one look at a time and gives what it saw: numbers, points, a name and a box. The files are in [static/vision/1](static/vision/1/README.md) and [static/vision/text-1](static/vision/text-1/README.md); only those of the picked look are loaded, and the browser's Cache Storage keeps them. **Stay on MediaPipe 0.10.21**: newer versions send usage data to Google. There is no recognising of who someone is, on purpose.
 - [CameraContext.jsx](src/beginner-studio/context/CameraContext.jsx) holds the one camera for teaching and for the program. It looks 5 times a second, an answer counts once two looks agree, and it goes off when no page or program needs it. Pictures are never saved or sent.
 - [knn.js](src/beginner-studio/domain/ai/knn.js) gives all numbers of a picture one shared scale; with a scale each, background noise drowns what matters.
-- The program asks (`tbai.Camera.ask()` prints `TBAI1,Q,<key>`, at most every 150 ms) and Studio answers `TBAI1,A,<place of the thing>`, 9 for Not sure ([cameraLink.js](src/beginner-studio/domain/ai/cameraLink.js)). Studio never writes unasked, because without a program its text would land in the Python prompt. The key names the things in order, so a changed project says "Put it on my board" again. After 3 s without an answer the board says Not sure. Board messages leaves the questions out.
+- The program asks (`tbai.Camera.ask()` prints `TBAI1,Q,<key>`, at most every 150 ms) and Studio answers `TBAI1,A,<number of the thing>`, 0 for nothing there, 9 for Not sure. With a look that finds a place, `,<x>,<y>,<size>` follow (0–100; left and right as in a mirror, up is more), and blocks can follow `ai.x`, `ai.y` and `ai.size` ([cameraLink.js](src/beginner-studio/domain/ai/cameraLink.js)). Studio never writes unasked, because without a program its text would land in the Python prompt. The key names the things in order, so a changed project says "Put it on my board" again. After 3 s without an answer the board says Not sure. Board messages leaves the questions out.
 - [CameraDock.jsx](src/beginner-studio/components/ai/CameraDock.jsx) shows the picture and the answer beside a program that asks.
 
 Rules the software enforces:
@@ -471,7 +481,7 @@ Rules the software enforces:
 - **Upload checks the AI first** (2 things, 10 examples each, matching parts) and offers "Open Edge AI" instead of uploading a program that cannot answer.
 - **Cloud** gets one 0/1 reading per thing (`ai_wave` …), titled "AI: Wave" on the dashboard.
 
-Templates: Magic Wand (motion, light and buzzer) and Phone AI Alert (motion and Cloud). They come with the things named; the examples are recorded by the student. Room Mood waits for a sensor the board does not take yet.
+Templates: Magic Wand (motion, light and buzzer), Phone AI Alert (motion and Cloud) and four with the camera: Thumbs Up Light (taught), Hand Dimmer, Colour Switch and Magic Word (no examples needed). They come with the things named; the examples are recorded by the student. Room Mood waits for a sensor the board does not take yet.
 
 ### 4.8 MicroPython on the board (Beginner)
 
@@ -581,7 +591,7 @@ Still open: the jacks with real modules, Cloud (memory and 24-hour stability), E
 - Projects are not saved to the cloud. TinkerBit Cloud stores board data only.  
 - Cloud: 2.4 GHz WPA2-Personal or open WiFi only (no captive portals or Enterprise); readings every 5 s at most; 6 controls per board (`switch1..4`, `slider1..2`).  
 - Upload needs a secure context (HTTPS or localhost) and a Chromium browser.  
-- Edge AI: 2–4 things, 10–40 examples each, names up to 16 letters. The camera works only with Studio open and the cable in. The recorder replaces the student's program until the next Upload. Sound is not a kind yet.
+- Edge AI: 2–4 things, 10–40 examples each, names up to 16 letters; up to 8 for camera looks that need no examples. The camera works only with Studio open and the cable in. Text is English in big printed letters; shapes need a plain background; colours change with the light. The recorder replaces the student's program until the next Upload. Sound is not a kind yet.
 
 ### 5.3 Repository map
 

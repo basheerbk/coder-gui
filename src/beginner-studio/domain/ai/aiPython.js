@@ -5,11 +5,12 @@
  */
 import {moduleById} from '../modules';
 import {copyVar} from '../partCopies';
-import {walkBlocks} from '../sensorReads';
+import {varsUsedBy, walkBlocks} from '../sensorReads';
 
 import {cameraKey} from './cameraLink';
 import {AI_VAR, NOTHING, UNSURE, aiProblem, aiSignature, featureCount, kindProblem, sensorInputs} from './aiKinds';
 import {trainModel} from './knn';
+import {lookOf, placesOf} from './looks';
 
 const AI_MODEL_PATH = '/ai_model.bin';
 // tbai.NOTHING and tbai.NOT_SURE.
@@ -29,18 +30,25 @@ const pyStr = text => JSON.stringify(String(text));
 // The Python name of a wired part, as pycodegen.js writes it (copies get a number).
 const partVar = conn => copyVar(moduleById(conn.moduleId).id, conn);
 
-/**
- * @param {Array} program block tree
- * @returns {boolean} true when an If block in the program asks the AI
- */
-const usesAi = program => {
+const anyBlock = (program, test) => {
     let found = false;
     walkBlocks(program, block => {
-        if (block.type === 'if_then' && block.params && block.params.sensor === AI_VAR) {
-            found = true;
-        }
+        found = found || test(block);
     });
     return found;
+};
+
+/** Does an If block ask the AI what it is? */
+const asksAi = program => anyBlock(program, b => b.type === 'if_then' && Boolean(b.params) && b.params.sensor === AI_VAR);
+
+/**
+ * @param {Array} program block tree
+ * @param {object} [ai] project AI
+ * @returns {boolean} true when the program asks the AI, or follows where the camera sees something
+ */
+const usesAi = (program, ai) => {
+    const places = placesOf(ai).map(p => p.id);
+    return asksAi(program) || anyBlock(program, b => varsUsedBy(b).some(name => places.indexOf(name) !== -1));
 };
 
 // One look at a reading for the Sensors AI, into v[i] (inside def _ai_read(v):).
@@ -120,12 +128,13 @@ const captureExpr = (kind, connections) => {
 const aiPythonSetup = (ai, connections) => {
     const kind = ai && ai.kind;
     const things = (ai && ai.things) || [];
-    const names = ['Nothing'].concat(things.map(t => t.name));
+    const look = lookOf(ai);
+    const names = [(look && look.nothing) || 'Nothing'].concat(things.map(t => t.name));
     if (kind === 'camera') {
         return [
             '# Edge AI: your laptop looks through its camera and tells the board over USB.',
             '# Keep Studio open and the cable in.',
-            `ai = tbai.Camera(${pyStr(cameraKey(things))}, [${names.map(pyStr).join(', ')}])`
+            `ai = tbai.Camera(${pyStr(cameraKey(things, look.id))}, [${names.map(pyStr).join(', ')}])`
         ];
     }
     const capture = captureExpr(kind, connections);
@@ -187,7 +196,8 @@ const aiPythonCondition = (params, ai) => {
  * @returns {string|null} the next step
  */
 const aiPythonUploadProblem = (connections, program, ai) => {
-    if (!usesAi(program)) {
+    // Following a hand needs no examples: the camera finds it anyway.
+    if (!asksAi(program)) {
         return null;
     }
     const problem = aiProblem(ai, connections);

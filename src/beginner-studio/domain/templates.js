@@ -1,4 +1,5 @@
 import {AI_VAR} from './ai/aiKinds';
+import {lookById} from './ai/looks';
 import {isOnOffSensor} from './condition';
 import {uid} from './ids';
 import {moduleById} from './modules';
@@ -669,13 +670,19 @@ const CLOUD_SPECS = [
 
 /** Edge AI projects come with the things to teach; the examples are recorded in Edge AI. */
 const AI_SPECS = [
-    {id: 'ai-thumb', name: 'Thumbs Up Light', description: 'Show your laptop a thumbs up, and the light turns on', difficulty: 'Beginner', modules: ['led'], pattern: 'ai_thumb', ai: {kind: 'camera', things: ['Thumbs up', 'Empty view']}},
+    {id: 'ai-thumb', name: 'Thumbs Up Light', description: 'Show your laptop a thumbs up, and the light turns on', difficulty: 'Beginner', modules: ['led'], pattern: 'ai_thumb', ai: {kind: 'camera', look: 'hand', things: ['Thumbs up', 'Open hand']}},
+    {id: 'ai-dimmer', name: 'Hand Dimmer', description: 'Raise your hand in front of the laptop to make the light brighter', difficulty: 'Beginner', modules: ['led'], pattern: 'ai_dimmer', ai: {kind: 'camera', look: 'hand', things: []}},
+    {id: 'ai-colour', name: 'Colour Switch', description: 'Show your laptop something red for on, and something green for off', difficulty: 'Beginner', modules: ['led'], pattern: 'ai_switch', ai: {kind: 'camera', look: 'colour', things: ['red', 'green']}},
+    {id: 'ai-word', name: 'Magic Word', description: 'Write GO and STOP on paper; the light reads them', difficulty: 'Beginner', modules: ['led'], pattern: 'ai_switch', ai: {kind: 'camera', look: 'text', things: ['GO', 'STOP']}},
     {id: 'ai-wand', name: 'Magic Wand', description: 'Teach it a wave and a circle; the light and buzzer answer', difficulty: 'Medium', modules: ['mpu6050', 'led', 'buzzer'], pattern: 'ai_wand', ai: {kind: 'motion', things: ['Wave', 'Circle']}},
     {id: 'ai-room', name: 'Room Mood', description: 'Teach it when someone is in the room; the light turns on for them', difficulty: 'Medium', modules: ['ultra', 'mic', 'pir', 'led'], pattern: 'ai_room', ai: {kind: 'sensors', things: ['Empty', 'Someone here']}},
     {id: 'ai-phone', name: 'Phone AI Alert', description: 'Teach it a knock on the door; your phone gets an alert', difficulty: 'Advanced', modules: ['cloud', 'mpu6050'], pattern: 'ai_phone', ai: {kind: 'motion', things: ['Knock', 'Door opens']}}
 ];
 
-const aiThingsFor = spec => spec.ai.things.map((name, i) => ({id: `${spec.id}-${i + 1}`, name}));
+const aiThingsFor = spec => spec.ai.things.map((name, i) => {
+    const {known} = lookById(spec.ai.look) || {};
+    return known ? {id: name, name: known.find(k => k.id === name).name} : {id: `${spec.id}-${i + 1}`, name};
+});
 
 const aiProgramFor = (spec, m, act, blk) => {
     const [first, second] = aiThingsFor(spec).map(t => t.id);
@@ -696,6 +703,17 @@ const aiProgramFor = (spec, m, act, blk) => {
     if (spec.pattern === 'ai_thumb') {
         return [
             ifAi(first, [act(m.led, 'set_on', {on: true})], [act(m.led, 'set_on', {on: false})])
+        ];
+    }
+    if (spec.pattern === 'ai_dimmer') {
+        return [
+            act(m.led, 'set_brightness', {brightness: 128, brightnessVar: 'cameraY'})
+        ];
+    }
+    if (spec.pattern === 'ai_switch') {
+        return [
+            ifAi(first, [act(m.led, 'set_on', {on: true})]),
+            ifAi(second, [act(m.led, 'set_on', {on: false})])
         ];
     }
     if (spec.pattern === 'ai_room') {
@@ -741,7 +759,7 @@ const TEMPLATES = ALL_SPECS.filter(fitsBoard).reduce((list, spec) => {
             cloud: spec.modules.indexOf('cloud') !== -1
         };
         if (spec.ai) {
-            meta.ai = {kind: spec.ai.kind, things: aiThingsFor(spec), samples: [], sig: null};
+            meta.ai = Object.assign({kind: spec.ai.kind, things: aiThingsFor(spec), samples: [], sig: null}, spec.ai.look ? {look: spec.ai.look} : {});
         }
         list.push(buildTemplate(
             meta,

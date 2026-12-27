@@ -227,6 +227,36 @@ def test_the_camera_asks_studio_and_uses_its_answer(make_board):
     assert "Error" not in stop(h).replace("KeyboardInterrupt", "")
 
 
+def test_the_camera_knows_where_it_is(make_board):
+    b, h = make_board()
+    h.read_until(">>> ")
+    h.enter_raw()
+    run_main(b, h, CAMERA.replace("print('answer', ai.ask())", "print('answer', ai.ask(), ai.x, ai.y, ai.size)"), scale=0.2)
+    wait_for(h, "TBAI1,Q,")
+    h.write(b"TBAI1,A,1,12,80,300\n")
+    wait_for(h, "answer 1 12 80 100")
+    # An answer without a place, or a broken one, leaves the place alone.
+    h.write(b"TBAI1,A,2\nTBAI1,A,1,5,x,9\nTBAI1,A,1,5\n")
+    wait_for(h, "answer 2 12 80 100")
+    # The hand is gone: the place stays, the size is 0.
+    h.write(b"TBAI1,A,0,12,80,0\n")
+    assert "Edge AI: Nothing" in wait_for(h, "answer 0 12 80 0")
+    stop(h)
+
+
+def test_a_program_that_only_follows_is_quiet(make_board):
+    b, h = make_board()
+    h.read_until(">>> ")
+    h.enter_raw()
+    run_main(b, h, CAMERA.replace("['Nothing', 'Thumbs up', 'Empty view']", "['No hand']").replace("ai.ask())", "ai.ask(), ai.y)"), scale=0.2)
+    wait_for(h, "TBAI1,Q,")
+    h.write(b"TBAI1,A,0,50,50,0\n")
+    out = wait_for(h, "answer 0 50")
+    h.write(b"TBAI1,A,9,50,70,20\n")
+    assert "Edge AI" not in out + wait_for(h, "answer 9 70")
+    stop(h)
+
+
 def test_the_camera_says_once_that_nobody_answers(make_board):
     b, h = make_board()
     h.read_until(">>> ")

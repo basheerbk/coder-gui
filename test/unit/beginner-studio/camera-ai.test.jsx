@@ -7,16 +7,18 @@ import CameraStep from '../../../src/beginner-studio/components/ai/CameraStep.js
 import {CameraProvider, useCamera} from '../../../src/beginner-studio/context/CameraContext.jsx';
 import {useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import {useUpload} from '../../../src/beginner-studio/context/UploadContext.jsx';
-import {aiProblem, aiSignature, featureCount} from '../../../src/beginner-studio/domain/ai/aiKinds';
+import {aiProblem, aiSignature, featureCount, thingLimit} from '../../../src/beginner-studio/domain/ai/aiKinds';
 import {parseAiLine} from '../../../src/beginner-studio/domain/ai/aiLine';
-import {aiModelBytes, aiPythonUploadProblem} from '../../../src/beginner-studio/domain/ai/aiPython';
-import {addTake, cleanAi, startKind} from '../../../src/beginner-studio/domain/ai/aiState';
-import {answerLine, cameraKey, hideQuestions, settle} from '../../../src/beginner-studio/domain/ai/cameraLink';
-import {classify, trainModel} from '../../../src/beginner-studio/domain/ai/knn';
-import {buildSensorOptions} from '../../../src/beginner-studio/domain/condition';
+import {aiModelBytes, aiPythonUploadProblem, usesAi} from '../../../src/beginner-studio/domain/ai/aiPython';
+import {addTake, cleanAi, startKind, toggleKnown} from '../../../src/beginner-studio/domain/ai/aiState';
+import {answerLine, cameraKey, hideQuestions, placeOf, settle} from '../../../src/beginner-studio/domain/ai/cameraLink';
+import {classify, classifyLook, trainModel} from '../../../src/beginner-studio/domain/ai/knn';
+import {LOOKS, MAX_KNOWN} from '../../../src/beginner-studio/domain/ai/looks';
+import {buildSensorOptions, buildValueOptions} from '../../../src/beginner-studio/domain/condition';
 import {generatePython} from '../../../src/beginner-studio/domain/pycodegen';
 import useBoardLines from '../../../src/beginner-studio/hooks/useBoardLines';
 import useCameraTeacher from '../../../src/beginner-studio/hooks/useCameraTeacher';
+import {HAND_FEATURES, otherHand} from '../../../src/lib/vision/points';
 import {EMBEDDING, PICTURE_FEATURES, colours, pictureFeatures, squeeze} from '../../../src/lib/vision/picture';
 import * as eye from '../../../src/lib/vision/eye';
 import * as monitor from '../../../src/lib/web-serial/serial-monitor';
@@ -67,10 +69,11 @@ describe('a picture as numbers', () => {
 describe('what the camera learns', () => {
     test('needs no part, and starts with two things', () => {
         const ai = startKind(null, 'camera', () => `t${Math.random()}`);
-        expect(ai.things.map(t => t.name)).toEqual(['Thumbs up', 'Empty view']);
+        expect(ai.look).toBe('any');
+        expect(ai.things.map(t => t.name)).toEqual(['Red card', 'Empty view']);
         expect(aiSignature('camera', [])).toBe(SIG);
         expect(featureCount('camera', LED)).toBe(PICTURE_FEATURES);
-        expect(aiProblem(ai, [])).toMatch(/Record 10 more examples of “Thumbs up”/);
+        expect(aiProblem(ai, [])).toMatch(/Record 10 more examples of “Red card”/);
         expect(aiProblem(taught(), [])).toBeNull();
         expect(cleanAi(JSON.parse(JSON.stringify(taught()))).samples).toHaveLength(20);
     });
@@ -98,12 +101,117 @@ describe('what the camera learns', () => {
     test('stays on the laptop: the board gets the names, not the examples', () => {
         const ai = taught();
         const code = generatePython(LED, asks('thumb'), {ai});
-        expect(code).toContain(`ai = tbai.Camera("${cameraKey(ai.things)}", ["Nothing", "Thumbs up", "Empty view"])`);
+        expect(code).toContain(`ai = tbai.Camera("${cameraKey(ai.things)}", ["Nothing", "Red card", "Empty view"])`);
         expect(code).toContain('if aiAnswer == 1:');
         expect(aiModelBytes(ai)).toBeNull();
         expect(aiPythonUploadProblem(LED, asks('thumb'), ai)).toBeNull();
         const option = buildSensorOptions(LED, ai).find(o => o.ai);
-        expect(option.choices.map(c => c.label)).toEqual(['Thumbs up', 'Empty view', 'Not sure']);
+        expect(option.choices.map(c => c.label)).toEqual(['Red card', 'Empty view', 'Not sure']);
+        expect([option.label, option.phrase]).toEqual(['Camera', 'sees']);
+    });
+
+    test('a project from before there was a choice still knows its pictures', () => {
+        const old = JSON.parse(JSON.stringify(taught()));
+        delete old.look;
+        const ai = cleanAi(old);
+        expect([ai.look, ai.samples.length]).toEqual(['any', 20]);
+        expect(aiProblem(ai, [])).toBeNull();
+        expect(cameraKey(ai.things, ai.look)).toBe(cameraKey(ai.things));
+    });
+});
+
+describe('what the camera looks for', () => {
+    const start = look => {
+        let n = 0;
+        return startKind(null, 'camera', () => `t${++n}`, look);
+    };
+    const hand = (thumb, k = 0) => Array.from({length: HAND_FEATURES}, (_, i) => Math.sin(i) + (i > 1 && i < 9 ? thumb : 0) + (((i * 7) + k) % 5) * 0.01);
+    const knowsHands = () => {
+        const sig = aiSignature('camera', [], 'hand');
+        let ai = start('hand');
+        ai = addTake(ai, 't1', Array.from({length: 10}, (_, k) => hand(0, k)), sig);
+        return addTake(ai, 't2', Array.from({length: 10}, (_, k) => hand(1, k)), sig);
+    };
+
+    test('every look starts with something that makes sense', () => {
+        expect(LOOKS.map(l => [l.id, start(l.id).things.map(t => t.name)])).toEqual([
+            ['hand', ['Thumbs up', 'Open hand']],
+            ['body', ['Arms up', 'Arms down']],
+            ['colour', ['Red', 'Green', 'Blue']],
+            ['shape', ['Circle', 'Triangle', 'Square']],
+            ['objects', ['Cup', 'Phone']],
+            ['text', ['STOP', 'GO']],
+            ['any', ['Red card', 'Empty view']]
+        ]);
+        LOOKS.forEach(l => {
+            const ai = start(l.id);
+            expect(cleanAi(JSON.parse(JSON.stringify(ai)))).toEqual(ai);
+            // Only what is taught needs examples.
+            expect(aiProblem(ai, []) === null).toBe(!l.taught);
+        });
+    });
+
+    test('another look forgets what the one before knew', () => {
+        const colour = startKind(knowsHands(), 'camera', () => 'x', 'colour');
+        expect(colour.things.map(t => t.id)).toEqual(['red', 'green', 'blue']);
+        expect(colour.samples).toEqual([]);
+        expect(startKind(colour, 'motion', () => 'x').things.map(t => t.name)).toEqual(['Wave', 'Circle']);
+        expect(startKind(knowsHands(), 'camera', () => 'x', 'body').things.map(t => [t.id, t.name])).toEqual([['t1', 'Arms up'], ['t2', 'Arms down']]);
+    });
+
+    test('things it knows are switched on and off, at most eight', () => {
+        let ai = start('colour');
+        ai = toggleKnown(toggleKnown(ai, 'green'), 'yellow');
+        expect(ai.things.map(t => t.id)).toEqual(['red', 'yellow', 'blue']);
+        expect(toggleKnown(ai, 'nonsense')).toBe(ai);
+        let many = start('objects');
+        LOOKS.find(l => l.id === 'objects').known.slice(0, 20).forEach(k => {
+            many = many.things.some(t => t.id === k.id) ? many : toggleKnown(many, k.id);
+        });
+        expect(many.things).toHaveLength(MAX_KNOWN);
+        expect(thingLimit(many)).toBe(MAX_KNOWN);
+        const none = ['red', 'yellow', 'blue'].reduce(toggleKnown, ai);
+        expect(aiProblem(none, [])).toBe('Pick at least one colour in Edge AI.');
+        // A saved project cannot bring things the look does not know.
+        expect(cleanAi({kind: 'camera', look: 'shape', things: [{id: 'circle', name: 'Circle'}, {id: 'os', name: 'os'}]}).things).toHaveLength(1);
+    });
+
+    test('a hand sign counts for the other hand too, and a new sign is not sure', () => {
+        const model = trainModel(knowsHands());
+        expect(classifyLook(model, hand(0, 3), 'hand')).toBe('t1');
+        expect(classifyLook(model, hand(1, 3), 'hand')).toBe('t2');
+        expect(classifyLook(model, otherHand(hand(1, 3)), 'hand')).toBe('t2');
+        expect(classifyLook(model, hand(-1, 3), 'hand')).toBe('unsure');
+    });
+
+    test('the program asks once, and blocks can follow where it is', () => {
+        const ai = start('colour');
+        const values = buildValueOptions(LED, ai).filter(v => v.moduleId === 'ai');
+        expect(values.map(v => [v.id, v.label, v.top])).toEqual([
+            ['cameraX', 'Colour left–right', 100], ['cameraY', 'Colour up–down', 100], ['cameraSize', 'Colour size', 100]
+        ]);
+        const follow = [
+            {uid: 'a', type: 'set_brightness', cid: 'led', params: {brightness: 1, brightnessVar: 'cameraY'}},
+            {uid: 'b', type: 'if_then', params: {sensor: 'cameraX', op: '>', value: 50}, children: [], elseChildren: []}
+        ].concat(asks('green'));
+        const code = generatePython(LED, follow, {ai});
+        expect(code).toContain(`tbai.Camera("${cameraKey(ai.things, 'colour')}", ["No colour", "Red", "Green", "Blue"])`);
+        expect(code.match(/ai\.ask\(\)/g)).toHaveLength(1);
+        expect(code).toContain('led.brightness(min(100, max(0, int(ai.y))) * 255 // 100)');
+        expect(code).toContain('if ai.x > 50:');
+        expect(code).toContain('if aiAnswer == 2:');
+        expect(buildSensorOptions(LED, ai).find(o => o.ai).choices.map(c => c.label)).toEqual(['Red', 'Green', 'Blue', 'No colour']);
+    });
+
+    test('following a hand needs no examples, and nothing to follow means a plain number', () => {
+        const follow = [{uid: 'a', type: 'set_brightness', cid: 'led', params: {brightness: 90, brightnessVar: 'cameraY'}}];
+        const ai = Object.assign(start('hand'), {things: []});
+        expect(usesAi(follow, ai)).toBe(true);
+        expect(aiPythonUploadProblem(LED, follow, ai)).toBeNull();
+        expect(generatePython(LED, follow, {ai})).toContain('aiAnswer = ai.ask()');
+        const without = generatePython(LED, follow, {ai: start('any')});
+        expect(without).toContain('led.brightness(90)');
+        expect(without).not.toContain('tbai');
     });
 });
 
@@ -119,9 +227,23 @@ describe('the talk between board and laptop', () => {
     });
 
     test('an answer is the place of the thing, or 9', () => {
-        expect(answerLine(things, things[1])).toBe('TBAI1,A,2\n');
-        expect(answerLine(things, null)).toBe('TBAI1,A,9\n');
-        expect(answerLine(things, {id: 'gone'})).toBe('TBAI1,A,9\n');
+        expect(answerLine(things, 'b')).toBe('TBAI1,A,2\n');
+        expect(answerLine(things, 'unsure')).toBe('TBAI1,A,9\n');
+        expect(answerLine(things, 'gone')).toBe('TBAI1,A,9\n');
+        expect(answerLine(things, 'nothing')).toBe('TBAI1,A,0\n');
+        expect(answerLine(things, 'a', {x: 12, y: 80, size: 30})).toBe('TBAI1,A,1,12,80,30\n');
+    });
+
+    test('left and right are as in a mirror, up is more, and nothing leaves it where it was', () => {
+        const box = {x: 0.1, y: 0.1, w: 0.2, h: 0.2};
+        const first = placeOf(null, box, true);
+        expect(first).toEqual({x: 80, y: 80, size: 20});
+        expect(placeOf(null, box, false).x).toBe(20);
+        // It glides to the next place.
+        const second = placeOf(first, {x: 0.5, y: 0.5, w: 0.2, h: 0.2}, true);
+        expect(second).toEqual({x: 60, y: 60, size: 20});
+        expect(placeOf(second, null, true)).toEqual({x: 60, y: 60, size: 0});
+        expect(placeOf(null, null, true)).toEqual({x: 50, y: 50, size: 0});
     });
 
     test('one odd picture changes nothing, two do', () => {
@@ -201,7 +323,7 @@ describe('the camera in Studio', () => {
         const stream = {getTracks: () => [track], getVideoTracks: () => [track]};
         Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getUserMedia: jest.fn(() => Promise.resolve(stream))}});
         window.HTMLMediaElement.prototype.play = () => Promise.resolve();
-        eye.openEye.mockImplementation(() => Promise.resolve({look: () => picture(seesNow)}));
+        eye.openEye.mockImplementation(() => Promise.resolve({see: (video, wanted) => (typeof seesNow === 'function' ? seesNow(wanted) : {f: picture(seesNow)})}));
         monitor.isSerialMonitoring.mockReturnValue(true);
         monitor.writeSerialMonitor.mockReturnValue(Promise.resolve());
     });
@@ -223,7 +345,7 @@ describe('the camera in Studio', () => {
         expect(camera.status).toBe('on');
         expect(navigator.mediaDevices.getUserMedia.mock.calls[0][0].audio).toBe(false);
         tick(450);
-        expect(root.querySelector('aside [role="status"]').textContent).toBe('Thumbs up');
+        expect(root.querySelector('aside [role="status"]').textContent).toBe('Red card');
         expect(listening()).toBe(true);
     });
 
@@ -314,5 +436,58 @@ describe('the camera in Studio', () => {
         act(() => camera.stop());
         expect(taken[1][0]).toBe('empty');
         expect(taken[1][1]).toHaveLength(2);
+    });
+
+    test('a colour goes to the board with its place, and another look needs another AI', async () => {
+        let n = 0;
+        const ai = startKind(null, 'camera', () => `t${++n}`, 'colour');
+        seesNow = wanted => (wanted.some(t => t.id === 'green') ? {id: 'green', box: {x: 0.4, y: 0.4, w: 0.2, h: 0.2}} : {id: null});
+        render({ai, program: asks('green')});
+        await turnOn();
+        expect(eye.openEye.mock.calls[0][0]).toBe('colour');
+        tick(450);
+        expect(root.querySelector('aside [role="status"]').textContent).toBe('Green');
+        await boardSays(`TBAI1,Q,${cameraKey(ai.things, 'colour')}`);
+        expect(monitor.writeSerialMonitor.mock.calls).toEqual([['TBAI1,A,2,50,50,20\n']]);
+        seesNow = () => ({id: null});
+        tick(450);
+        expect(root.querySelector('aside [role="status"]').textContent).toBe('No colour');
+        render({ai: startKind(ai, 'camera', () => `t${++n}`, 'shape'), program: asks('circle')});
+        await settleDown();
+        expect(eye.openEye.mock.calls[1][0]).toBe('shape');
+    });
+
+    test('from a hand to a colour while the camera is on: the old bones are forgotten', async () => {
+        seesNow = () => ({f: new Array(HAND_FEATURES).fill(0.1), points: new Array(21).fill({x: 0.5, y: 0.5}), box: {x: 0.4, y: 0.4, w: 0.2, h: 0.2}});
+        render({view: 'ai', program: [], ai: startKind(null, 'camera', () => 'thumb', 'hand')});
+        await turnOn();
+        tick(450);
+        expect(root.querySelector('[data-saw="points"]')).not.toBeNull();
+        expect(camera.answer).toBe('unsure');
+        seesNow = () => ({id: 'red', box: {x: 0.4, y: 0.4, w: 0.2, h: 0.2}});
+        render({view: 'ai', program: [], ai: startKind(studio.ai, 'camera', () => 'x', 'colour')});
+        expect([camera.latest, camera.answer]).toEqual([null, null]);
+        await settleDown();
+        render(studio);
+        tick(450);
+        expect(root.querySelector('[data-saw="box"]')).not.toBeNull();
+        expect(camera.answer).toBe('red');
+    });
+
+    test('teaching a hand waits until there is one, and draws its bones', async () => {
+        const point = {x: 0.5, y: 0.5};
+        seesNow = () => ({f: null});
+        render({view: 'ai', program: [], ai: startKind(null, 'camera', () => 'thumb', 'hand')});
+        await turnOn();
+        act(() => teacher.record('thumb', 40));
+        tick(900);
+        expect(teacher.recording.got).toBe(0);
+        expect(root.textContent).toContain('Hold one hand in front of the camera.');
+        seesNow = () => ({f: new Array(HAND_FEATURES).fill(0.1), points: new Array(21).fill(point), box: {x: 0.4, y: 0.4, w: 0.2, h: 0.2}});
+        tick(900);
+        expect(teacher.recording.got).toBeGreaterThan(1);
+        expect(root.textContent).toContain('It sees your hand.');
+        // This jsdom cannot search for tags inside an svg.
+        expect(root.querySelector('[data-saw="points"]').innerHTML.match(/<circle/g)).toHaveLength(21);
     });
 });

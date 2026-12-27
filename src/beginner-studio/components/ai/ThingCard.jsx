@@ -25,7 +25,7 @@ const Boxes = ({K, count, live}) => (
 
 /**
  * One thing the AI learns: its name (click to change it), how many examples it has and the way to record more.
- * @param {object} props.recording {got, target} while this one is being recorded, else null
+ * @param {object} props.recording {got, target, wait} while this one is being recorded, else null
  * @param {boolean} props.next this is the one to teach now, so its button stands out
  */
 const ThingCard = ({K, thing, things, one, count, recording, canRecord, next, startNamed, onRename, onRecord, onStop, onClear, onRemove}) => {
@@ -63,7 +63,7 @@ const ThingCard = ({K, thing, things, one, count, recording, canRecord, next, st
     const enough = count >= NEED;
     let status = enough ? `✓ ${count} examples` : `${count} of ${NEED} examples`;
     if (recording) {
-        status = `● Recording ${recording.got} of ${recording.target}`;
+        status = recording.wait ? `Get ready: ${recording.wait}` : `● Recording ${recording.got} of ${recording.target}`;
     }
     return (
         <li

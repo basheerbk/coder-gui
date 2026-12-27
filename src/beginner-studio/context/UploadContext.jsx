@@ -23,7 +23,7 @@ const UploadProvider = ({children}) => {
     const [running, setRunning] = useState(null);
     const {uploadPython, connectBoard: pickBoard, updateBoard} = upload;
     const cloudOn = hasCloud(connections);
-    const aiUsed = usesAi(program) ? ai : null;
+    const aiUsed = usesAi(program, ai) ? ai : null;
     const cloudLive = useCloudLive({
         cloud,
         uploadPhase: upload.phase,
