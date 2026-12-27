@@ -1,7 +1,7 @@
-import {AI_LIMITS, aiProblem, aiSignature, sensorInputs, thingKeys, thingNameProblem} from '../../../src/beginner-studio/domain/ai/aiKinds';
+import {AI_LIMITS, aiProblem, aiSignature, nextThingName, sensorInputs, thingKeys, thingNameProblem} from '../../../src/beginner-studio/domain/ai/aiKinds';
 import {parseAiLine} from '../../../src/beginner-studio/domain/ai/aiLine';
 import {aiPythonUploadProblem, usesAi} from '../../../src/beginner-studio/domain/ai/aiPython';
-import {addTake, addThing, cleanAi, removeThing, renameThing, setKind} from '../../../src/beginner-studio/domain/ai/aiState';
+import {addTake, addThing, cleanAi, removeThing, renameThing, setKind, startKind} from '../../../src/beginner-studio/domain/ai/aiState';
 import {checkModel, classify, trainModel} from '../../../src/beginner-studio/domain/ai/knn';
 import {loadProject, saveProject} from '../../../src/beginner-studio/domain/autosave';
 import {keyTitles} from '../../../src/beginner-studio/domain/cloudPanel';
@@ -107,6 +107,37 @@ describe('what the AI can learn from', () => {
         ai = taughtMotion();
         expect(aiProblem(ai, MOTION)).toBeNull();
         expect(aiProblem(Object.assign({}, ai, {sig: 'motion:other'}), MOTION)).toMatch(/parts changed/);
+    });
+});
+
+describe('picking what to learn', () => {
+    const ids = () => {
+        let n = 0;
+        return () => `new-${++n}`;
+    };
+    const names = ai => ai.things.map(t => t.name);
+
+    test('has two things ready to teach', () => {
+        const ai = startKind(null, 'motion', ids());
+        expect(ai.things).toEqual([{id: 'new-1', name: 'Wave'}, {id: 'new-2', name: 'Circle'}]);
+        expect(startKind(ai, 'motion', ids())).toBe(ai);
+        expect(startKind(ai, 'nonsense', ids())).toBe(ai);
+    });
+
+    test('another kind swaps the example names, keeps typed ones, and keeps the ids', () => {
+        let ai = startKind(null, 'motion', ids());
+        ai = startKind(renameThing(ai, 'new-2', 'Dance'), 'sensors', ids());
+        expect(ai.things).toEqual([{id: 'new-1', name: 'Empty'}, {id: 'new-2', name: 'Dance'}]);
+        expect(names(startKind(addThing(null, 'a', 'Empty'), 'sensors', ids()))).toEqual(['Empty', 'Someone here']);
+        expect(names(startKind(addThing(null, 'a', 'Someone here'), 'motion', ids()))).toEqual(['Wave', 'Circle']);
+    });
+
+    test('a new thing never starts without a name', () => {
+        let ai = startKind(null, 'sensors', ids());
+        ai = addThing(ai, 'c', nextThingName('sensors', ai.things));
+        ai = addThing(ai, 'd', nextThingName('sensors', ai.things));
+        expect(names(ai)).toEqual(['Empty', 'Someone here', 'Moment 3', 'Moment 4']);
+        expect(nextThingName('motion', [{id: 'a', name: 'wave'}])).toBe('Circle');
     });
 });
 

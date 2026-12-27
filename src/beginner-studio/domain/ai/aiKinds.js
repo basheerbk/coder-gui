@@ -24,13 +24,15 @@ const AI_KINDS = [
     {
         id: 'motion',
         label: 'Motion',
+        one: 'move',
         event: true,
         blurb: 'Learns moves you make with the motion sensor, like a wave, a shake or a circle.',
-        examples: ['Wave', 'Circle']
+        examples: ['Wave', 'Circle', 'Shake', 'Tap']
     },
     {
         id: 'sensors',
         label: 'Sensors',
+        one: 'moment',
         event: false,
         blurb: 'Learns moments your sensors notice together, like an empty room or someone at the door.',
         examples: ['Empty', 'Someone here']
@@ -129,6 +131,19 @@ const thingNameProblem = (name, things, selfId) => {
     return null;
 };
 
+/**
+ * A name for the next thing of this kind, so a new one never starts empty: Empty, Someone here, then Moment 3.
+ * @param {string} kind motion | sensors
+ * @param {Array} things the ones it has
+ * @returns {string} a name none of them has
+ */
+const nextThingName = (kind, things) => {
+    const {examples, one} = kindById(kind) || AI_KINDS[0];
+    const word = one[0].toUpperCase() + one.slice(1);
+    const numbered = [1, 2, 3, 4, 5].map(n => `${word} ${things.length + n}`);
+    return examples.concat(numbered).find(name => !thingNameProblem(name, things));
+};
+
 /** Cloud reading key for a thing: ai_ plus its name in letters, digits and _. */
 const thingKeys = things => {
     const used = {};
@@ -206,6 +221,7 @@ export {
     featureCount,
     kindById,
     kindProblem,
+    nextThingName,
     sensorInputs,
     thingKeys,
     thingNameProblem

@@ -1,4 +1,4 @@
-import {AI_LIMITS, kindById, thingNameProblem} from './aiKinds';
+import {AI_KINDS, AI_LIMITS, kindById, nextThingName, thingNameProblem} from './aiKinds';
 
 const MAX_FEATURES = 64;
 
@@ -66,6 +66,35 @@ const setKind = (ai, kind) => {
     return Object.assign(emptyAi(kind), {things: ai ? ai.things : []});
 };
 
+/**
+ * Picks a kind and has two things ready to teach. Example names of the other kind (a "Wave" is nothing for the light
+ * sensor) are swapped; names the student typed stay. The ids stay too, because If blocks point to them.
+ * @param {object|null} ai project AI
+ * @param {string} kind motion | sensors
+ * @param {Function} makeId a new id for each thing that is added
+ * @returns {object} the AI, the same one when nothing changes
+ */
+const startKind = (ai, kind, makeId) => {
+    const next = setKind(ai, kind);
+    if (next === ai || !kindById(kind)) {
+        return next;
+    }
+    const others = AI_KINDS.filter(k => k.id !== kind).reduce((all, k) => all.concat(k.examples), []);
+    const mine = next.things.filter(t => others.indexOf(t.name) === -1);
+    const things = next.things.map(t => {
+        if (mine.indexOf(t) !== -1) {
+            return t;
+        }
+        const named = Object.assign({}, t, {name: nextThingName(kind, mine)});
+        mine.push(named);
+        return named;
+    });
+    while (things.length < AI_LIMITS.minThings) {
+        things.push({id: makeId(), name: nextThingName(kind, things)});
+    }
+    return withThings(next, things);
+};
+
 const addThing = (ai, id, name) => {
     const base = ai || emptyAi(null);
     if (base.things.length >= AI_LIMITS.maxThings || thingNameProblem(name, base.things)) {
@@ -125,4 +154,4 @@ const addTake = (ai, thingId, examples, sig) => {
     return Object.assign({}, ai, {samples: kept.concat(added), sig});
 };
 
-export {addTake, addThing, cleanAi, clearThing, emptyAi, removeThing, renameThing, setKind};
+export {addTake, addThing, cleanAi, clearThing, emptyAi, removeThing, renameThing, setKind, startKind};

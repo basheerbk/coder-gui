@@ -1,4 +1,4 @@
-import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 
 import {aiModelBytes, aiPythonUploadProblem, usesAi} from '../domain/ai/aiPython';
 import {cloudUploadProblem, hasCloud} from '../domain/cloud';
@@ -53,6 +53,13 @@ const UploadProvider = ({children}) => {
 
     // The recorder that was sent last, or null for the student's own program.
     const recorder = useRef(null);
+    // Whose upload the messages are about: the program's (gold button) or the recorder's (Edge AI page).
+    const [teaching, setTeaching] = useState(false);
+    useLayoutEffect(() => {
+        if (upload.phase === 'connecting' || upload.phase === 'uploading') {
+            setTeaching(Boolean(recorder.current));
+        }
+    }, [upload.phase]);
     // Getting the board ready was asked for here, not in the menu, so its error belongs to the gold button.
     const [asked, setAsked] = useState(false);
 
@@ -120,12 +127,13 @@ const UploadProvider = ({children}) => {
         handleUpload,
         getReady,
         readyFailed,
+        teaching,
         uploadRecorder,
         cloudLive,
         hasCode: Boolean(generatedCode),
         onBoard: Boolean(running) && running.code === generatedCode && running.ai === aiUsed
     }), [running, aiUsed, upload, message, log, cloudNote, aiNote, connectBoard, canSend, handleUpload,
-        getReady, readyFailed, uploadRecorder, cloudLive, generatedCode]);
+        getReady, readyFailed, teaching, uploadRecorder, cloudLive, generatedCode]);
 
     return (
         <UploadContext.Provider value={value}>

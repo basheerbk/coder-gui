@@ -57,6 +57,8 @@ const CSS = `
 .tb-step { padding: 0 16px 0 7px; font-size: 16px; }
 .tb-name { width: 190px; border: 1.5px solid transparent; }
 .tb-name:hover, .tb-name:focus { border-color: currentColor; outline: none; }
+.tb-thing-name { border: 1.5px solid var(--tb-tint); }
+.tb-thing-name:hover, .tb-thing-name:focus { border-color: currentColor; outline: none; }
 .tb-side { width: 300px; }
 .tb-chat { width: 330px; }
 .tb-lift { transition: transform .12s ease, border-color .12s ease; }

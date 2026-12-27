@@ -1,6 +1,6 @@
 import {useCallback, useMemo} from 'react';
 
-import {addTake, addThing, clearThing, emptyAi, removeThing, renameThing, setKind} from '../domain/ai/aiState';
+import {addTake, addThing, clearThing, emptyAi, removeThing, renameThing, startKind} from '../domain/ai/aiState';
 import {uid} from '../domain/ids';
 
 /** Edits to what the Edge AI knows. Each one is a single undo step. */
@@ -12,7 +12,7 @@ const useAiActions = setState => {
         });
     }, [setState]);
 
-    const setAiKind = useCallback(kind => update(ai => setKind(ai, kind)), [update]);
+    const setAiKind = useCallback(kind => update(ai => startKind(ai, kind, () => uid('thing'))), [update]);
     const addAiThing = useCallback(name => update(ai => addThing(ai, uid('thing'), name)), [update]);
     const renameAiThing = useCallback((id, name) => update(ai => renameThing(ai, id, name)), [update]);
     const removeAiThing = useCallback(id => update(ai => removeThing(ai, id)), [update]);

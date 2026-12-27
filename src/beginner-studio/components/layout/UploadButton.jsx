@@ -60,9 +60,12 @@ const Popover = ({K, tone, children, onClose}) => (
 const UploadButton = () => {
     const {K, setShowCloudSetup, view, setView, connections} = useStudio();
     const upload = useUpload();
-    const {phase, progress, connected, busy, onBoard, cloudNote, setCloudNote, aiNote, setAiNote} = upload;
-    const {canSend, handleUpload, getReady, readyFailed, prepare} = upload;
-    const installing = upload.update.phase === 'installing';
+    const {progress, connected, busy, onBoard, cloudNote, setCloudNote, aiNote, setAiNote} = upload;
+    // While the board is made ready to learn, the Edge AI page tells how it goes.
+    const phase = upload.teaching ? 'idle' : upload.phase;
+    const {canSend, handleUpload, getReady, prepare} = upload;
+    const readyFailed = !upload.teaching && upload.readyFailed;
+    const installing = !upload.teaching && upload.update.phase === 'installing';
     const noteAction = Object.assign(buttonStyle(K, 'primary', false, true), {marginTop: 10});
     const friendly = friendlyUpload(upload);
     const [showDone, setShowDone] = useState(false);
@@ -168,7 +171,7 @@ const UploadButton = () => {
 
     return (
         <div ref={box} style={{position: 'relative', display: 'flex', alignItems: 'center', gap: 6}}>
-            {busy ? (
+            {busy && !upload.teaching ? (
                 <span
                     className="tb-wide"
                     role="status"

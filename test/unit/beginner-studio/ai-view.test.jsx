@@ -11,7 +11,7 @@ import useAiRecorder from '../../../src/beginner-studio/hooks/useAiRecorder';
 jest.mock('../../../src/beginner-studio/context/StudioContext.jsx', () => ({useStudio: jest.fn()}));
 jest.mock('../../../src/beginner-studio/context/UploadContext.jsx', () => ({useUpload: jest.fn()}));
 jest.mock('../../../src/beginner-studio/hooks/useAiRecorder', () => jest.fn());
-jest.mock('../../../src/iot/hooks', () => ({useWidth: () => 1200}));
+jest.mock('../../../src/beginner-studio/components/projects/ProjectCard.jsx', () => ({template}) => template.name);
 
 const K = new Proxy({}, {get: () => '#888888'});
 const MPU = {id: 'mpu', moduleId: 'mpu6050', portId: 'I2C1', pin: '8'};
@@ -63,7 +63,11 @@ const render = overrides => {
         phase: 'idle',
         message: '',
         progress: null,
-        connectBoard: jest.fn(),
+        update: {phase: 'idle', message: '', progress: null},
+        teaching: false,
+        readyFailed: false,
+        prepare: jest.fn(),
+        getReady: jest.fn(),
         uploadRecorder: jest.fn()
     }, overrides && overrides.upload);
     recorder = Object.assign({
@@ -100,60 +104,119 @@ afterEach(() => {
     jest.clearAllMocks();
 });
 
+const card = name => root.querySelector(`[data-thing="${name}"]`);
+const inCard = (name, text) => [...card(name).querySelectorAll('button')].find(b => b.textContent.indexOf(text) === 0 || b.getAttribute('aria-label') === text);
+const nameOf = name => card(name).querySelector('input');
+const type = (input, value) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+});
+const lit = () => [...root.querySelectorAll('[data-answer="on"]')].map(e => e.textContent);
+
 describe('Edge AI page', () => {
     test('shows nothing on other pages', () => {
         render({studio: {view: 'build'}});
         expect(root.innerHTML).toBe('');
     });
 
-    test('starts by asking what to learn, and says which parts are missing', () => {
+    test('asks one thing first: what to learn', () => {
         render({studio: {connections: []}});
-        expect(root.textContent).toContain('What should it learn?');
-        expect(button('Motion').textContent).toContain('Needs the motion sensor');
+        expect(root.textContent).toContain('What should your board learn?');
+        expect(button('Motion').textContent).toContain('Studio adds the motion sensor for you');
         expect(button('Sensors').textContent).toContain('Needs a sensor on the board');
-        click(button('Motion'));
-        expect(studio.setAiKind).toHaveBeenCalledWith('motion');
+        expect(root.textContent).toContain('Magic Wand');
+        expect(root.querySelector('input')).toBeNull();
+        expect(root.textContent).not.toContain('Get your board ready');
     });
 
-    test('plugs the motion sensor in when asked', () => {
-        render({studio: {ai: twoThings(), connections: []}});
-        click(button('Plug it in for me'));
+    test('picking Motion also plugs the motion sensor in', () => {
+        render({studio: {connections: []}});
+        click(button('Motion'));
+        expect(studio.setAiKind).toHaveBeenCalledWith('motion');
         expect(studio.selectModule).toHaveBeenCalledWith('mpu6050');
         expect(studio.connectToPort).toHaveBeenCalledWith('I2C1');
     });
 
-    test('puts the recorder on a connected board, and only listens while it is free', () => {
-        render({studio: {ai: twoThings()}, recorder: {board: 'waiting'}});
-        expect(useAiRecorder.mock.calls[0][0]).toEqual(expect.objectContaining({active: true, kind: 'motion', sig: SIG, count: 24}));
-        click(button('Put the recorder on the board'));
-        expect(upload.uploadRecorder).toHaveBeenCalledWith('motion');
-        render({studio: {ai: twoThings()}, upload: {busy: true, message: 'Uploading 40%'}});
-        expect(useAiRecorder.mock.calls[useAiRecorder.mock.calls.length - 1][0].active).toBe(false);
-        expect(root.textContent).toContain('Uploading 40%');
+    test('Sensors without a sensor points to Build', () => {
+        render({studio: {ai: setKind(null, 'sensors'), connections: []}});
+        click(button('Open Build'));
+        expect(studio.setView).toHaveBeenCalledWith('build');
+        expect(studio.selectModule).not.toHaveBeenCalled();
     });
 
-    test('records the selected thing, up to the room it has left', () => {
+    test('one button connects the board and gets it ready to learn', () => {
+        render({studio: {ai: twoThings()}, upload: {connected: false}, recorder: {board: 'off'}});
+        expect(upload.prepare).toHaveBeenCalled();
+        expect(root.textContent).toContain('I2C1');
+        expect(root.textContent).toContain('USB JTAG');
+        expect(inCard('Wave', 'Record').disabled).toBe(true);
+        click(button('Connect my board'));
+        expect(upload.uploadRecorder).toHaveBeenCalledWith('motion');
+    });
+
+    test('listens only while the board is free', () => {
+        render({studio: {ai: twoThings()}, recorder: {board: 'waiting'}});
+        expect(useAiRecorder.mock.calls[0][0]).toEqual(expect.objectContaining({active: true, kind: 'motion', sig: SIG, count: 24}));
+        render({studio: {ai: twoThings()}, upload: {busy: true, phase: 'uploading', message: 'Sending your program 40%', progress: 40, teaching: true}});
+        expect(useAiRecorder.mock.calls[useAiRecorder.mock.calls.length - 1][0].active).toBe(false);
+        expect(root.textContent).toContain('Sending to your board…');
+        expect(button('Start teaching')).toBeUndefined();
+    });
+
+    test('a new board is made ready right here', () => {
+        render({studio: {ai: twoThings()}, recorder: {board: 'waiting'}, upload: {phase: 'error', teaching: true, message: 'This board does not have MicroPython yet.'}});
+        expect(root.querySelector('[role="alert"]').textContent).toContain('Your board is new to Studio');
+        click(button('Get my board ready'));
+        expect(upload.getReady).toHaveBeenCalled();
+    });
+
+    test('an error of the program is not shown as one of the recorder', () => {
+        render({studio: {ai: twoThings()}, recorder: {board: 'silent'}, upload: {phase: 'error', message: 'Your program stopped: NameError'}});
+        expect(root.querySelector('[role="alert"]')).toBeNull();
+        expect(button('Start teaching')).toBeDefined();
+    });
+
+    test('each thing has its own Record button, up to the room it has left', () => {
         render({studio: {ai: twoThings()}});
-        expect(root.textContent).toContain('Teach it “Wave”');
-        click(button('Record “Wave”'));
-        expect(recorder.record).toHaveBeenCalledWith('wave', 40);
+        click(inCard('Circle', 'Record'));
+        expect(recorder.record).toHaveBeenCalledWith('circle', 40);
         render({studio: {ai: twoThings()}, recorder: {recording: {thing: 'wave', got: 3, target: 10}}});
-        expect(root.textContent).toContain('● Recording 3 of 10');
-        click(button('Stop'));
+        expect(card('Wave').textContent).toContain('● Recording 3 of 10');
+        expect(card('Circle').textContent).toContain('0 of 10 examples');
+        expect(inCard('Circle', 'Record').disabled).toBe(true);
+        click(inCard('Wave', 'Stop'));
         expect(recorder.stop).toHaveBeenCalled();
     });
 
-    test('a thing just added is the next one to teach', () => {
+    test('a name is changed in place; a bad one says why and is not saved', () => {
         render({studio: {ai: twoThings()}});
-        const more = addThing(twoThings(), 'shake', 'Shake');
-        render({studio: {ai: more}});
-        expect(root.textContent).toContain('Teach it “Shake”');
+        const field = nameOf('Wave');
+        type(field, 'circle');
+        act(() => {
+            field.dispatchEvent(new FocusEvent('focusout', {bubbles: true}));
+            field.dispatchEvent(new FocusEvent('blur'));
+        });
+        expect(card('Wave').textContent).toContain('You already have “Circle”.');
+        expect(studio.renameAiThing).not.toHaveBeenCalled();
+        type(field, ' Punch ');
+        act(() => {
+            field.dispatchEvent(new FocusEvent('focusout', {bubbles: true}));
+            field.dispatchEvent(new FocusEvent('blur'));
+        });
+        expect(studio.renameAiThing).toHaveBeenCalledWith('wave', 'Punch');
+    });
+
+    test('adds a thing that already has a name', () => {
+        render({studio: {ai: twoThings()}});
+        click(button('+ Add a move'));
+        expect(studio.addAiThing).toHaveBeenCalledWith('Shake');
     });
 
     test('tries the taught AI on the latest move and adds it to the program', () => {
         render({studio: {ai: taught()}, recorder: {latest: {f: WAVE, at: Date.now()}}});
-        expect(root.textContent).toContain('Tested on examples it had not seen: 40 of 40 right');
-        expect(root.querySelector('[role="status"][aria-live]').textContent).toContain('Wave');
+        expect(root.textContent).toContain('it got 40 of 40 right');
+        expect(lit()).toEqual(['Wave']);
+        expect(root.querySelector('[role="status"][aria-live]').textContent).toBe('The AI thinks it is: Wave');
         click(button('Use it in my program'));
         expect(studio.addBlock).toHaveBeenCalledWith('if_then', {params: {sensor: 'aiAnswer', op: 'is', value: 'wave'}});
         expect(studio.setView).toHaveBeenCalledWith('code');
@@ -161,7 +224,14 @@ describe('Edge AI page', () => {
 
     test('a move from a while ago fades back to Nothing', () => {
         render({studio: {ai: taught()}, recorder: {latest: {f: CIRCLE, at: Date.now() - 10000}}});
-        expect(root.querySelector('[role="status"][aria-live]').textContent).toContain('Nothing');
+        expect(lit()).toEqual(['Nothing']);
+    });
+
+    test('what it learned can be used without a board', () => {
+        render({studio: {ai: taught()}, upload: {connected: false}, recorder: {board: 'off'}});
+        expect(lit()).toEqual([]);
+        expect(root.querySelector('[aria-current="step"]').getAttribute('aria-label')).toBe('Try it and use it');
+        expect(button('Use it in my program')).toBeDefined();
     });
 
     test('examples made with other parts must be cleared, with a way back', () => {
@@ -176,8 +246,23 @@ describe('Edge AI page', () => {
 
     test('removing a thing can be undone', () => {
         render({studio: {ai: twoThings()}});
-        click(button('Remove'));
+        click(inCard('Wave', 'Remove “Wave”'));
         expect(studio.removeAiThing).toHaveBeenCalledWith('wave');
         expect(root.textContent).toContain('Removed “Wave”.');
+        click(button('Undo'));
+        expect(studio.undo).toHaveBeenCalled();
+    });
+
+    test('changing the kind can be looked at and left again', () => {
+        render({studio: {ai: taught()}});
+        click(button('Change'));
+        expect(root.textContent).toContain('What should your board learn?');
+        click(button('Go back'));
+        expect(studio.setAiKind).not.toHaveBeenCalled();
+        expect(card('Wave')).not.toBeNull();
+        click(button('Change'));
+        click(button('Sensors'));
+        expect(studio.setAiKind).toHaveBeenCalledWith('sensors');
+        expect(root.textContent).toContain('Switched, so the old examples were cleared.');
     });
 });

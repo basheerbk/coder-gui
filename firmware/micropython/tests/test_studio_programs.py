@@ -2,6 +2,7 @@
 simulated board with TinkerBit firmware and the files Studio puts there: every built-in template, and
 projects with every part on every jack Studio lets it go into, must start, loop with the sensors
 both idle and triggered, and stop on Ctrl-C without any error."""
+import base64
 import json
 import os
 import re
@@ -189,3 +190,55 @@ def test_studio_edge_ai_recorder_streams_examples(make_board, kind, sig, n):
     assert len(example.split(",")) == 2 + n
     errors = [l for l in out.splitlines() if ERROR_LINE.search(l) and "KeyboardInterrupt" not in l]
     assert not errors, out[-1500:]
+
+
+@needs_node
+def test_edge_ai_from_the_first_example_to_the_light(make_board):
+    """The whole Edge AI path with one analog sensor: the recorder sends examples of low and high readings,
+    Studio learns them, and the program turns the light on for "high" only."""
+    part = os.environ.get("TB_TEACH_PART", "mq2")
+    wire = BOARD_MAP.JACKS["A1"]["pins"]["sig"]
+
+    def studio(*args):
+        out = subprocess.run([NODE, os.path.join(PROTO, "tools", "studio_teach.js"), part, "A1"] + list(args),
+                             cwd=REPO, capture_output=True, timeout=60)
+        assert out.returncode == 0, out.stderr.decode("utf-8", "replace")[-1500:]
+        return json.loads(out.stdout.decode("utf-8"))
+
+    b, h, files = start_board(make_board)
+    files["/lib/tbai.py"] = read("tbai.py")
+    files["/main.py"] = studio()["code"]
+    h.install_files(files)
+    b.time_scale = 0.02
+
+    def examples(level, n=2):
+        b.analog[wire] = level
+        h.read_until("TBAI1,F,", timeout=30)
+        h.read_until("TBAI1,F,", timeout=30)  # the first one can still hold the reading from before
+        rows = []
+        while len(rows) < n:
+            line = h.read_until("\r\n", timeout=30).decode("utf-8", "replace").strip()
+            if "TBAI1" not in line:
+                rows.append([float(x) for x in line.split(",")])
+            elif line.startswith("TBAI1,F,"):
+                rows.append([float(x) for x in line.split(",")[2:]])
+        return rows * 5  # one a second is slow in here, and ten are needed
+
+    b.analog[wire] = 300
+    h.soft_reset_run_main()
+    taught = [examples(300), examples(3500)]
+    h.write(b"\x03")
+    h.read_until(">>> ", timeout=5)
+    assert max(max(r) for r in taught[0]) < min(min(r) for r in taught[1])
+
+    made = studio(json.dumps(taught))
+    assert made["problem"] is None
+    h.enter_raw()
+    h.install_files({"/main.py": made["code"], "/ai_model.bin": base64.b64decode(made["model"])})
+    b.analog[wire] = 3400
+    h.soft_reset_run_main()
+    h.read_until("LED: ON", timeout=30)
+    b.analog[wire] = 350
+    h.read_until("LED: OFF", timeout=30)
+    h.write(b"\x03")
+    assert "Error" not in h.read_until(">>> ", timeout=5).decode("utf-8", "replace").replace("KeyboardInterrupt", "")
