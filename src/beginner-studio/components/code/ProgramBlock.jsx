@@ -209,32 +209,54 @@ const Slider = ({value, max, label, onChange}) => {
     );
 };
 
-/** A slider that a template linked to a sensor ("follows Knob"), with a way back to the slider. */
-const LinkedOrSlider = ({linked, linkedWord, values, value, max, label, onSlider, onUnlink}) => {
-    if (!linked) {
-        return <Slider value={value} max={max} label={label} onChange={onSlider} />;
+const SwitchButton = ({children, onClick}) => (
+    <button
+        type="button"
+        onClick={onClick}
+        style={{
+            border: '1px dashed rgba(255,255,255,0.6)',
+            background: 'transparent',
+            color: '#fff',
+            borderRadius: 999,
+            padding: '4px 10px',
+            fontSize: 13,
+            fontWeight: 700,
+            cursor: 'pointer'
+        }}
+    >
+        {children}
+    </button>
+);
+
+/**
+ * A number the student sets (`children`), or one that follows a sensor. A sensor that is not on the
+ * board any more counts as none, as in the program (scaled in pycodegen.js).
+ */
+const SetOrFollow = ({linked, words, back, values, onLink, children}) => {
+    const sources = values.filter(o => o.top || o.id === linked);
+    const source = sources.find(o => o.id === linked);
+    if (!source) {
+        return (
+            <React.Fragment>
+                {children}
+                {sources.length ? (
+                    <SwitchButton onClick={() => onLink(sources[0].id)}>{'use a sensor'}</SwitchButton>
+                ) : null}
+            </React.Fragment>
+        );
     }
-    const source = values.find(o => o.id === linked);
     return (
         <React.Fragment>
-            <Word>{linkedWord}</Word>
-            <Part>{source ? source.label : linked}</Part>
-            <button
-                type="button"
-                onClick={onUnlink}
-                style={{
-                    border: '1px dashed rgba(255,255,255,0.6)',
-                    background: 'transparent',
-                    color: '#fff',
-                    borderRadius: 999,
-                    padding: '4px 10px',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                }}
-            >
-                {'use a slider'}
-            </button>
+            <Word>{words}</Word>
+            {sources.length > 1 ? (
+                <Choice
+                    value={linked}
+                    label="Sensor to follow"
+                    options={sources.map(o => ({value: o.id, label: o.label}))}
+                    onChange={onLink}
+                />
+            ) : <Part>{source.label}</Part>}
+            <SwitchButton onClick={() => onLink('')}>{back}</SwitchButton>
         </React.Fragment>
     );
 };
@@ -419,16 +441,15 @@ const Sentence = ({block, meta, ctx}) => {
         return (
             <React.Fragment>
                 <Word>{'set'}</Word>{part}<Word>{'brightness'}</Word>
-                <LinkedOrSlider
+                <SetOrFollow
                     linked={p.brightnessVar}
-                    linkedWord="to follow"
+                    words="to follow"
+                    back="use a slider"
                     values={ctx.values}
-                    value={p.brightness}
-                    max={255}
-                    label="Brightness"
-                    onSlider={v => set({brightness: v})}
-                    onUnlink={() => set({brightnessVar: ''})}
-                />
+                    onLink={id => set({brightnessVar: id})}
+                >
+                    <Slider value={p.brightness} max={255} label="Brightness" onChange={v => set({brightness: v})} />
+                </SetOrFollow>
             </React.Fragment>
         );
     case 'blink':
@@ -518,17 +539,26 @@ const Sentence = ({block, meta, ctx}) => {
     case 'set_angle':
         return (
             <React.Fragment>
-                <Word>{'turn'}</Word>{part}<Word>{'to'}</Word>
-                <NumberField
-                    value={p.angle}
-                    fallback={90}
-                    min={0}
-                    max={180}
-                    integer
-                    label="Angle"
-                    onChange={v => set({angle: v})}
-                />
-                <Word>{'degrees'}</Word>
+                <Word>{'turn'}</Word>{part}
+                <SetOrFollow
+                    linked={p.angleVar}
+                    words="to follow"
+                    back="use a number"
+                    values={ctx.values}
+                    onLink={id => set({angleVar: id})}
+                >
+                    <Word>{'to'}</Word>
+                    <NumberField
+                        value={p.angle}
+                        fallback={90}
+                        min={0}
+                        max={180}
+                        integer
+                        label="Angle"
+                        onChange={v => set({angle: v})}
+                    />
+                    <Word>{'degrees'}</Word>
+                </SetOrFollow>
             </React.Fragment>
         );
     case 'motor_speed':
@@ -547,17 +577,16 @@ const Sentence = ({block, meta, ctx}) => {
                     options={[{value: 'forward', label: 'forward'}, {value: 'backward', label: 'backward'}]}
                     onChange={v => set({dir: v})}
                 />
-                {p.speedVar ? null : <Word>{'at'}</Word>}
-                <LinkedOrSlider
+                <SetOrFollow
                     linked={p.speedVar}
-                    linkedWord="with speed from"
+                    words="with speed from"
+                    back="use a slider"
                     values={ctx.values}
-                    value={p.speed}
-                    max={255}
-                    label="Speed"
-                    onSlider={v => set({speed: v})}
-                    onUnlink={() => set({speedVar: ''})}
-                />
+                    onLink={id => set({speedVar: id})}
+                >
+                    <Word>{'at'}</Word>
+                    <Slider value={p.speed} max={255} label="Speed" onChange={v => set({speed: v})} />
+                </SetOrFollow>
             </React.Fragment>
         );
     case 'motor_stop':
