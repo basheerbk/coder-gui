@@ -579,10 +579,10 @@ const AiPage = () => {
     const teachDone = things.length >= AI_LIMITS.minThings && things.every(t => (counts[t.id] || 0) >= AI_LIMITS.minExamples) && !stale;
 
     return (
-        <main aria-label="Teach moves" style={{flex: 1, minHeight: 0, overflow: 'auto', background: K.canvas}}>
+        <main aria-label="Edge AI" style={{flex: 1, minHeight: 0, overflow: 'auto', background: K.canvas}}>
             <div ref={wrapRef} style={{maxWidth: 1400, margin: '0 auto', padding: '16px 16px 40px'}}>
                 <div style={{margin: '0 2px 12px'}}>
-                    <h2 style={{fontSize: 18, fontWeight: 800, color: K.text, margin: 0}}>Teach moves</h2>
+                    <h2 style={{fontSize: 18, fontWeight: 800, color: K.text, margin: 0}}>Edge AI</h2>
                     <div style={{fontSize: 14, color: K.sub, marginTop: 2}}>
                         Teach your board to recognise things by showing it examples. It runs on the board itself, no internet needed.
                     </div>

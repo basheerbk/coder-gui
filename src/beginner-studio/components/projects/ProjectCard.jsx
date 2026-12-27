@@ -27,7 +27,7 @@ const ProjectCard = ({template, needs = false}) => {
     return (
         <button
             type="button"
-            className="tb-lift"
+            className="tb-lift tb-paper"
             onClick={() => loadTemplate(template.id)}
             style={{
                 display: 'flex',

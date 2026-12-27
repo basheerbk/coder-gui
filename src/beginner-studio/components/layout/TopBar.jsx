@@ -12,7 +12,7 @@ import AccountMenu from './AccountMenu.jsx';
 import UndoButtons from './UndoButtons.jsx';
 import UploadButton from './UploadButton.jsx';
 
-/** Status dot on the Phone button (TinkerBit Cloud): set up, connecting after an upload, needs help, online or offline. */
+/** Status dot on the IoT button (TinkerBit Cloud): set up, connecting after an upload, needs help, online or offline. */
 const cloudLook = (K, cloud, live) => {
     if (!cloud) {
         return {dot: K.orange, title: 'Finish connecting your phone'};
@@ -33,7 +33,7 @@ const cloudLook = (K, cloud, live) => {
     return {dot: K.dim, title: status ? `${name} is offline` : name};
 };
 
-/** Status dot on the Teach moves button (Edge AI): none until it is used, orange while it still needs teaching, green when ready. */
+/** Status dot on the Edge AI button: none until it is used, orange while it still needs teaching, green when ready. */
 const aiLook = (K, ai, connections) => {
     if (!ai || !ai.kind) {
         return {dot: null, title: 'Teach your board to recognise moves and moments'};
@@ -85,7 +85,7 @@ const Step = ({K, n, label, active, onClick}) => (
     </button>
 );
 
-/** The phone and teaching moves are extras: quiet, with a + until the project uses them. */
+/** IoT and Edge AI are extras: quiet, with a + until the project uses them. */
 const Extra = ({K, label, name, title, used, dot, blink, active, onClick}) => (
     <button
         type="button"
@@ -235,8 +235,8 @@ const TopBar = () => {
                     <UndoButtons />
                     <Extra
                         K={K}
-                        label="Phone"
-                        name={cloudPart ? `Phone: ${look.title}` : 'Phone: add it to this project'}
+                        label="IoT"
+                        name={cloudPart ? `IoT: ${look.title}` : 'IoT: add it to this project'}
                         title={cloudPart ? look.title : 'Send readings to your phone and control your board from it'}
                         used={cloudPart}
                         dot={look.dot}
@@ -246,8 +246,8 @@ const TopBar = () => {
                     />
                     <Extra
                         K={K}
-                        label="Teach moves"
-                        name={`Teach moves: ${smart.title}`}
+                        label="Edge AI"
+                        name={`Edge AI: ${smart.title}`}
                         title={smart.title}
                         used={Boolean(smart.dot)}
                         dot={smart.dot}

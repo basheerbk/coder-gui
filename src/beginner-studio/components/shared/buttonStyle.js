@@ -1,3 +1,5 @@
+import {fillOf} from '../../../lib/button-hover';
+
 /**
  * How every button in Studio looks. One gold button per screen is the next thing to do; `primary` is the
  * purple one of a dialog, `quiet` is for things a beginner can leave alone.
@@ -8,6 +10,15 @@ const FILLS = {
     danger: K => ({background: K.red, color: K.onAccent, borderColor: K.ink, boxShadow: K.shadowSmall}),
     secondary: K => ({background: K.panel, color: K.text, borderColor: K.ink, boxShadow: 'none'}),
     quiet: K => ({background: K.panel, color: K.text, borderColor: K.border, boxShadow: 'none'})
+};
+
+/** While the mouse is on it: [colour, outline]. */
+const HOVER = {
+    primary: K => [K.accentHover, K.ink],
+    gold: K => [K.goldHover, K.ink],
+    danger: K => [K.redHover, K.ink],
+    secondary: K => [K.lilac, K.ink],
+    quiet: K => [K.lilac, K.accent]
 };
 
 /**
@@ -34,6 +45,6 @@ const buttonStyle = (K, kind = 'secondary', disabled = false, small = false) => 
     whiteSpace: 'nowrap',
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.55 : 1
-}, (FILLS[kind] || FILLS.secondary)(K), disabled ? {boxShadow: 'none'} : null);
+}, (FILLS[kind] || FILLS.secondary)(K), fillOf(...(HOVER[kind] || HOVER.secondary)(K), K.drop), disabled ? {boxShadow: 'none'} : null);
 
 export default buttonStyle;

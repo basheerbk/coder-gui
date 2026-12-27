@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 
+import {useButtonHover} from '../lib/button-hover';
 import {errorText, isTransient} from '../lib/iot-api';
 
 import AccountPage from './components/AccountPage.jsx';
@@ -307,6 +308,7 @@ const BottomNav = ({K, state, route}) => {
 
 const App = () => {
     const [theme, setThemeState] = useState(readIotTheme);
+    useButtonHover(theme === 'dark');
     const K = iotTokens(theme);
     const route = useRoute();
     const [state, actions] = useCloudStore(route);

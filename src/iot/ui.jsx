@@ -1,6 +1,7 @@
 import React, {createContext, useContext} from 'react';
 
 import {fontFamily} from '../beginner-studio/domain/tokens';
+import {fillOf} from '../lib/button-hover';
 
 const ThemeContext = createContext(null);
 const useTheme = () => useContext(ThemeContext);
@@ -44,12 +45,14 @@ const Button = ({kind = 'default', disabled, style, children, ...rest}) => {
             background: K.accent,
             color: K.onAccent || '#fff',
             border: `2px solid ${ink(K)}`,
-            boxShadow: disabled ? 'none' : (K.shadowSmall || 'none')
+            boxShadow: disabled ? 'none' : (K.shadowSmall || 'none'),
+            hover: [K.accentHover, ink(K)]
         },
-        danger: {background: K.red, color: '#fff', border: `2px solid ${K.red}`},
+        danger: {background: K.red, color: '#fff', border: `2px solid ${K.red}`, hover: [K.redHover, ink(K)]},
         ghost: {background: 'transparent', color: K.accent, border: '2px solid transparent'},
-        default: {background: K.panel, color: K.text, border: `2px solid ${ink(K)}`}
+        default: {background: K.panel, color: K.text, border: `2px solid ${ink(K)}`, hover: [K.lilac, ink(K)]}
     }[kind];
+    const {hover, ...look} = palette;
     return (
         <button
             type="button"
@@ -64,7 +67,7 @@ const Button = ({kind = 'default', disabled, style, children, ...rest}) => {
                 fontFamily: bodyFont(K),
                 cursor: disabled ? 'not-allowed' : 'pointer',
                 opacity: disabled ? 0.55 : 1
-            }, palette, style)}
+            }, look, hover ? fillOf(...hover, K.drop) : null, style)}
         >
             {children}
         </button>

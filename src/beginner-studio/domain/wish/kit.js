@@ -115,8 +115,8 @@ THE PHONE AND THE INTERNET (IoT)
 
 ABOUT STUDIO, for questions
 - Two steps at the top: Build (parts and jacks) and Code (blocks). The gold button at the top right, "Put it on my board", says what to plug in, connects the board by USB, gets a new board ready and sends the program.
-- "Phone" at the top (TinkerBit Cloud): choose the 2.4 GHz WiFi, put the program on the board, then open the page on the phone.
-- "Teach moves" at the top (Edge AI): the board learns moves such as a shake or a wave with the motion sensor. You cannot build that; send the student to that button.
+- "IoT" at the top (TinkerBit Cloud): choose the 2.4 GHz WiFi, put the program on the board, then open the page on the phone.
+- "Edge AI" at the top: the board learns moves such as a shake or a wave with the motion sensor. You cannot build that; send the student to that button.
 - "Show code" in the Code step shows the program as MicroPython. Students cannot type code yet.
 - "My projects" keeps the projects and saves one to a file.
 

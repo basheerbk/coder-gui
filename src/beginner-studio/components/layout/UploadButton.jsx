@@ -223,7 +223,7 @@ const UploadButton = () => {
                         }}
                         style={noteAction}
                     >
-                        Connect my phone
+                        Open IoT
                     </button>
                 </Popover>
             ) : null}
@@ -246,7 +246,7 @@ const UploadButton = () => {
                         }}
                         style={noteAction}
                     >
-                        Open Teach moves
+                        Open Edge AI
                     </button>
                 </Popover>
             ) : null}

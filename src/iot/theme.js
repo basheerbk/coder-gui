@@ -12,6 +12,7 @@ const FONT_MONO = '\'JetBrains Mono\', ui-monospace, monospace';
 
 const shared = {
     gold: '#F2B33D',
+    goldHover: '#FFC65C',
     onGold: '#1D1140',
     fontBody: FONT_BODY,
     fontDisplay: FONT_DISPLAY,
@@ -31,6 +32,7 @@ const light = Object.assign({}, shared, {
     dim: '#5C5675',
     muted: '#6B6585',
     accent: '#5B2BD1',
+    accentHover: '#4B22B0',
     onAccent: '#FFFFFF',
     ink: '#1D1140',
     lilac: '#F4F0FF',
@@ -40,11 +42,13 @@ const light = Object.assign({}, shared, {
     orange: '#B45309',
     orangeSoft: '#FEF3C7',
     red: '#B42318',
+    redHover: '#8F1A12',
     redSoft: '#FEE4E2',
     cyan: '#0E7490',
     offSoft: '#EEEAF7',
     shadow: '4px 4px 0 #1D1140',
-    shadowSmall: '3px 3px 0 #1D1140'
+    shadowSmall: '3px 3px 0 #1D1140',
+    drop: '#1D1140'
 });
 
 const dark = Object.assign({}, shared, {
@@ -60,6 +64,7 @@ const dark = Object.assign({}, shared, {
     dim: '#BCB1E3',
     muted: '#A196CC',
     accent: '#B9A6F5',
+    accentHover: '#CFC1FA',
     onAccent: '#1D1140',
     ink: '#8F7BEA',
     lilac: '#2B2054',
@@ -69,11 +74,13 @@ const dark = Object.assign({}, shared, {
     orange: '#FBBF24',
     orangeSoft: '#43300A',
     red: '#F87171',
+    redHover: '#FCA5A5',
     redSoft: '#4A1717',
     cyan: '#67E8F9',
     offSoft: '#2B2054',
     shadow: '4px 4px 0 #0A0618',
-    shadowSmall: '3px 3px 0 #0A0618'
+    shadowSmall: '3px 3px 0 #0A0618',
+    drop: '#0A0618'
 });
 
 const THEME_KEY = 'tb_cloud_theme';

@@ -62,6 +62,7 @@ const ProjectLibraryModal = () => {
                         <button
                             key={f.id}
                             type="button"
+                            className={active ? undefined : 'tb-paper'}
                             aria-pressed={active}
                             onClick={() => setFilter(f.id)}
                             style={{

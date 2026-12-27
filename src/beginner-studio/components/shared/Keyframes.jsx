@@ -1,5 +1,6 @@
 import React, {useEffect} from 'react';
 
+import {useButtonHover} from '../../../lib/button-hover';
 import {useStudio} from '../../context/StudioContext.jsx';
 
 const CSS = `
@@ -58,8 +59,8 @@ const CSS = `
 .tb-name:hover, .tb-name:focus { border-color: currentColor; outline: none; }
 .tb-side { width: 300px; }
 .tb-chat { width: 330px; }
-.tb-lift { transition: transform .12s ease; }
-.tb-lift:hover { transform: translateY(-2px); }
+.tb-lift { transition: transform .12s ease, border-color .12s ease; }
+.tb-lift:not(:disabled):hover { transform: translateY(-2px); }
 .tb-quiet { opacity: 0; transition: opacity .12s ease; }
 .tb-port:hover .tb-quiet { opacity: 1; }
 .tb-unplug { opacity: 0; transition: opacity .12s ease; }
@@ -111,6 +112,8 @@ const Keyframes = () => {
         document.body.style.background = K.bg;
         document.documentElement.style.colorScheme = theme;
     }, [K.bg, theme]);
+
+    useButtonHover(theme === 'dark');
 
     return null;
 };

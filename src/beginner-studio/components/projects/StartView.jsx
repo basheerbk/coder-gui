@@ -14,6 +14,7 @@ const SHOWN = 3;
 const PartTile = ({mod, on, onToggle, K}) => (
     <button
         type="button"
+        className="tb-paper"
         role="checkbox"
         aria-checked={on}
         title={mod.description}

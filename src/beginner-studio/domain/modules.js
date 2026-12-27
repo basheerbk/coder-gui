@@ -401,7 +401,7 @@ const MODULES = [
     {
         id: 'cloud',
         name: 'TinkerBit Cloud',
-        tech: 'Your phone, over WiFi',
+        tech: 'IoT: your phone, over WiFi',
         signal: 'digital',
         dir: 'out',
         category: 'cloud',

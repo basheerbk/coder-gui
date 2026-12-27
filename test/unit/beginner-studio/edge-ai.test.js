@@ -103,7 +103,7 @@ describe('what the AI can learn from', () => {
         let ai = addThing(setKind(null, 'motion'), 'wave', 'Wave');
         expect(aiProblem(ai, MOTION)).toMatch(/at least 2 things/);
         ai = addThing(ai, 'circle', 'Circle');
-        expect(aiProblem(ai, MOTION)).toBe('Record 10 more examples of “Wave” under Teach moves.');
+        expect(aiProblem(ai, MOTION)).toBe('Record 10 more examples of “Wave” in Edge AI.');
         ai = taughtMotion();
         expect(aiProblem(ai, MOTION)).toBeNull();
         expect(aiProblem(Object.assign({}, ai, {sig: 'motion:other'}), MOTION)).toMatch(/parts changed/);

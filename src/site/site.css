@@ -162,6 +162,9 @@ input:focus-visible {
 
 .tb-btn:hover {
   color: var(--tb-ink);
+  background: var(--tb-gold-hover);
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--tb-ink);
 }
 
 .tb-btn:active {
@@ -171,12 +174,18 @@ input:focus-visible {
 
 .tb-btn:disabled {
   cursor: progress;
+  background: var(--tb-gold);
+  transform: none;
+  box-shadow: var(--tb-shadow-btn);
   opacity: 0.75;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tb-btn {
+  .tb-btn,
+  .tb-btn:hover,
+  .tb-btn:active {
     transition: none;
+    transform: none;
   }
 }
 

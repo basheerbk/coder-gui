@@ -254,7 +254,7 @@ const CloudPanel = ({K, w, step, error, cloudLive}) => {
         <div style={{display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start', maxWidth: 1040, margin: '0 auto'}}>
             <div style={{flex: '1 1 460px', maxWidth: 640, minWidth: 0, display: 'grid', gap: 14}}>
                 <div>
-                    <h2 style={{margin: 0, fontFamily: K.fontDisplay, fontSize: 30, fontWeight: 700, letterSpacing: '-0.01em', color: K.text}}>Cloud</h2>
+                    <h2 style={{margin: 0, fontFamily: K.fontDisplay, fontSize: 30, fontWeight: 700, letterSpacing: '-0.01em', color: K.text}}>IoT</h2>
                     <div style={{fontSize: 16, color: K.sub, marginTop: 4}}>
                         Your phone can see this board’s readings and control it, over WiFi.
                     </div>
@@ -397,7 +397,7 @@ const CloudView = () => {
 
     return (
         <main
-            aria-label="Cloud"
+            aria-label="IoT"
             style={{flex: 1, minHeight: 0, overflow: 'auto', background: K.bg, color: K.text, fontFamily: K.fontBody}}
         >
             {content ? (

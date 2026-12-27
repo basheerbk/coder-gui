@@ -21,7 +21,7 @@ const PartStep = ({onClose}) => {
         <div>
             <h3 style={s.title}>Use this project with your phone</h3>
             <p style={s.lead}>
-                Your board sends its readings to your phone and takes orders from it, over WiFi.
+                With IoT, your board sends its readings to your phone and takes orders from it, over WiFi.
             </p>
             {ble ? (
                 <Note
@@ -40,7 +40,7 @@ const PartStep = ({onClose}) => {
                 <Button K={K} onClick={onClose}>Not now</Button>
                 <Spacer />
                 <Button K={K} kind="primary" disabled={Boolean(ble)} onClick={() => selectModule('cloud')}>
-                    Add phone
+                    Add IoT
                 </Button>
             </Footer>
         </div>

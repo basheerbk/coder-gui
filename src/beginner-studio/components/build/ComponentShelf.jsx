@@ -32,6 +32,7 @@ const unavailableReason = (mod, cloudOn, bleOn) => {
 const FilterPill = ({active, label, title, onClick, K}) => (
     <button
         type="button"
+        className={active ? undefined : 'tb-paper'}
         title={title}
         aria-pressed={active}
         onClick={onClick}
@@ -125,7 +126,7 @@ const PartRow = ({mod, count, unavailable, selected, onSelect, K}) => {
     return (
         <button
             type="button"
-            className="tb-lift"
+            className="tb-lift tb-paper"
             aria-pressed={selected}
             aria-label={`${mod.name}: ${tip}`}
             title={tip}

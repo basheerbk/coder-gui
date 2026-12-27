@@ -99,7 +99,7 @@ const BlockPalette = () => {
     if (smart) {
         groups.push({
             key: 'ai',
-            mod: {id: 'ai', name: 'Teach moves'},
+            mod: {id: 'ai', name: 'Edge AI'},
             buttons: [{
                 key: 'ai_if',
                 meta: Object.assign(paletteChipMeta('if_then', {label: 'If the AI thinks it is…'}), {iconId: 'ai'}),
