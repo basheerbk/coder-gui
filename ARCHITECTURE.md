@@ -538,7 +538,7 @@ flowchart LR
 - 8.3 MB of Python heap is free.
 - RESET, a pulled cable and a board stuck in install mode all work.
 
-Still open: the jacks with real modules, Cloud (memory and 24-hour stability), Edge AI, and macOS, ChromeOS and Linux. The migration notes are in [MIGRATION_EDGE_CASES.md](firmware/micropython/MIGRATION_EDGE_CASES.md).
+Still open: the jacks with real modules, Cloud (memory and 24-hour stability), Edge AI with Motion and Sensors, most things its camera can look for, and macOS, ChromeOS and Linux. The migration notes are in [MIGRATION_EDGE_CASES.md](firmware/micropython/MIGRATION_EDGE_CASES.md).
 
 **Tests.**
 
