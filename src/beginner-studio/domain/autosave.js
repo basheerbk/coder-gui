@@ -4,11 +4,15 @@
  * keys (state.cloud only holds ids and names).
  *
  * Every project has a place of its own, so two open tabs with different projects never overwrite each
- * other; a tab that finds its project changed by another one goes on with a copy (apart). Until December 2026 there was one project per account (FIRST): it is taken over as it is, and
- * the old copy stays where it was.
+ * other; a tab that finds its project changed by another one goes on with a copy (apart). Until December 2026 there
+ * was one project per account (FIRST): it is taken over as it is, and the old copy stays where it was.
+ *
+ * The account has a copy of them for other computers: account/sync.js.
  */
+import {forgetLinks, markGone} from './account/links';
 import {cleanAi} from './ai/aiState';
 import board from './board';
+import {accountOf, isObject, parse, put, storage} from './browserStorage';
 import {moduleById} from './modules';
 import {moveFromOlderBoard} from './olderBoard';
 import {portById} from './ports';
@@ -27,7 +31,6 @@ const OLDER_BOARD = 'maker-esp32';
 const FILE_APP = 'TinkerBit Studio';
 const FILE_MAX = 5 * 1024 * 1024;
 
-const accountOf = email => String(email || 'local').toLowerCase();
 const firstKey = email => `${FIRST}:${accountOf(email)}`;
 // The last project of the older board as it was: moving it can leave parts out.
 const olderKey = email => `${FIRST}_old:${accountOf(email)}`;
@@ -41,33 +44,15 @@ const seen = {};
 
 const newProjectId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
-const storage = () => {
-    try {
-        return window.localStorage;
-    } catch (err) {
-        return null;
-    }
+// Who wants to know that a project was saved or deleted here (hooks/useAccountProjects.js).
+let watchers = [];
+const watchProjects = watcher => {
+    watchers = watchers.concat([watcher]);
+    return () => {
+        watchers = watchers.filter(w => w !== watcher);
+    };
 };
-
-const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
-
-const parse = text => {
-    try {
-        const data = JSON.parse(text || 'null');
-        return isObject(data) ? data : null;
-    } catch (err) {
-        return null;
-    }
-};
-
-const put = (s, key, text) => {
-    try {
-        s.setItem(key, text);
-        return true;
-    } catch (err) {
-        return false;
-    }
-};
+const tellWatchers = () => watchers.forEach(watcher => watcher());
 
 const cleanConnections = list => (Array.isArray(list) ? list : []).filter(c =>
     isObject(c) && typeof c.id === 'string' && typeof c.moduleId === 'string' && typeof c.portId === 'string');
@@ -234,6 +219,7 @@ const saveProject = (email, state) => {
         }));
         seen[key] = savedAt;
         setLast(s, email, id);
+        tellWatchers();
         return true;
     } catch (err) {
         return false;
@@ -301,11 +287,41 @@ const listProjects = email => {
     }
 };
 
-const deleteProject = (email, id) => {
+/** The places of the account's projects that this Studio can read. */
+const storedIds = email => {
+    const s = storage();
+    if (!s) {
+        return [];
+    }
+    const prefix = savedPrefix(email);
+    return keysOf(s).filter(key => String(key).indexOf(prefix) === 0 && readable(parse(s.getItem(key))))
+        .map(key => key.slice(prefix.length));
+};
+
+/** A project as it is stored, or null. */
+const storedProject = (email, id) => {
+    const s = storage();
+    const data = s && parse(s.getItem(savedKey(email, id)));
+    return readable(data) ? data : null;
+};
+
+/** Stores what came from the account. False when the browser has no room. */
+const putStored = (email, id, data) => {
+    const s = storage();
+    return Boolean(s) && put(s, savedKey(email, id), JSON.stringify(data));
+};
+
+const removeStored = (email, id) => {
     const s = storage();
     if (s) {
         s.removeItem(savedKey(email, id));
     }
+};
+
+const deleteProject = (email, id) => {
+    removeStored(email, id);
+    markGone(email, id);
+    tellWatchers();
 };
 
 /** Removes everything of this account's projects from the browser. */
@@ -318,6 +334,8 @@ const forgetProject = email => {
         keysOf(s).filter(key => String(key).indexOf(savedPrefix(email)) === 0)
             .forEach(key => s.removeItem(key));
         [firstKey, olderKey, lastKey, boxKey].forEach(key => s.removeItem(key(email)));
+        // Only this computer forgets them; the account keeps its copies.
+        forgetLinks(email);
     } catch (err) {
         // nothing to clean up
     }
@@ -412,8 +430,13 @@ export {
     newProjectId,
     openProject,
     projectFile,
+    putStored,
     readBox,
     readProjectFile,
+    removeStored,
     saveProject,
+    storedIds,
+    storedProject,
+    watchProjects,
     writeBox
 };

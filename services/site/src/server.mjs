@@ -1,5 +1,5 @@
 /**
- * The part of www.tinkerbit.io that is not files: sign-in, the waitlist, the AI and who may open which page.
+ * The part of www.tinkerbit.io that is not files: sign-in, projects, the waitlist, the AI and who may open which page.
  * nginx sends the files (deploy/nginx-site.conf) and asks this service about everything else. For a
  * page the answer is "X-Accel-Redirect": nginx then sends that file.
  */
@@ -9,6 +9,7 @@ import authCallback from '../../../api/auth/callback.mjs';
 import authGoogle from '../../../api/auth/google.mjs';
 import authLogout from '../../../api/auth/logout.mjs';
 import authMe from '../../../api/auth/me.mjs';
+import projects from '../../../api/projects.mjs';
 import waitlist from '../../../api/waitlist.mjs';
 import waitlistExport from '../../../api/waitlist-export.mjs';
 import wish from '../../../api/wish.mjs';
@@ -19,6 +20,7 @@ const API = {
     '/api/auth/callback': authCallback,
     '/api/auth/logout': authLogout,
     '/api/auth/me': authMe,
+    '/api/projects': projects,
     '/api/waitlist': waitlist,
     '/api/waitlist-export': waitlistExport,
     '/api/wish': wish

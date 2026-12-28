@@ -13,6 +13,7 @@ import {
 } from '../domain/autosave';
 import {playConnect} from '../domain/sound';
 import {templateById} from '../domain/templates';
+import isUntouched from '../domain/untouched';
 
 /** What every project starts with; the rest of the studio state (theme, panels) stays as it is. */
 const blank = () => ({
@@ -45,17 +46,6 @@ const freeName = (email, name) => {
         free = `${name} ${n}`;
     }
     return free;
-};
-
-const plugs = connections => connections.map(c => [c.id, c.moduleId, c.portId]);
-const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Is it a ready-made project just as it comes? Then there is nothing of the student's in it. */
-const isUntouched = state => {
-    const tpl = state.activeTemplateId && !state.cloud ? templateById(state.activeTemplateId) : null;
-    return Boolean(tpl) && state.projectName.replace(/ \d+$/, '') === tpl.name.replace(/ \d+$/, '') &&
-        alike(plugs(state.connections), plugs(tpl.connections)) && alike(state.program, tpl.program) &&
-        alike(state.ai, cleanAi(tpl.ai));
 };
 
 const NOT_SAVED = name => `This browser has no room to save “${name}”. Open the other project anyway? “${name}” will be gone.\n\n` +

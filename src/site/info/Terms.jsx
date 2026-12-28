@@ -42,7 +42,7 @@ const Terms = () => (
         <h2>Your account and your projects</h2>
         <ul>
             <li>You sign in with your own Google account. You’re responsible for what happens under it.</li>
-            <li>Your projects belong to you. They’re saved in your browser, so keep a copy of what matters to you.</li>
+            <li>Your projects belong to you. We save them in your account, but keep a copy of what matters to you: “My projects” saves one to a file.</li>
             <li>
                 What you send to TinkerBit Cloud stays yours. We only use it to run the service for you, as{' '}
                 <a href="/privacy">Privacy</a> explains.

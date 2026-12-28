@@ -329,6 +329,7 @@ flowchart LR
 | [modules.js](src/beginner-studio/domain/modules.js) | Catalog: parts and their blocks |
 | [board.js](src/beginner-studio/domain/board.js) | Everything about the board: jacks, GPIO, the parts that work, hint words, chip, firmware, drawing. The drawing comes from `module-test/components/` (`node module-test/tools/export-studio-art.mjs`); its positions were measured from a picture of the board and are all in [s3-layout.js](module-test/components/s3-layout.js) |
 | [autosave.js](src/beginner-studio/domain/autosave.js) | Saves the project in the browser (`tb_beginner_project:<account>`), with the board's id. A project without that id, or with `maker-esp32`, is for the older board: it is moved, and kept as it was under `tb_beginner_project_old:<account>`. Nothing in Studio opens that copy yet. Signing out with "This is a shared computer" ticked removes both |
+| [account/](src/beginner-studio/domain/account/), [useAccountProjects.js](src/beginner-studio/hooks/useAccountProjects.js) | The copy of the projects in the account (`/api/projects`, [lib/projects](lib/projects/)), for other computers. Sent 4 seconds after the last change; the browser stays the first place, so Studio works offline. `sync.js` never loses work: a project changed on two computers stays twice (“… (other computer)”), and one that was deleted elsewhere only goes when nothing was changed here. `content.js` leaves out the WiFi name, the email address and what the camera learned. The local dev server has an account of its own in `.dev-data`: a second browser is like another computer |
 | [olderBoard.js](src/beginner-studio/domain/olderBoard.js) | Moves a project of the older board: which parts stay, get another jack, or are taken out with their blocks. [MovedProjectDialog.jsx](src/beginner-studio/components/layout/MovedProjectDialog.jsx) tells the student |
 | [ports.js](src/beginner-studio/domain/ports.js) | What fits where, `pickPortForModule`, hints, where each jack is on screen |
 | [tree.js](src/beginner-studio/domain/tree.js) | Append, nest, delete blocks |
@@ -588,7 +589,7 @@ Still open: the jacks with real modules, Cloud (memory and 24-hour stability), E
 - The firmware's library API (2) must match the page.  
 - TinkerBit firmware: 1.74 MB, with 17 % of the app partition left for growth.  
 - Advanced's Arduino compile: payload max 128 KB; compile timeout 3 minutes; only Uno, ESP32, and ESP32-S3 FQBNs.  
-- Projects are not saved to the cloud. TinkerBit Cloud stores board data only.  
+- Projects are saved in the browser and in the account (4.3). What the camera learned stays in the browser, so it has to be shown again on another computer.  
 - Cloud: 2.4 GHz WPA2-Personal or open WiFi only (no captive portals or Enterprise); readings every 5 s at most; 6 controls per board (`switch1..4`, `slider1..2`).  
 - Upload needs a secure context (HTTPS or localhost) and a Chromium browser.  
 - Edge AI: 2–4 things, 10–40 examples each, names up to 16 letters; up to 8 for camera looks that need no examples. The camera works only with Studio open and the cable in. Text is English in big printed letters; shapes need a plain background; colours change with the light. The recorder replaces the student's program until the next Upload. Sound is not a kind yet.

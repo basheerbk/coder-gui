@@ -55,8 +55,9 @@ const GROUPS = [
                 'No, you stack blocks. If you’re curious, “Show code” shows the same program in MicroPython. You can’t ' +
                 'type your own code in Studio yet.'],
             ['Where are my projects saved?',
-                'In the browser on the computer you used. To back one up or take it to another computer, open “My ' +
-                'projects” and save it to a file.'],
+                'In your account, and in the browser on the computer you used. Sign in on another computer and they are ' +
+                'there. Only what the camera learned stays behind, so show it again there. You can also save a project ' +
+                'to a file: open “My projects”.'],
             ['Why do I sign in with Google?', <React.Fragment key="a">
                 So that your boards in TinkerBit Cloud belong to you and nobody else. <a href="/privacy">Privacy</a>{' '}
                 explains what we keep.

@@ -30,7 +30,7 @@ const App = () => (
                     In short: if you ask to hear when kits ship, we keep your email address. If you agree, we also look at how
                     you use this website so we can make it better. Ask us any time and we’ll delete your details.
                 </p>
-                <p className="privacy-updated">Last updated: 27 December 2026</p>
+                <p className="privacy-updated">Last updated: 28 December 2026</p>
 
                 <h2>Who this website is for</h2>
                 <p>
@@ -77,6 +77,20 @@ const App = () => (
                     visits to your Google account while you’re signed in, so we can help if something goes wrong.
                 </p>
 
+                <h2 id="projects">Your projects</h2>
+                <p>
+                    We save your projects in your account, so that you find them on any computer: the project’s name,
+                    its parts and blocks, the numbers Edge AI learned from sensors, and which of your Cloud boards it
+                    uses. Your WiFi name and password stay on your computer, and so does what the camera learned.
+                </p>
+                <p>
+                    They are on our own server in Mumbai, India, under a code made from your Google account number. We
+                    don’t look at them unless you ask us for help. When you delete a project under “My projects”, it’s
+                    removed from our server straight away; we only keep its number for a while, so your other computers
+                    delete it too. A copy also stays in the browser of each computer you use, until you delete the
+                    project or tick “This is a shared computer” when you sign out.
+                </p>
+
                 <h2>TinkerBit Cloud (connecting boards to WiFi)</h2>
                 <p>
                     Cloud is in a small pilot. When you connect a board, we keep under your account: the board’s name,
@@ -118,8 +132,8 @@ const App = () => (
                     Edge AI can use your camera. It starts only when you turn it on. Your computer looks for things in
                     each picture, such as a hand, a colour or a word, and forgets the picture at once: no picture is
                     saved or sent to us or anyone else. It does not work out who someone is. When you teach it
-                    something, the picture becomes numbers that stay in your project, on your computer. They cannot be
-                    turned back into the picture.
+                    something, the picture becomes numbers that stay on that computer: they don’t go to your account either.
+                    They cannot be turned back into the picture.
                 </p>
 
                 <h2>Keeping the website running</h2>

@@ -23,6 +23,7 @@ const linkProxy = {
     secure: false
 };
 
+const {addProjectRoutes} = require('./tools/projects-dev-server');
 const {addWishRoutes} = require('./tools/wish-dev-server');
 const {pageHtml, siteFacts} = require('./tools/site-html');
 
@@ -68,7 +69,10 @@ const base = {
         injectClient: false,
         injectHot: false,
         // Studio's wish box with a test AI, on this computer only.
-        before: app => addWishRoutes(app),
+        before: app => {
+            addWishRoutes(app);
+            addProjectRoutes(app);
+        },
         historyApiFallback: {
             rewrites: [
                 {from: /^\/ide\/?$/, to: '/ide.html'},

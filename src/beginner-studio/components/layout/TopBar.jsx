@@ -1,10 +1,10 @@
-import React from 'react';
+import React, {useMemo} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {aiProblem} from '../../domain/ai/aiKinds';
 import {aiPythonUploadProblem, usesAi} from '../../domain/ai/aiPython';
-import {isEmptyProject} from '../../domain/autosave';
+import {isEmptyProject, listProjects} from '../../domain/autosave';
 import {hasCloud} from '../../domain/cloud';
 import {canLeave} from '../../../iot/router';
 import buttonStyle from '../shared/buttonStyle';
@@ -139,12 +139,15 @@ const Logo = ({K}) => (
 
 const TopBar = () => {
     const studio = useStudio();
-    const {view, setView, projectName, setProjectName, connections, program, setShowMyProjects, K, cloud, ai, setShowCloudSetup} = studio;
+    const {view, setView, projectName, setProjectName, connections, program, setShowMyProjects, K, cloud, ai, setShowCloudSetup, user, projectId, account, openSaved} = studio;
     const cloudPart = hasCloud(connections);
     const {cloudLive, busy} = useUpload();
     const look = cloudLook(K, cloud, cloudLive);
     const smart = aiLook(K, ai, connections, program);
     const starting = view === 'start';
+    const empty = isEmptyProject(studio);
+    // On a new computer the account's projects arrive a moment later: the one used last is one click away.
+    const last = useMemo(() => (starting && empty ? listProjects(user && user.email)[0] : null), [starting, empty, user, projectId, account.version]);
 
     // The Cloud page may hold an unsaved change.
     const go = then => () => {
@@ -181,7 +184,12 @@ const TopBar = () => {
                 {starting ? <span style={{fontFamily: K.fontDisplay, fontSize: 20, fontWeight: 700}}>{'TinkerBit'}</span> : null}
             </button>
             {starting ? <div style={{flex: 1}} /> : null}
-            {starting && !isEmptyProject(studio) ? (
+            {starting && last ? (
+                <button type="button" onClick={() => openSaved(last.id)} style={Object.assign(buttonStyle(K, 'secondary', false, true), {minHeight: 40, minWidth: 0})}>
+                    <span style={{maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{`Open ${last.name}`}</span>
+                </button>
+            ) : null}
+            {starting && !empty ? (
                 <button type="button" onClick={() => setView('build')} style={Object.assign(buttonStyle(K, 'secondary', false, true), {minHeight: 40, minWidth: 0})}>
                     <span style={{maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{`Back to ${projectName.trim() || 'my project'}`}</span>
                 </button>

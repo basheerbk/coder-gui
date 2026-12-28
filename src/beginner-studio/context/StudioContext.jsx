@@ -1,5 +1,6 @@
 import React, {createContext, useContext, useMemo, useState} from 'react';
 
+import useAccountProjects from '../hooks/useAccountProjects';
 import useAiActions from '../hooks/useAiActions';
 import useAutosave from '../hooks/useAutosave';
 import useProjects from '../hooks/useProjects';
@@ -69,6 +70,7 @@ const StudioProvider = ({user, children}) => {
     const actions = useStudioActions(state, setState);
     const autosave = useAutosave(state, setState, email);
     const projects = useProjects(state, setState, email, autosave.saveNow);
+    const inAccount = useAccountProjects(state, setState, email, autosave.saveNow);
     const aiActions = useAiActions(setState);
     const history = useUndoHistory(state, setState);
     const {connections, program, ai} = state;
@@ -76,7 +78,7 @@ const StudioProvider = ({user, children}) => {
     const generatedCode = useMemo(() => generatePython(connections, program, {ai}), [connections, program, ai]);
     const K = tokensFor(state.theme);
 
-    const value = useMemo(() => Object.assign({}, state, actions, projects, aiActions, history, autosave, {
+    const value = useMemo(() => Object.assign({}, state, actions, projects, inAccount, aiActions, history, autosave, {
         generatedCode,
         K,
         user
@@ -84,6 +86,7 @@ const StudioProvider = ({user, children}) => {
         state,
         actions,
         projects,
+        inAccount,
         aiActions,
         history,
         autosave,

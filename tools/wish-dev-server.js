@@ -90,4 +90,4 @@ const addWishRoutes = (app, settings = readSettings, fetchFn) => {
     });
 };
 
-module.exports = {addWishRoutes, askGemini, readSettings};
+module.exports = {addWishRoutes, askGemini, isLocal, readSettings};

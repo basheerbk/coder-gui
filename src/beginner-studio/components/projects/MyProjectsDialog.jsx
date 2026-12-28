@@ -1,7 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 
 import {useStudio} from '../../context/StudioContext.jsx';
-import {listProjects} from '../../domain/autosave';
+import {isWaiting} from '../../domain/account/sync';
+import {listProjects, storedProject} from '../../domain/autosave';
 import {canLeave} from '../../../iot/router';
 import Modal from '../shared/Modal.jsx';
 import PartPicture from '../shared/PartPicture.jsx';
@@ -33,7 +34,45 @@ const saveFile = ({name, text}) => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-const Row = ({K, project, open, asking, onOpen, onFile, onAsk, onKeep, onDelete}) => (
+const HERE = 'Your projects are kept in this browser, on this computer. To take one to another computer, save it to a file.';
+const WHERE = {
+    checking: 'Looking for your projects in your account…',
+    saved: 'Your projects are saved in your account. Sign in on another computer and they are there.',
+    offline: 'Your account can’t be reached right now. Your projects are safe in this browser, and they go to your account by themselves later.',
+    other_account: 'Someone else has signed in since you opened this page. Refresh it to go on.',
+    off: HERE
+};
+const PROBLEMS = {
+    too_big: 'A project is too big for your account, so it is only on this computer. Save it to a file to take it along.',
+    too_many: 'Your account is full. Delete projects you don’t need, and the others go to your account.',
+    full: 'Your account is full. Delete projects you don’t need, and the others go to your account.',
+    no_room: 'This browser has no room for all the projects in your account. Delete some here to make room.'
+};
+
+/** Did the camera learn something here? That does not go to the account. */
+const taughtByCamera = data => Boolean(data && data.ai) && data.ai.kind === 'camera' && (data.ai.samples || []).length > 0;
+
+/** Where the projects are, in one or two sentences. */
+const WhereNote = ({K, account, camera}) => {
+    const {status, problem} = account;
+    if (status === 'signed_out') {
+        return (
+            <React.Fragment>
+                {'You’re signed out. Your projects are safe in this browser. '}
+                <a href="/login?next=%2Fbeginner" style={{color: K.accent, fontWeight: 700}}>{'Sign in again'}</a>
+                {' to save them in your account.'}
+            </React.Fragment>
+        );
+    }
+    return (
+        <React.Fragment>
+            {status === 'saved' && problem ? <b style={{color: K.text}}>{PROBLEMS[problem]}</b> : WHERE[status]}
+            {status === 'saved' && camera ? ' What the camera learned stays on this computer: on another one, show it again.' : ''}
+        </React.Fragment>
+    );
+};
+
+const Row = ({K, project, open, only, asking, onOpen, onFile, onAsk, onKeep, onDelete}) => (
     <li
         style={{
             display: 'flex',
@@ -55,7 +94,8 @@ const Row = ({K, project, open, asking, onOpen, onFile, onAsk, onKeep, onDelete}
                 {project.name}
             </span>
             <span style={{display: 'block', fontSize: 14, color: K.dim}}>
-                {[open ? 'Open now' : whenUsed(project.savedAt), count(project.parts.length, 'part', 'parts'), count(project.blocks, 'block', 'blocks')]
+                {[open ? 'Open now' : whenUsed(project.savedAt), count(project.parts.length, 'part', 'parts'), count(project.blocks, 'block', 'blocks'),
+                    only ? 'Only on this computer' : '']
                     .filter(Boolean).join(' · ')}
             </span>
         </span>
@@ -77,7 +117,8 @@ const Row = ({K, project, open, asking, onOpen, onFile, onAsk, onKeep, onDelete}
 
 const Projects = () => {
     const {
-        K, user, projectId, projectName, view, setView, setShowMyProjects, saveNow, openSaved, openFile, deleteSaved, fileOf
+        K, user, projectId, projectName, view, setView, setShowMyProjects, saveNow, openSaved, openFile, deleteSaved, fileOf,
+        account, syncAccount
     } = useStudio();
     const email = user && user.email;
     const fileInput = useRef(null);
@@ -85,12 +126,21 @@ const Projects = () => {
     const [asking, setAsking] = useState(null);
     const [problem, setProblem] = useState('');
     const [unsaved, setUnsaved] = useState(false);
+    // Known once the account has answered: until then nothing is said about a single project.
+    const [asked, setAsked] = useState(false);
 
+    useEffect(() => {
+        let here = true;
+        syncAccount().then(() => here && setAsked(true));
+        return () => {
+            here = false;
+        };
+    }, [syncAccount]);
     useEffect(() => {
         const saved = saveNow();
         setList(listProjects(email));
         setUnsaved(!saved);
-    }, [projectId]);
+    }, [projectId, account.version]);
 
     const close = () => setShowMyProjects(false);
     // The Cloud page may hold an unsaved change.
@@ -166,6 +216,7 @@ const Projects = () => {
                             K={K}
                             project={project}
                             open={project.id === projectId}
+                            only={asked && account.status !== 'off' && isWaiting(email, project.id)}
                             asking={asking === project.id}
                             onOpen={() => leaving(() => {
                                 if (!openSaved(project.id)) {
@@ -192,7 +243,7 @@ const Projects = () => {
                 </p>
             )}
             <p style={{margin: '6px 0 0', fontSize: 14, color: K.dim, lineHeight: 1.5}}>
-                {'Your projects are kept in this browser, on this computer. To take one to another computer, save it to a file.'}
+                <WhereNote K={K} account={account} camera={(list || []).some(p => taughtByCamera(storedProject(email, p.id)))} />
             </p>
         </Modal>
     );

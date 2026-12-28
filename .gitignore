@@ -21,6 +21,9 @@ npm-*
 
 .vercel
 
+# Projects of the local test account (tools/projects-dev-server.js)
+/.dev-data
+
 # Secrets / local keys
 MakerShop.pem
 *.pem
