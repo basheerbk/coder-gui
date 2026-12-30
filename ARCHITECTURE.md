@@ -69,7 +69,7 @@ There is no student project database in this repository. Work lives in the brows
 - Update board: writes the TinkerBit firmware with esptool, in about 18 s.  
 - Any other board is refused, before anything is written to it.  
 - Advanced: compile on a server (`arduino-cli`). The browser only receives firmware and writes it over USB.  
-- ESP32 download mode (Update board and Advanced): classic auto-reset, slower laptop timing, USB-JTAG reset, then “hold BOOT”.  
+- ESP32 download mode (Update board and Advanced): classic auto-reset, slower laptop timing, USB-JTAG reset, then “hold BOOT”. A board with its own USB in Beginner gets one automatic try, then BOOT and RESET by hand.  
 - Arduino Uno support stays in the code for old Advanced projects; Advanced's board list shows only the Maker ESP32.  
 - Advanced kit sketches print at 9600, Blynk sketches at 115200. The serial console must match.
 
@@ -141,7 +141,7 @@ Beginner is the kit lesson: wire, click blocks, read the MicroPython, upload. Ad
 
 **If Update board does not start**
 
-- Hold **BOOT** on the board, press **RESET** once, then let go of BOOT. Press Update board again.  
+- Hold **BOOT** on the board, press **RESET** once, then let go of BOOT. Studio goes on by itself.  
 - Still stuck: try another USB port or cable.
 
 **If the serial window is empty**
@@ -567,7 +567,7 @@ Still open: the jacks with real modules, Cloud (memory and 24-hour stability), E
 | What you see | Likely cause | What the app / you should do |
 |--------------|--------------|------------------------------|
 | Failed to open serial port | Arduino IDE monitor, another tab, or a stuck handle | Close other serial apps. Stop the in-app monitor. Unplug/replug. Connect retries the open. |
-| Update board stuck at 5% | Chip not in download mode | Hold BOOT, press RESET once, let go of BOOT, then Update board again. |
+| Getting the board ready stays at 5% | DTR and RTS do not reach the chip: this laptop's USB driver, or the program on the board. Then nothing can switch it to download mode by itself | After 6 seconds Studio asks: hold BOOT, press RESET once, let go of BOOT. It goes on by itself with the board that comes back (`installFirmware.js`). |
 | "This board needs MicroPython first" | New board, or one with an Arduino program | Account menu → Update board (once per board). |
 | "This is another board" | Not a TinkerBit ESP32-S3, for example the older Maker ESP32 | Plug in the TinkerBit board. Nothing was written to the other one. |
 | "Older TinkerBit firmware" / "newer TinkerBit firmware than this page" | The firmware's library API differs from the page's | Update board, or reload the page. |

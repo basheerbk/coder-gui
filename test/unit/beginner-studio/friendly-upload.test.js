@@ -10,7 +10,24 @@ describe('friendlyUpload', () => {
         expect(at('uploading', 'Sending your program…').text).toBe('Sending to your board…');
         expect(at('uploading', 'Opening bootloader (classic)…').text).toBe('Waking up your board…');
         expect(at('uploading', 'Flashing ESP32…').text).toBe('Sending to your board…');
-        expect(at('uploading', 'Hold BOOT on the board now…').text).toBe('Hold the BOOT button on the board now…');
+        expect(at('uploading', 'Hold BOOT on the board now…').text)
+            .toBe('Hold BOOT on the board, press RESET once, then let go of BOOT.');
+    });
+
+    test('a board that waits for firmware can be new: it can be got ready from here', () => {
+        const waiting = at('error', 'The board is waiting for new firmware, so it cannot run a program. Press RESET on the board once.');
+        expect(waiting.text).toMatch(/waiting for new firmware.*Press RESET/);
+        expect(waiting.tip).toMatch(/new board.*erases/);
+        expect(waiting.ready).toBe(true);
+    });
+
+    test('a click that Chrome finds too old is not about https', () => {
+        const old = new Error('Failed to execute \'requestPort\' on \'Serial\': Must be handling a user gesture to show a permission request.');
+        old.name = 'SecurityError';
+        expect(at('error', normalizeWebSerialError(old)).text).toBe('Click the button once more to choose your board.');
+        const insecure = new Error('Not allowed here');
+        insecure.name = 'SecurityError';
+        expect(at('error', normalizeWebSerialError(insecure)).text).toMatch(/https/);
     });
 
     test('success and idle', () => {

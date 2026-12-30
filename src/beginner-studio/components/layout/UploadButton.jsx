@@ -6,6 +6,7 @@ import {GET_READY, SEND, friendlyUpload} from '../../domain/friendlyUpload';
 import {cables} from '../../domain/guide';
 import {keepPlugged, readPlugged, wiringOf} from '../../domain/plugged';
 import {canLeave} from '../../../iot/router';
+import {GOES_ON, needsBoot} from '../../micropython/holdBoot';
 import buttonStyle from '../shared/buttonStyle';
 
 import DoneNote from './DoneNote.jsx';
@@ -32,7 +33,7 @@ const Popover = ({K, tone, children, onClose}) => (
             color: K.text
         }}
     >
-        <button
+        {onClose ? <button
             type="button"
             aria-label="Close"
             onClick={onClose}
@@ -48,8 +49,20 @@ const Popover = ({K, tone, children, onClose}) => (
             }}
         >
             ×
-        </button>
+        </button> : null}
         <div style={{paddingRight: 16}}>{children}</div>
+    </div>
+);
+
+const STEPS = ['Hold BOOT on the board', 'Press RESET once', 'Let go of BOOT'];
+
+const BootSteps = ({K}) => (
+    <div data-boot>
+        <b>Your board needs your help:</b>
+        <ol style={{margin: '8px 0', paddingLeft: 24}}>
+            {STEPS.map(step => <li key={step} style={{padding: '3px 0', fontWeight: 600}}>{step}</li>)}
+        </ol>
+        <div style={{color: K.sub}}>{GOES_ON}</div>
     </div>
 );
 
@@ -66,6 +79,7 @@ const UploadButton = () => {
     const {canSend, handleUpload, getReady, prepare} = upload;
     const readyFailed = !upload.teaching && upload.readyFailed;
     const installing = !upload.teaching && upload.update.phase === 'installing';
+    const askForBoot = installing && needsBoot(upload.update);
     const noteAction = Object.assign(buttonStyle(K, 'primary', false, true), {marginTop: 10});
     const friendly = friendlyUpload(upload);
     const [showDone, setShowDone] = useState(false);
@@ -251,6 +265,12 @@ const UploadButton = () => {
                     >
                         Open Edge AI
                     </button>
+                </Popover>
+            ) : null}
+
+            {askForBoot ? (
+                <Popover K={K} tone="plug">
+                    <BootSteps K={K} />
                 </Popover>
             ) : null}
 

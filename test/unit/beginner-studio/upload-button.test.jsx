@@ -6,6 +6,7 @@ import TopBar from '../../../src/beginner-studio/components/layout/TopBar.jsx';
 import {StudioProvider, useStudio} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import {UploadProvider} from '../../../src/beginner-studio/context/UploadContext.jsx';
 import useBoardUpload from '../../../src/beginner-studio/hooks/useBoardUpload.js';
+import {HOLD_BOOT} from '../../../src/beginner-studio/micropython/holdBoot';
 
 jest.mock('../../../src/beginner-studio/domain/sound', () => ({
     playConnect: () => {},
@@ -155,6 +156,23 @@ describe('the gold button', () => {
         expect(board.uploadPython).toHaveBeenCalledTimes(1);
         expect(board.uploadPython.mock.calls[0][0]).toBe(studio.generatedCode);
         expect(studio.generatedCode).toContain('7000');
+    });
+
+    test('while a new board needs BOOT and RESET, it shows the three steps', async () => {
+        draw({connected: true, busy: true, update: {phase: 'installing', message: 'MicroPython: Bootloader: auto-reset…', progress: 5}});
+        expect(host.querySelector('[data-boot]')).toBe(null);
+        draw({update: {phase: 'installing', message: `MicroPython: ${HOLD_BOOT}`, progress: 5}});
+        expect([...host.querySelectorAll('[data-boot] li')].map(li => li.textContent))
+            .toEqual(['Hold BOOT on the board', 'Press RESET once', 'Let go of BOOT']);
+        // The board leaves USB and comes back: it goes on.
+        draw({connected: false, update: {phase: 'installing', message: 'MicroPython: Writing image 1/3…', progress: 20}});
+        expect(host.querySelector('[data-boot]')).toBe(null);
+    });
+
+    test('a board in its flashing mode can be got ready with the gold button too', async () => {
+        draw({connected: true, phase: 'error', message: 'The board is waiting for new firmware, so it cannot run a program. Press RESET on the board once, without holding BOOT, then try again.'});
+        await act(async () => press('Get my board ready (1 minute)'));
+        expect(board.updateBoard).toHaveBeenCalledTimes(1);
     });
 
     test('a board that did not get ready says why and can be tried again', async () => {

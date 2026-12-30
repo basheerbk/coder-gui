@@ -3,6 +3,8 @@
  * available under "Details"; beginners only see these short lines.
  */
 
+import {HOLD_BOOT} from '../micropython/holdBoot';
+
 /** What the gold button says, for every text that points to it. */
 const SEND = 'Put it on my board';
 const GET_READY = 'Get my board ready (1 minute)';
@@ -24,7 +26,11 @@ const ERRORS = [
         text: 'Your board needs an update first.',
         tip: 'It erases the program on the board; your project here stays.'},
     // Above the BOOT line further down: holding BOOT is what put the board in this state.
-    {re: /waiting for new firmware/i, raw: true},
+    {re: /waiting for new firmware/i,
+        raw: true,
+        ready: true,
+        tip: 'Is it a new board? Then get it ready. That erases what is on the board now.'},
+    {re: /not on usb any more|click the button once more/i, raw: true},
     {re: /studio works only with/i, raw: true, tip: 'Plug in your TinkerBit board, then try again.'},
     {re: /(micropython|tinkerbit) firmware|different chip/i, raw: true},
     {re: /micropython did not start|did not come back/i, raw: true},
@@ -53,7 +59,7 @@ const UNKNOWN_ERROR = 'Something went wrong. Check the USB cable and try again.'
 const busyText = message => {
     const m = String(message || '');
     if (/hold boot/i.test(m)) {
-        return 'Hold the BOOT button on the board now…';
+        return HOLD_BOOT;
     }
     if (/cancel/i.test(m)) {
         return 'Stopping…';

@@ -5,6 +5,7 @@ import {act} from 'react-dom/test-utils';
 import UpdateBoardDialog from '../../../src/beginner-studio/components/layout/UpdateBoardDialog.jsx';
 import {StudioProvider} from '../../../src/beginner-studio/context/StudioContext.jsx';
 import {FIRMWARE_API, WRONG_BOARD} from '../../../src/beginner-studio/micropython/boardInfo';
+import {HOLD_BOOT} from '../../../src/beginner-studio/micropython/holdBoot';
 
 let mockUpload;
 jest.mock('../../../src/beginner-studio/context/UploadContext.jsx', () => ({useUpload: () => mockUpload}));
@@ -131,7 +132,7 @@ describe('Update board dialog', () => {
     test('a board that started with BOOT held can keep its program, and is asked again after RESET', () => {
         const checkBoard = jest.fn();
         render({boardInfo: {lang: 'unknown', waiting: true}, returns: 0, checkBoard});
-        expect(status()).toMatch(/waiting for new firmware.*press RESET on the board once, without holding BOOT/);
+        expect(status()).toMatch(/waiting for new firmware.*Click “Update board”.*press RESET on the board once, without holding BOOT/);
         expect(button('Update board').disabled).toBe(false);
         expect(checkBoard).toHaveBeenCalledTimes(1);
         render({boardInfo: {lang: 'unknown', waiting: true}, returns: 1, checkBoard});
@@ -143,6 +144,11 @@ describe('Update board dialog', () => {
         expect(status()).toMatch(/Putting the TinkerBit firmware on your board/);
         expect(button('Connect board')).toBeUndefined();
         expect(button('Updating… 90%').disabled).toBe(true);
+    });
+
+    test('a board that needs BOOT and RESET: it says so while it goes on', () => {
+        render({update: {phase: 'installing', message: `MicroPython: ${HOLD_BOOT}`, progress: 5}});
+        expect(status()).toMatch(/Hold BOOT on the board, press RESET once, then let go of BOOT\..*goes on by itself/);
     });
 
     test('it tells TinkerBit firmware, stock MicroPython and an out-of-date firmware apart', () => {

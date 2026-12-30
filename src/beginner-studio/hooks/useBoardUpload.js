@@ -265,9 +265,8 @@ const useBoardUpload = () => {
         ]);
         setLog('');
         step('MicroPython: getting the firmware…', 0);
-        const port = portMod.getPort();
-        await installFirmware(
-            port,
+        const port = await installFirmware(
+            portMod.getPort(),
             (text, pct) => step(`MicroPython: ${text}`, typeof pct === 'number' ? Math.round(pct * 0.9) : pct),
             appendLog
         );

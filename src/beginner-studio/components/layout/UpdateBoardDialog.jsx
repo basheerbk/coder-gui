@@ -4,6 +4,7 @@ import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {SEND, friendlyUpload} from '../../domain/friendlyUpload';
 import {FIRMWARE_API, firmwareOutOfDate, hasTinkerBitFirmware} from '../../micropython/boardInfo';
+import {GOES_ON, needsBoot} from '../../micropython/holdBoot';
 
 const boardText = info => {
     if (!info) {
@@ -25,8 +26,8 @@ const boardText = info => {
         return 'This board runs an Arduino program. Update it to use MicroPython projects.';
     }
     if (info.waiting) {
-        return 'This board is waiting for new firmware. To keep the program on it, press RESET on the board ' +
-            'once, without holding BOOT.';
+        return 'This board is waiting for new firmware. Click “Update board”. Or keep the program that is on it: ' +
+            'press RESET on the board once, without holding BOOT.';
     }
     return 'The board did not answer. Update it to set it up for MicroPython.';
 };
@@ -86,6 +87,7 @@ const UpdateBoardDialog = ({onClose}) => {
         status = 'Checking your board…';
     } else if (installing) {
         status = friendlyUpload({phase: 'uploading', message: update.message, supported: true}).text;
+        tip = needsBoot(update) ? GOES_ON : '';
     } else if (!connected && asked && upload.phase === 'error') {
         const friendly = friendlyUpload(upload);
         status = friendly.text;

@@ -76,8 +76,8 @@ const Start = () => (
                 the jack that Studio shows.
             </li>
             <li>
-                <b>Getting the board ready doesn’t finish:</b> hold BOOT on the board, press RESET once, let go of BOOT and try
-                again.
+                <b>Getting the board ready doesn’t finish:</b> hold BOOT on the board, press RESET once, then let go of BOOT.
+                Studio goes on by itself.
             </li>
         </ul>
         <p>Still stuck? <a href="/contact">Write to us</a>. We’re happy to help.</p>

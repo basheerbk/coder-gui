@@ -4,6 +4,8 @@ import {useStudio} from '../../context/StudioContext.jsx';
 import {useUpload} from '../../context/UploadContext.jsx';
 import {GET_READY, SEND, friendlyUpload} from '../../domain/friendlyUpload';
 
+import {GOES_ON, HOLD_BOOT, needsBoot} from '../../micropython/holdBoot';
+
 import {Button, Footer, Note, Spacer, ui} from './wizardUi.jsx';
 
 /**
@@ -18,6 +20,7 @@ const UploadStep = ({w}) => {
     const friendly = friendlyUpload(upload);
     const {phase, connected, busy, update} = upload;
     const installing = update.phase === 'installing';
+    const boot = needsBoot(update);
     const uploading = phase === 'uploading';
     const working = uploading || installing;
     const pct = Math.max(4, (installing ? update.progress : upload.progress) || 0);
@@ -29,12 +32,12 @@ const UploadStep = ({w}) => {
     } else if (working) {
         body = (
             <div role="status" aria-live="polite">
-                <div style={{fontSize: 15, color: K.text, fontWeight: 600, marginBottom: 8}}>{installing ? 'Getting your board ready…' : friendly.text}</div>
+                <div style={{fontSize: 15, color: K.text, fontWeight: 600, marginBottom: 8}}>{boot ? HOLD_BOOT : (installing ? 'Getting your board ready…' : friendly.text)}</div>
                 <div style={{height: 10, borderRadius: 5, background: K.surface, overflow: 'hidden'}}>
                     <div style={{width: `${pct}%`, height: '100%', background: K.accent, transition: 'width 0.3s'}} />
                 </div>
                 <div style={Object.assign({}, s.small, {marginTop: 6})}>
-                    Keep the USB cable in. This can take up to a minute.
+                    {boot ? GOES_ON : 'Keep the USB cable in. This can take up to a minute.'}
                 </div>
             </div>
         );

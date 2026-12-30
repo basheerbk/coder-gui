@@ -1,7 +1,9 @@
 import {flashEspImagesOnPort} from '../../lib/web-serial/esptool-flash';
+import {getPort, isConnected, waitForOtherPort} from '../../lib/web-serial/web-serial-port';
 import board from '../domain/board';
 
 import {WRONG_BOARD} from './boardInfo';
+import {HOLD_BOOT} from './holdBoot';
 
 const ESP_IMAGE_MAGIC = 0xE9;
 // The .bin is the whole flash from address 0: the bootloader, then these.
@@ -10,6 +12,17 @@ const OTA_DATA = 0xe000;
 const APP = 0x10000;
 // esp_image_header_t.chip_id
 const CHIP_ID_OFFSET = 12;
+
+// A chip that takes the signals answers within 2 seconds. On some laptops, and with some programs on the board,
+// they do not arrive: then BOOT and RESET do the same by hand.
+const HINT_MS = 6000;
+const BY_HAND_MS = 90000;
+// The board hears that it left USB a moment after the writing failed.
+const LEFT_MS = 1500;
+const TRIES = 4;
+
+const GONE = 'The board is not on USB any more. Plug it in, click Try again, ' +
+    'then choose the one that starts with USB JTAG.';
 
 let bundled = null;
 
@@ -87,24 +100,63 @@ const forgetBundledFirmware = () => {
 /**
  * Write the TinkerBit firmware to the board on the port. Nothing is written to a board with another
  * chip. Closes the port, like every esptool flash.
+ * A board that starts again on the way (BOOT and RESET, a new board without a program) is another port
+ * afterwards, so this goes on with that one.
  * @param {SerialPort} port Web Serial port
- * @param {Function} onProgress (text, percent)
+ * @param {Function} onProgress (text, percent); the text is HOLD_BOOT while it needs the student
  * @param {Function} onLog (text)
+ * @returns {Promise<SerialPort>} the port the board was on last
  */
 const installFirmware = async (port, onProgress, onLog) => {
     const log = onLog || (() => {});
+    const progress = onProgress || (() => {});
     // Before the board is touched: without internet nothing changes.
     const images = await loadBundledFirmware();
-    await flashEspImagesOnPort(port, {
-        forChip: chipName => {
-            if (chipName !== board.chip.name) {
-                log(`The chip on this board is ${chipName}\r\n`);
+    let on = port;
+    for (let left = TRIES; ; left--) {
+        let answered = false;
+        let refused = false;
+        const hint = setTimeout(() => {
+            if (!answered) progress(HOLD_BOOT, 5);
+        }, HINT_MS);
+        try {
+            await flashEspImagesOnPort(on, {
+                forChip: chipName => {
+                    answered = true;
+                    if (chipName !== board.chip.name) {
+                        refused = true;
+                        log(`The chip on this board is ${chipName}\r\n`);
+                        throw new Error(WRONG_BOARD);
+                    }
+                    log(`Installing ${board.firmware.name}\r\n`);
+                    return {images};
+                }
+            }, progress, onLog);
+            return on;
+        } catch (err) {
+            // Also when that board could not be restarted afterwards.
+            if (refused) {
                 throw new Error(WRONG_BOARD);
             }
-            log(`Installing ${board.firmware.name}\r\n`);
-            return {images};
+            if (left <= 1) {
+                throw err;
+            }
+            log(`${err.message}\r\n`);
+            if (!answered && getPort() === on) {
+                progress(HOLD_BOOT, 5);
+            }
+            const next = await waitForOtherPort(on, answered ? LEFT_MS : BY_HAND_MS);
+            if (!next && isConnected()) {
+                throw err;
+            }
+            if (!next) {
+                throw new Error(GONE);
+            }
+            on = next;
+        } finally {
+            clearTimeout(hint);
         }
-    }, onProgress, onLog);
+    }
 };
 
 export {

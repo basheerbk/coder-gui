@@ -7,6 +7,7 @@ import {GET_READY, SEND, friendlyUpload} from '../../domain/friendlyUpload';
 import {cables} from '../../domain/guide';
 import {moduleById} from '../../domain/modules';
 import {usualJack} from '../../domain/ports';
+import {GOES_ON, HOLD_BOOT, needsBoot} from '../../micropython/holdBoot';
 import {Button, Note, ui} from '../cloud/wizardUi.jsx';
 import PartPicture from '../shared/PartPicture.jsx';
 
@@ -74,7 +75,11 @@ const BoardStep = ({kind, board, onPlugIn}) => {
     }
     if (upload.busy) {
         return upload.update.phase === 'installing' ?
-            <Working K={K} text="Getting your board ready. Keep the USB cable in." percent={upload.update.progress} /> :
+            <Working
+                K={K}
+                text={needsBoot(upload.update) ? `${HOLD_BOOT} ${GOES_ON}` : 'Getting your board ready. Keep the USB cable in.'}
+                percent={upload.update.progress}
+            /> :
             <Working K={K} text={friendlyUpload(upload).text} percent={upload.progress} />;
     }
     if (board === 'ready') {

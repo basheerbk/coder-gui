@@ -393,15 +393,16 @@ describe('MicroPython upload over the raw REPL', () => {
         expect(board.files['/main.py']).toContain('while True:');
     }, 15000);
 
-    test('a board that started with BOOT held is not sent to Update board, which would erase it', async () => {
+    test('a board that started with BOOT held keeps its program: RESET first, and a warning before it is got ready', async () => {
         const board = new FakeBoard({deaf: true, waiting: true, files: {'/main.py': 'print(1)\n'}});
         const err = await failure(upload(board));
         expect(err).toBeInstanceOf(NoMicroPythonError);
         expect(err.info).toEqual({lang: 'unknown', waiting: true});
         const friendly = friendlyUpload({phase: 'error', message: err.message, connected: true, supported: true});
         expect(friendly.text).toMatch(/Press RESET on the board once, without holding BOOT, then try again/);
-        expect(friendly.tip).toBe('');
+        expect(friendly.tip).toMatch(/new board\?.*erases what is on the board/);
         expect(board.files['/main.py']).toBe('print(1)\n');
+        expect(flashEspImagesOnPort).not.toHaveBeenCalled();
     }, 15000);
 
     test('a board running Arduino is reported as arduino from its boot text', async () => {

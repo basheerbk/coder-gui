@@ -15,6 +15,10 @@ const normalizeWebSerialError = err => {
     if (name === 'NotFoundError' || /user (?:cancel|did not select)/i.test(message)) {
         return 'No port selected. Click Connect and choose your board in the browser list.';
     }
+    // Chrome shows its list only within a few seconds after a click.
+    if (/user gesture/i.test(message)) {
+        return 'Click the button once more to choose your board.';
+    }
     if (name === 'SecurityError' || /secure context/i.test(message)) {
         return 'Web Serial needs HTTPS or localhost. Open the IDE at https://tinkerbit.io/ide or http://127.0.0.1:8601.';
     }

@@ -427,15 +427,19 @@ const flashOnce = async (port, prepared, baudRate, firmware, onProgress, onLog, 
 const flashEspImagesOnPort = async (port, firmware, onProgress, onLog) => {
     if (onLog) onLog('Flash map:\r\n');
     const images = firmware.forChip ? null : prepareImages(firmware, onLog);
+    // A chip with its own USB gets the same signals from every strategy, and each takes half a minute to fail:
+    // installFirmware.js asks for BOOT and RESET instead.
+    const strategies = firmware.forChip && port.getInfo().usbVendorId === ESPRESSIF_USB ?
+        BOOT_STRATEGIES.slice(0, 1) : BOOT_STRATEGIES;
 
     let lastError = null;
-    for (let s = 0; s < BOOT_STRATEGIES.length; s++) {
-        const strategy = BOOT_STRATEGIES[s];
+    for (let s = 0; s < strategies.length; s++) {
+        const strategy = strategies[s];
         for (let i = 0; i < FLASH_BAUD_RATES.length; i++) {
             const baudRate = FLASH_BAUD_RATES[i];
             if (onLog) {
                 onLog(
-                    `Flash attempt ${s + 1}/${BOOT_STRATEGIES.length}: ` +
+                    `Flash attempt ${s + 1}/${strategies.length}: ` +
                     `${strategy.label} @ ${baudRate}\r\n`
                 );
             }

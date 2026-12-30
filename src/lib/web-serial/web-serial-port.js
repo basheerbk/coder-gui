@@ -93,7 +93,7 @@ const onPortChange = fn => {
 
 // A chip with its own USB leaves within 0.1 s of a restart and is back 0.4 s later.
 const LEAVES_MS = 1500;
-const COMES_BACK_MS = 5000;
+const COMES_BACK_MS = 10000;
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
@@ -239,6 +239,29 @@ const waitForRestart = async port => {
     return waitForPort(COMES_BACK_MS);
 };
 
+/**
+ * Wait until somebody has restarted the board by hand: it leaves USB and comes back as another port.
+ * @param {SerialPort} port the port it was on
+ * @param {number} ms how long to wait until it leaves; then it has 10 seconds to come back
+ * @returns {Promise<SerialPort|null>} its port now, not opened yet; null when nothing happened, or when the board
+ *   left and this browser does not see it again (isConnected() is false then)
+ */
+const waitForOtherPort = async (port, ms) => {
+    const end = Date.now() + ms;
+    let left = 0;
+    while (left || Date.now() < end) {
+        if (activePort && activePort !== port) {
+            return activePort;
+        }
+        left = activePort ? 0 : (left || Date.now());
+        if (left && Date.now() - left > COMES_BACK_MS) {
+            return null;
+        }
+        await delay(100);
+    }
+    return null;
+};
+
 const getPortLabel = () => activeLabel;
 const isConnected = () => Boolean(activePort);
 
@@ -256,6 +279,7 @@ const resetBootloader = async port => {
 export {
     ESPRESSIF_USB,
     onPortChange,
+    waitForOtherPort,
     waitForPort,
     waitForRestart,
     requestAndOpenPort,
